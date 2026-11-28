@@ -497,6 +497,59 @@ tsue3d/shots/v10-chorsu.png ichki zal (gumbaz naqshi, rastalar)
 
 ### 10.7 Ochiq qolgan bandlar
 
-* `.github/workflows/deploy.yml` — noto'g'ri `prj_Ocbm…` projectId (repo tomonida o'chirish).
+* ~~`.github/workflows/deploy.yml`~~ — 2026-11-28 foydalanuvchi qarori bilan OLIB TASHLANDI (deploy faqat Vercel git integratsiyasi, `main`'ga merge → avtomatik).
 * Finance "Xonalar" siyosati — o'zgartirilmadi (v0.7.2 qarori bo'yicha).
-* Google Doc hujjati — shu bo'lim bilan yangilandi.
+* Google Doc hujjati — shu bo'lim bilan yangilandi; v0.11 uchun alohida: «KAMPUS v0.11 — deploy hisoboti va yo'riqnoma» (id `16ZlQApyMOx95PLkNtj_pw3WqHSZNbNSUQ3LWGZOr-3w`).
+
+---
+
+## 11. v0.11 — «Landmarklar sayqal»: 7 landmark qayta ishlandi
+
+Author: lokal commit `4289a8d` · Drive: `kampus-v0.11-landmarklar-sayqal.zip` (id `1vUeVtqzaCYd2Oy0ScMwje7xoqhn1CGfa`, 8 463 760 B) ·
+Hujjat: «KAMPUS v0.11 — deploy hisoboti va yo'riqnoma» (id `16ZlQApyMOx95PLkNtj_pw3WqHSZNbNSUQ3LWGZOr-3w`).
+Tekshiruv sanasi: 2026-11-28 · Production curl-tekshiruv: v0.10 (Hotel Uzbekistan, Magic City, Ice City, Chorsu jonli), lekin v0.11 elementlari yo'q edi → repo'ga porte qilindi.
+
+### 11.1 Humo Arena — butunlay qayta yozildi
+
+- **Ellipsli baraban**: 48 qirrali tag tosh, shisha lenta (7.4 m), **44 ta pier** (InstancedMesh'siz, mergeGeos bilan 1 draw call), pastki plintus + ayvon.
+- **Lathe profili bo'yicha tom** (ikki qatlam, `LatheGeometry` 40 segment): karniz, soya chizig'i, **koʻk LED halqa** (TorusGeometry, MeshBasicMaterial 0x33aae8), tom tepasida shisha **"crown"** + antennacha + koʻk konus.
+- **`arenaRoofTex`** — 512×64 canvas: oq panellar + 32 vertikal chiziq + gradient soya; roof materialiga (`MeshLambertMaterial map`) yopiriladi.
+- **Kirish**: shisha portal + 2 yon ustun + soyabon + koʻk chiziq + 2 ustunli zinapoya (4 pog'ona) + ploshadka.
+- **"HUMO ARENA"** yozuvi portal ustida (1024×256 canvas, koʻk rang, `depthWrite: false`), LED ekran, 5 bayroq, 10 chiroq.
+- Ilgarigi "oq sharsimon blob + qiyshiq soyabon" yo'q qilindi.
+
+### 11.2 Tashkent City — butunlay qayta yozildi
+
+- **`towerGlassTex`** — 128×128 canvas: shisha gradient + qavat chiziqlari (16 px) + mullion to'ri + yoritilgan oynalar (pseudo-random 11 dan 2); `SRGBColorSpace`, `RepeatWrapping`. Har minoraga `baseGlassTex.clone()` + `.repeat.set(5|4, 18..22)`.
+- **3 minora** (38×168, 34×138, 26×96): LED tojlar (har birining ustida `led` lenta), tom plitalari, mexanik qavat + qizil antenna.
+- **Mall**: podiym (BoxGeometry 104×14×82) + shisha lenta + trim; markaziy **shisha atrium** (ochiq silindr 15 r + oq qopqoq), 34-koordinatdagi kirish + soyabon.
+- **Nest One** — 266 m, pog'onali (13/133/213/257 m): har pog'onada o'z `repeat`li shisha + trim + **LED tasma**; tepasida 20 m spire.
+- **Maydon**: ellips hovuz (CylinderGeometry scale 1.9×0.5) + tosh rim, 16 daraxt (InstancedMesh: magistral + konus toj), **"TASHKENT CITY"** yozuvi (34×6.6 plane, 1024×200 canvas).
+
+### 11.3 Toshkent teleminorasi — linza (saucer) kuzatuv zali
+
+"Donutlar" o'rniga: **pastki konus** (25.5→20.6 r, 6.4 m) + **shisha baraban** (20.4 r, 6 m) + 28 ta mullion + 2 gorizontal chok chizig'i + **yuqori konus** (20.3→9.4 r) + tepa halqa + **balkon panjarasi** (TorusGeometry r 20.9) + **koʻk LED halqa** (r 24.2, ostidan). boʻyin konusi + ploshadka + kirish soyaboni. Deck qismlari **mergeGeos** bilan bir nechta draw call'ga birlashtiriladi.
+
+### 11.4 mergeGeos — UV qo'shildi (kod tuzatishi, butun loyihaga ta'sir)
+
+`mergeGeos()` endi `withUV` shartini tekshiradi: barcha geometriyalarda `uv` bo'lsa — birlashtirilgan geometriyaga `uv` atributi yoziladi. **Bu sabab Humo tomi (`arenaRoofTex`) va Tashkent City minoralari (`towerGlassTex`) merge qilingan qismlarda ham to'g'ri teksturalangan holda ko'rinadi.**
+
+### 11.5 Hotel Uzbekistan — tosh ayvon
+
+Portal oldiga maydon: `hPlaza` (BoxGeometry 46×1.2×13, tosh mat) + 13-koordinatada zinapoya-aylanishi (binoga yopishgan kichik ayvon).
+
+### 11.6 Deploy zanjiridagi o'zgarish (2026-11-28)
+
+- Repodagi **`.github/workflows/deploy.yml` OLIB TASHLANDI** — buzuq `prj_Ocbm…` projectId'li, foydalanmas, chalg'ituvchi workflow edi; deploy faqat Vercel git integratsiyasi orqali (`main`'ga merge → avtomatik production).
+- Author curl-tekshiruvi: v0.10 jonli (`hotel_uz` rx 105 ✓, Magic/Ice rx ✓, Sayr ✓), v0.11 elementlari yo'q edi.
+- Repo porte qilinganidan keyingi kutilgan tekshiruv: `arenaRoofTex` 2, `towerGlassTex` 3, `withUV` 2.
+- Brand «DIGITAL TWIN v0.11», `package.json` 0.11.0, `index.html` ≈1.10 MB.
+
+### 11.7 Ochiq qolgan kamchiliklar (author ro'yxati, keyingi bosqichga)
+
+1. **TDIU kampus binolari** — hali oddiy quti + bitta oyna teksturasi → korpus fasadlarini qavat/qanot/kirish bo'yicha differensiallash.
+2. **Chorsu ichiga SAYR bilan yurib kirib bo'lmaydi** (kolliziya yo'q) → ichki zaldagi to'siqlar + kirish yo'lagi uchun oddiy AABB kolliziya.
+3. **Hotel Uzbekistan tomi oldida "oq dog'lar"** — umumiy haze/oblako qatlami, binoga bog'liq emas → `depthTest` bilan tekshiriladi, kerak bo'lsa o'chiriladi.
+4. **Magic City charxpalagi gondolalari** rimga nisbatan biroz bo'sh → osma qavslarni qisqartirish.
+5. **Protsedural binolar palitrasi bir xil** → 3–4 fasad varianti (panel/g'isht/shisha) ulushi oshiriladi.
+6. **Draw call zich tumanlarda ~690** → landmarklarda `mergeGeos` + `InstancedMesh` davom ettiriladi.
