@@ -1,4 +1,4 @@
-# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.13)
+# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.14)
 
 Bu papkada **tayyor Mini App** bor: `index.html` (≈1.0 MB — three.js + 3D kampus +
 o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
@@ -6,7 +6,13 @@ o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
 Jami **253 328 ta haqiqiy OSM binosi** (12 tumanning hammasi haqiqiy relation chegaralari).
 Server shart emas; bot uchun `api/` papkasidagi 2 ta serverless funksiya bor.
 
-> **v0.13 da nima yangi:** v0.12 ustiga sifat tuzatuvlari: binolar balandligi **3.4 m qavat moduliga tekislandi**
+> **v0.14 da nima yangi:** v0.13 ustiga "tugallangan bino" ko'rinishi:
+> **202 kampus binosida** **sokol** (0.12 m chiqqan, h×0.22 baland, to'q) + **karniz** (0.20 m, h×0.10, och) + **tom qopqog'i** (0.32 m chiqqan, 0.22 m qalin) — `extrudeInto(..., detail = true)`; tuman binolari (253 328) ataylab yengil qoldirildi.
+> Kampus hududi rangi 0.13 → **0.055** shaffoflik (maysa turkuaz emas).
+> **Yo'llar**: har bir haqiqiy kesishmada asfalt "yamoq" (doira, r = w/2+2.2) → **19**; har bir yo'l uchiga yumaloq qopqoq → **326**; jami **345** geometriya — bitta merged mesh (`roadPatch`) = **1 draw call**.
+> Saytda: `outsetPts` / `roadPatch` / `ROAD_PATCHES` bo'yicha tekshiring.
+>
+> **v0.13 da:** v0.12 ustiga sifat tuzatuvlari: binolar balandligi **3.4 m qavat moduliga tekislandi**
 > (104 bino, "yarim qavatlar" yo'q) · daraxtlar **yo'l/trotuar/bino ustidan olib tashlandi** (point-in-polygon +
 > segment masofa + 16 m fazoviy indeks; yo'l qatorlari qo'shildi) · **haqiqiy kesishmalar** (`segIntersect`) —
 > 19 chorraha, yo'l chiziqlari 13 m radiusda uziladi, zebra + stop chiziqlar (220 ta) haqiqiy chorrahalarda ·

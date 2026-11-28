@@ -8,7 +8,7 @@
 > Vercel'ga deploy qilish uchun. Fayl o'z-o'zini to'liq ta'minlaydi — boshqa hech qanday
 > hujjat o'qish shart emas.
 >
-> **Sana:** 2026-11-28 (v0.13 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
+> **Sana:** 2026-11-28 (v0.14 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
 
 ---
 
@@ -649,7 +649,7 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Drive: v0.12 zip id `151ne3fM0mkn5tAKY7Y0RaLJpEC2IIpj4` · hujjat «KAMPUS v0.12 — deploy hisoboti va yo'riqnoma» (id `1sqQ-eHKmwS3Mhy4s7uX1ALo3xf7Ua_2bf2mYa1jnEWA`).
 - PR #12 → main (`600ab86`); deploy: push→main avtomatik → `dpl_7dsF9JQhTRjtSeL1LgC1sCqe8oen` READY/PROMOTED; jonli brand «DIGITAL TWIN v0.12» (200 OK), `#mapctl` ko'rinadi.
 
-### v0.13 — «Yo'l belgilari va kesishmalar» ← **joriy** (Drive: `kampus-v0.13-yol-belgilari-svetoforlar.zip`)
+### v0.13 — «Yo'l belgilari va kesishmalar» (Drive: `kampus-v0.13-yol-belgilari-svetoforlar.zip`)
 - **"Yarim qavatli binolar" SABABI TOPILDI va tuzatildi**: fasad teksturasi 3.4 m qavat moduliga mo'ljallangan, OSM balandliklari esa ixtiyoriy edi → yuklanishda `h = round(h/3.4)×3.4`, `levels = h/3.4` (1–24). **104 / 202 bino tekislandi, qolgan xato 0**; interyer zinapoyasi ham shu songa tayanadi.
 - **Daraxtlar qayta yozildi** (`TREE_GRID` 16 m fazoviy indeks): nuqta poligon ichidami + chetidan ≥2 m; yo'l segmentidan ≥ w/2+1.4 m; bino bbox'idan ≥2 m; boshqa daraxtdan ≥4.2 m; kesishmadan ≥7.5 m; **nuqta-shimol klasteri (ko'cha qatorlari, har 15 m, trotuardan 2.6 m)** qo'shildi. Natija: **yo'l ustidagi daraxtlar 21 → 0, bino ustidagilar 31 → 0**, jami 276 → **303–308**.
 - **Haqiqiy kesishmalar**: `segIntersect()` — yo'l segmentlarining geometrik kesishuviv; faqat `w ≥ 4.4 m`, kamida bittasi `w ≥ 5.9 m`, 12 m ichidagi nuqtalar birlashtiriladi → **19 haqiqiy chorraha** (`CROSSINGS`, `computeCrossings()`, `window.CROSSINGS`). Yo'l chiziqlari 13 m radiusda **uziladi** (`trimRuns`) — "spagetti" yo'q.
@@ -663,7 +663,27 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Brand «DIGITAL TWIN v0.13»; `package.json` 0.13.0; `index.html` **1 173 427 B** (build); smoke **143 tekshiruv PASS** (yangi: `FLOOR_H`/`SNAP_FIXED`/`segIntersect`/`computeCrossings`/`CROSSINGS`/`trimRuns`/`buildSigns`/`buildSignTextures`/`SIGN`, CROSSINGS ≥ 2, buildSigns ≥ 1).
 - Author'ning ochiq zaif tomonlari (keyingi bosqich): GLB modellar (odam/mashina/moto), interyerda xonalarga kirish, tumanlarda eshik/belgi/svetofor yo'q, yo'lakay strelkalar va piyoda chiroqlari yo'q, svetofor fazalari lane'ga bog'lanmagan, shaffofsoyalar/AO yo'q, 13 m radius chorraha tutashmalari.
 - Drive: v0.13 zip id `1UPMQuDd9DRjbHGO-VyL3MKgIKrM7Lp9c` · hujjat «KAMPUS v0.13 — hisobot, audit va yo'riqnoma» (id `1BkBYeZF-xR0Kw6C74iIijSuYZ2BuetJQHERwbFteeHk`).
-- PR #13 → main; deploy: push→main avtomatik (Vercel git integration)
+- PR #13 → main (`86b699e`); deploy: push→main avtomatik → `dpl_AKnMcZHJdps2YLGoVd76rfU3NSKz` READY/PROMOTED; jonli brand «DIGITAL TWIN v0.13» (200 OK). Tag `v0.13`.
+
+### v0.14 — «Tugallangan binolar va yo'l yamoqlari» ← **joriy** (Drive: `kampus-v0.14-bino-yol-tugallangan.zip`)
+- **"Kesilgan quti" binolar tugatildi** (`extrudeInto(..., detail = true)`, faqat **202 kampus binosi**; 253 328 tuman binosi ataylab og'irlashtirilmadi — LOD masalasi):
+  - **Sokol (plinth)**: 0.12 m tashqariga, h×0.22 baland (≤1.0 m), rang ×0.52 (to'q) — bino yerga o'rnashadi;
+  - **Karniz**: 0.20 m tashqariga, h×0.10 baland (≤0.55 m), rang ×1.14 (och) — yuqori qavat aniq tugaydi;
+  - **Tom qopqog'i**: 0.32 m tashqariga, 0.22 m qalin, kulrang (0x8d9298) — tom devordan chiqib turadi.
+- Kampus hududi (disc) shaffofligi 0.13 → **0.055** — maysa endi turkuaz ko'rinmaydi.
+- **Yo'llar — chorraha bo'shliqlari**: har bir haqiqiy kesishmada asfalt "yamoq" (doira, r = w/2+2.2) → **19 ta**; **yo'l uchlari yumaloqlanadi** → **326 ta**; jami **345** geometriya — bitta merged mesh (`roadPatch`), **1 draw call**, `window.ROAD_PATCHES`.
+- `outsetPts`/`shadeColor` yordamchilari; `extrudeInto` ning `detail` argumenti.
+- Author verifikatsiyasi (Playwright, 0 xato): brand v0.14 · **345** yamoq (19 chorraha + 326 uch) · belgilar 102 · zebra 220 · kesishmalar 19 · svetoforlar 19 · daraxtlar 307 (yo'lda 0) · draw calls **183** (kesishma yaqinida 231) · triangles 735 058 · build **1 173 242 B**.
+- **GitHub auditidan yangi tavsiyalar — bajarildi**:
+  1. **CI drift-check**: `git diff --exit-code -- kampus-app/index.html kampus-app/data/` builddan keyin — mos kelmasa fail ("repo'dagi build eskirgan").
+  2. **`scripts/port-check.sh`**: brand (package.json'dan aniqlanadi), Finance gate (`main || finance`), v0.2 header qoldig'i — 3 ta takrorlanuvchi regressiya avtomatik.
+  3. Eski **9 ta qizil `deploy.yml` run**'ni o'chirish: `gh run delete` va REST DELETE **403 "Resource not accessible by integration"** — tokening `actions:write` huquqi yo'q → o'chmadi. README'da "workflow olib tashlangan" izohi saqlandi; tozalash uchun GitHub UI admin kerak.
+  4. Visual regression — IXTIYORIY, qo'shilmadi.
+  5. Smoke'ga v0.14 cheklari: `outsetPts`, `roadPatch`/`ROAD_PATCHES`, `detail === true|true` chaqiruvlari ≥ 2 → jami **149 tekshiruv PASS**.
+- Portda ataylab saqlandi: Finance-interior gate, SVG ikonkalar; stale headeri v0.14 ga almashtirildi; `.bin`/api/vercel.json IDENTIK.
+- Brand «DIGITAL TWIN v0.14»; `package.json` **0.14.0**; `index.html` **1 175 966 B** (bizning build; standing patches tufayli author'ning 1 173 242 B'sidan ~2.7 KB katta); smoke **149 PASS**.
+- Drive: v0.14 zip id `1GGmY9W4BQGcisMzTqbg4PSXxIgzyYMJY` · hujjat «KAMPUS v0.14 — hisobot, audit va yo'riqnoma» (id `1ONLjolnkrGDjfTh5FMmV-4Pc4ZPaD70x_-en92gPVnU`).
+- PR #14 → main; deploy: push→main avtomatik (Vercel git integration); tag `v0.14`
 
 ---
 

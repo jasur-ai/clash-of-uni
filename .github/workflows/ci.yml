@@ -1,7 +1,7 @@
 name: CI (tekshiruv — deploy emas)
 
 # Deploy faqat Vercel Git integratsiyasi orqali (main'ga merge).
-# Bu workflow faqat PR/push'da kodni tekshiradi: sintaksis, build, smoke.
+# Bu workflow faqat PR/push'da kodni tekshiradi: sintaksis, build, smoke, drift.
 
 on:
   pull_request:
@@ -27,6 +27,16 @@ jobs:
 
       - name: Build
         run: python3 tsue3d/build_v2.py
+
+      - name: Build drift-check (repodagi index.html source bilan mos kelishi shart)
+        run: |
+          if ! git diff --exit-code -- kampus-app/index.html kampus-app/data/; then
+            echo "::error::kampus-app/index.html (yoki data/*.bin) repoda eskirgan — 'python3 tsue3d/build_v2.py' ishga tushiring va natijani commit qiling"
+            exit 1
+          fi
+
+      - name: Port-check (brand, Finance gate, header)
+        run: sh scripts/port-check.sh
 
       - name: Smoke test
         run: python3 tsue3d/smoke.py

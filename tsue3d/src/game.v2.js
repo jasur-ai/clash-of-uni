@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.13 "YOL BELGILARI · KESISHMALAR"
+   KAMPUS: TDIU — v0.14 "TUGALLANGAN BINOLAR · YO'L YAMOQLARI"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -10,6 +10,9 @@
      daraxtlar qayta yozildi (yo'l ustida 0), HAQIQIY kesishmalar (segIntersect → 19 CROSSINGS),
      102 yo'l belgisi + zebra/stop chiziqlar (buildSigns), svetoforlar kozirok bilan,
      yo'l chiziqlari kesishmada uziladi
+   • v0.14: 202 kampus binosida sokol + karniz + tom qopqog'i ("tugallangan bino"),
+     kampus hududi 0.055 shaffoflik, 345 ta asfalt yamoq (19 chorraha + 326 yo'l uchi,
+     roadPatch — 1 draw call), tuman binolari ataylab yengil qoldirildi
    • Finance kampusida ham ichki ko'rinish (foydalanuvchi qarori, v0.7.2 porta)
    ===================================================================== */
 'use strict';
@@ -328,7 +331,19 @@ class Builder {
 const MOD_U = 3.0, MOD_V = 3.4;           // oyna moduli (m)
 
 /** Poligonni ekstruziya qiladi va builderʻga qoʻshadi. */
-function extrudeInto(sb, rb, pts, h, base, color, style) {
+function outsetPts(pts, d) {
+  let cx = 0, cz = 0;
+  for (const p of pts) { cx += p[0]; cz += p[1]; }
+  cx /= pts.length; cz /= pts.length;
+  return pts.map(p => {
+    const dx = p[0] - cx, dz = p[1] - cz, L = Math.hypot(dx, dz) || 1;
+    return [p[0] + dx / L * d, p[1] + dz / L * d];
+  });
+}
+function shadeColor(c, k) {
+  return new THREE.Color(Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k));
+}
+function extrudeInto(sb, rb, pts, h, base, color, style, detail) {
   const n = pts.length;
   let cx = 0, cz = 0;
   for (const p of pts) { cx += p[0]; cz += p[1]; }
@@ -365,6 +380,16 @@ function extrudeInto(sb, rb, pts, h, base, color, style) {
     const i2 = sb.vert(flip ? b2 : c2, nn, flip ? u0 : u1, flip ? v0 : v1, col);
     const i3 = sb.vert(flip ? a : d, nn, flip ? u1 : u0, flip ? v0 : v1, col);
     sb.tri(i0, i1, i2); sb.tri(i0, i2, i3);
+  }
+
+  // v0.14 — bino "tugallangan" ko'rinishi: sokol (pastda), karniz (tepada), tom qopqog'i
+  if (detail && h > 3.0) {
+    const junk = new Builder();
+    const sok = shadeColor(color, 0.52);
+    const kar = shadeColor(color, 1.14);
+    extrudeInto(sb, junk, outsetPts(pts, 0.12), Math.min(1.0, h * 0.22), base, sok, style, false);
+    extrudeInto(sb, junk, outsetPts(pts, 0.20), Math.min(0.55, h * 0.10), base + h - Math.min(0.55, h * 0.10), kar, style, false);
+    extrudeInto(rb, junk, outsetPts(pts, 0.32), 0.22, base + h, new THREE.Color(0x8d9298), 'panel', false);
   }
 
   // tom
@@ -778,7 +803,7 @@ function buildingMeshes(b, ctx) {
   if (b.landmark && b.landmark.tower) {
     const lm = b.landmark;
     const podH = (lm.podiumFloors || 3) * 3.4;
-    extrudeInto(sb, rb, b.pts, podH, 0, color, 'classic');
+    extrudeInto(sb, rb, b.pts, podH, 0, color, 'classic', true);
     // minora: markazga nisbatan toʻrtburchak
     const w = lm.tower.w / 2, d = lm.tower.d / 2;
     const cx = b.px, cz = b.pz;
@@ -789,7 +814,7 @@ function buildingMeshes(b, ctx) {
     extrudeInto(rb, rb, [[cx - w * 1.06, cz - d * 1.06], [cx + w * 1.06, cz - d * 1.06],
     [cx + w * 1.06, cz + d * 1.06], [cx - w * 1.06, cz + d * 1.06]], 2.2, b.h, new THREE.Color('#8fa3b5'), 'glass');
   } else {
-    extrudeInto(sb, rb, b.pts, b.h, 0, color, b.style);
+    extrudeInto(sb, rb, b.pts, b.h, 0, color, b.style, true);
   }
   return { walls: sb.geometry(), roof: rb.geometry(), style: b.landmark ? 'glass' : b.style };
 }
@@ -1145,7 +1170,7 @@ for (const cp of CPS) {
   const discGeo = new THREE.CircleGeometry(cp.radius, 96);
   discGeo.rotateX(-Math.PI / 2);
   const disc = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({
-    color: 0x2fd6c0, transparent: true, opacity: 0.13, depthWrite: false
+    color: 0x2fd6c0, transparent: true, opacity: 0.055, depthWrite: false
   }));
   disc.position.set(cp.cx, 0.02, cp.cz);
   g.add(disc);
@@ -1188,6 +1213,44 @@ for (const cp of CPS) {
   g.add(bm);
   boundaries[cp.id] = bm;
 }
+
+/* v0.14 — yo'l kamchiliklari: chorraha bo'shliqlari va yo'l uchlari yopiladi */
+(function roadPatch() {
+  const geos = [];
+  const circ = (x, z, r, y) => {
+    const g = new THREE.CircleGeometry(r, 18);
+    g.rotateX(-Math.PI / 2);
+    g.translate(x, y === undefined ? 0.134 : y, z);
+    geos.push(g);
+  };
+  const wide = [];
+  for (const cp of CPS) for (const rd of (cp.roads || [])) if (rd.w >= 4.4) wide.push(rd);
+  /* 1) har bir haqiqiy kesishmada asfalt "yamoq" */
+  for (const c of CROSSINGS) {
+    let w = 0;
+    for (const rd of wide) {
+      const pts = rd.pts || [];
+      for (let i = 1; i < pts.length; i += 4) {
+        const dx = pts[i][0] - c.x, dz = pts[i][1] - c.z;
+        if (dx * dx + dz * dz < 900) { w = Math.max(w, rd.w); break; }
+      }
+    }
+    if (w > 0) circ(c.x, c.z, w / 2 + 2.2);
+  }
+  /* 2) yo'l uchlari (keskin kesilgan uchlar) yumaloqlanadi */
+  for (const rd of wide) {
+    const pts = rd.pts || [];
+    if (pts.length < 2) continue;
+    for (const e of [pts[0], pts[pts.length - 1]]) circ(e[0], e[1], rd.w / 2, 0.131);
+  }
+  const g = mergeGeos(geos);
+  if (g) {
+    const m = new THREE.Mesh(g, MAT.asphalt);
+    m.name = 'roadPatches'; m.frustumCulled = false;
+    world.add(m);
+    window.ROAD_PATCHES = geos.length;
+  }
+})();
 
 /* yordamchi: geometry -> builder massivlariga */
 function appendGeom(dst, geo) {

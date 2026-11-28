@@ -5,7 +5,7 @@ interaktiv 3D "digital twin" o'yini: Clash of Clans uslubida hudud egallash, upg
 QR check-in, duel, mavsum va fakultet urushlari. **Butun Toshkent** — 12 tuman, hammasi **real OpenStreetMap**
 (12 tumanning hammasi haqiqiy OSM relation chegaralari) — jami **253 328 ta haqiqiy bino** + 8 844 ta haqiqiy ko'cha + 64 ta maskanning 3D modellari (universitetlar, litseylar,
 maktablar, bog'chalar, ovqatlanish, xiyobonlar), TDIU binolarining ichki ko'rinishi
-(xonalar). v0.13 — **lazy-loading** + foto-asosli landmarklar + **SAYR rejimi**: `index.html` ≈1.15 MB
+(xonalar). v0.13 — **lazy-loading** + foto-asosli landmarklar + **SAYR rejimi**: `index.html` ≈1.18 MB
 (three.js + o'yin mantiqi ichida), tuman geometriyalari `kampus-app/data/*.bin` (13 fayl, 5.1 MB) —
 kamera yaqinlashganda yuklanadi. Landmark modellar: **Chorsu bozori (tashqi + ichki ko'rinish, 18 rasta),
 Toshkent teleminorasi (375 m, linza kuzatuv zali), Nest One (266 m), akademik litsey darvozasi,
@@ -20,7 +20,8 @@ Sayr minimap + spidometr, svetoforlar.
 yol/bino ustidan olib tashlandi, **haqiqiy kesishmalar** (segment kesishuvi → 19 chorraha),
 **102 yo'l belgisi** (tezlik/piyoda/bolalar/yo'l bering/TDIU yo'nalish) + zebra va to'xtash chiziqlari,
 svetoforlar kozirok va orqa panel bilan.
-**v0.13 — jonli:**
+**v0.14 — 202 kampus binosida sokol + karniz + tom qopqog'i ("tugallangan bino"), 345 ta asfalt yamoq** (19 chorraha + 326 yo'l uchi — 1 draw call).
+**v0.14 — jonli:**
 https://clash-of-uni.vercel.app/
 
 ## Repo tuzilishi
@@ -29,7 +30,8 @@ https://clash-of-uni.vercel.app/
 |---|---|
 | `kampus-app/` | **Deploy qilinadigan tayyor app** — `index.html` (≈1.15 MB, hamma narsa ichida), `api/` (Vercel serverless: Telegram bot webhook), `vercel.json` |
 | `tsue3d/` | Manba kod va hujjatlar — OSM fetch/build skriptlari (Python), `src/`, `vendor/`, `build/` (districts.json/roads.json/campuses.json), `smoke.py`, oldingi versiyalar (v2, v3, game) |
-| `.github/workflows/ci.yml` | **CI (faqat tekshiruv)**: sintaksis, build, smoke, brand/hajm chegarasi — PR hamda main'da. Deploy bu yerda EMAS |
+| `.github/workflows/ci.yml` | **CI (faqat tekshiruv)**: sintaksis, build, **drift-check** (repodagi index.html source bilan `git diff` — mos kelmasa fail), port-check, smoke, brand/hajm chegarasi — PR hamda main'da. Deploy bu yerda EMAS |
+| `scripts/port-check.sh` | Har portdan keyingi 3 regressiya avtomatik tekshiruvi: brand (package.json'dan), Finance gate, v0.2 header qoldig'i |
 | `scripts/verify-live.sh` | Merge'dan keyin jonli saytni tekshiradi (5 ta grep + `roads.bin` 200) — qo'lda ishga tushiriladi |
 | `KAMPUS-LOYIHA-TARIXI.md` | To'liq loyiha tarixi va texnik hujjat (o'zbek tilida) |
 
@@ -54,7 +56,8 @@ Brauzerda: <http://localhost:5173>
 
 ```bash
 python3 tsue3d/build_v2.py    # -> kampus-app/ (index.html + data/*.bin) + tsue-campus-v3.html
-python3 tsue3d/smoke.py       # 140+ tekshiruv (bin walk, HTTP, CSP, header'lar, v0.13 cheklari)
+sh scripts/port-check.sh       # 3 ta takrorlanuvchi regressiya (brand, Finance gate, header)
+python3 tsue3d/smoke.py       # 149 tekshiruv (bin walk, HTTP, CSP, header'lar, v0.14 cheklari)
 ```
 
 ## Vercel'ga deploy
