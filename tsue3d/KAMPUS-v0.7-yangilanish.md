@@ -553,3 +553,68 @@ Portal oldiga maydon: `hPlaza` (BoxGeometry 46×1.2×13, tosh mat) + 13-koordina
 4. **Magic City charxpalagi gondolalari** rimga nisbatan biroz bo'sh → osma qavslarni qisqartirish.
 5. **Protsedural binolar palitrasi bir xil** → 3–4 fasad varianti (panel/g'isht/shisha) ulushi oshiriladi.
 6. **Draw call zich tumanlarda ~690** → landmarklarda `mergeGeos` + `InstancedMesh` davom ettiriladi.
+
+---
+
+## 12. v0.12 — «Eshiklar, zinapoyalar, svetoforlar»
+
+Author: lokal commit `f04f9f5` · Drive: `kampus-v0.12-eshik-zinapoya-svetofor.zip` (id `151ne3fM0mkn5tAKY7Y0RaLJpEC2IIpj4`, 3 062 511 B) ·
+Hujjat: «KAMPUS v0.12 — deploy hisoboti va yo'riqnoma» (id `1sqQ-eHKmwS3Mhy4s7uX1ALo3xf7Ua_2bf2mYa1jnEWA`).
+Production audit (2026-11-28 16:05Z): sayt v0.11 da (1 131 420 B), `mapPan = 0` → v0.12 chiqmagan edi → repo'ga porte qilindi.
+
+### 12.1 Har bir kampus binosiga eshik (192 ta)
+
+`DOORS`, `doorSpec()`, `buildDoors()` (sahifa yuklangach 5 s dan keyin), `nearestDoor()`. Har bir bino uchun bitta eshik: ramka + barg + zinapoya + soyabon + lavha; koridor oxirida, kampus markaziga qaragan. Sayr'da eshik oldida `E` → bino ichiga kiriladi: koridor, xona eshiklari, shift chiroqlari, **14 pog'onali zinapoya + panjara**, qavatlar orasidagi slab teshigi. `INSIDE.y` uzluksiz 0 → 3.4 m; qavat avtomatik hisoblanadi. `E` — chiqish (eshik oldiga qaytaradi).
+
+### 12.2 Interyer tizimi
+
+`ensureInside()` (kesh), `enterInside()`, `exitInside()`, `insideBlocked()`, `insideUpdateY()`, `INSIDE` (`active`, `b`, `spec`, `group`, `lvl`, `y`, `lv`). Xona eshiklari hozircha dekorativ — xonaga kirish yo'q; mebel yo'q; deraza o'yilgan (cutout) emas.
+
+### 12.3 Xarita boshqaruvi — Google Maps uslubi
+
+- Chap sudrash — orbit; o'ng/o'rta/Shift/Ctrl sudrash — **pan**; g'ildirak / pinch — zoom (×0.91 / ×1.09); ikki barmoq — pan.
+- Klaviatura: `←↑↓→`, `+`, `−`, `R` (markaz).
+- Ekrandagi **#mapctl** pad: ▲◀▶▼, +, −, ⌂ (markaz), ⟲ (shimol) — bosib ushlab turilsa takrorlanadi (≈60 ms).
+- `mapPan/mapZoom/mapReset`, `MAP_BOUND = 15 000` (pan chegarasi); zoom chegarasi 45…26 000 m — endi butun Toshkent bo'ylab erkin.
+- Sayr paytida `#mapctl` avtomatik yashiriladi.
+
+### 12.4 Sayr navigatsiyasi
+
+`#sayrNavBox` — 184×184 minimap (kampus binolari, yo'l belgilari, landmark nuqtalari, o'yinchi yo'nalish uchburchagi, shimol "N"); `#sayrDest` — eng yaqin landmarkka strelka + masofa; `#sayrSpeed` — km/soat (walk/mashina/moto). 0.09 s da bir yangilanadi (`sayrNavUpdate`, `navAcc`). Sayr ichida E — interyerga kirish/chiqish.
+
+### 12.5 Svetoforlar (26 ta)
+
+`TRAFFIC`, `buildTrafficLights()`, `trafficTick()`. Har bir: ustun + konsol + orqa panel + korpus + 3 chiroq (qizil/sariq/yashil); **11 s sikl** (5 yashil → 1 sariq → 5 qizil), ikki faza navbatma-navbat; `InstancedMesh` + `instanceColor` — 5 ta draw call. **Evristik** joylashuv: 40 m to'rda 3+ yo'l uchadigan kataklar topiladi, keyin eng yaqin yo'l cho'qqisiga suriladi. Haqiqiy OSM lanes/burilish ma'lumotiga bog'lanmagan — fazalar yo'nalishga mos emas (ko'rinish uchun).
+
+### 12.6 Tezliklar
+
+Mashina `maxSpd = 61.1` m/s (**220 km/soat**), acc 11; moto `66.7` m/s (**240 km/soat**), acc 13.5. Spidometr real vaqtda.
+
+### 12.7 Render tuzatuvlari
+
+- **DoubleSide** — `wallMat[style]`, `cityRoofMat`: bir tomonlama fasadlar endi "yo'qolmaydi".
+- **polygonOffset** — `asphalt`/`curb`/`path`/`roadLine` (factor −1…−3): yo'l chiziqlaridagi z-fighting o'chirildi. **Jitter** sababi yupqa koplanar yuzalar edi (logarithmic depth buffer aniqligi).
+- Diff-test dalili: statik kamerada 0.9 s oralatida 558 000 pikseldan faqat **3 522** tasi o'zgardi — hammasi yorliq sprite'lari; binolar qimirlamaydi.
+- **Anti-stuck**: to'siq oldida 0.45 s dan ortiq tiqilsa avtomatik yon surilish (`SAYR.stuck`).
+
+### 12.8 Tekshiruv (author, Playwright headless Chromium + SwiftShader)
+
+doors **192** · traffic **26** (animasiya ishlaydi) · `mapPan` pan Δ(−64.8, −202.1) m, zoom clamp 45…26 000 · minimap 33 856 piksel · `E` → `INSIDE.active = true` (6 qavatli bino, `INSIDE.lv = 6`) · zinapoya Y: 0 → 0.41 → 1.65 → 3.09 → 3.4 (qavat 1→2) · `E` → chiqish · draw calls **222** (xarita) / **664** (Sayr) · sahifa xatolari **0** · brand `DIGITAL TWIN v0.12` · build **1 154 156 B** (+ 12 `.bin` 4.87 MB).
+
+### 12.9 Halol zaif tomonlari (v0.13 uchun ro'yxat)
+
+1. Odam/mashina/moto hali **protsedural** — haqiqiy GLB yuklanmagan, siluet "o'yinchoq". Eng katta shikoyat shu; v0.13'ning 1-vazifasi (3 qahramon model + AnimationMixer, CC0/CC-BY, Draco).
+2. Eshiklar faqat **2 kampus** binolarida (192) — shahar tumanlarida yo'q.
+3. Interyer = koridor + zinapoya; xonalarga kirish yo'q, mebel yo'q.
+4. Zinapoya — uzluksiz "ramp" mantiqi (fizika emas); 6 qavatdan yuqorisi modellashtirilmagan (`Math.min(levels, 6)`).
+5. Svetoforlar evristik; OSM haqiqiy kesishma/lane geometriyasi kerak.
+6. Interyer devorlari tashqi fasad teksturasi bilan; deraza cutout emas.
+7. Kamera interyerda sodda clamp; tor koridorda burchak burilishida yaqinlashadi.
+8. Draw calls Sayr'da 664 — LOD/instancing kerak (~250 ga tushirish muhokama qilingan).
+9. Jitter faqat 1 statik nuqtada diff-test qilingan — 3–4 qo'shimcha nuqtada takrorlash tavsiya etiladi.
+
+Takliflar (muhimlik tartibida): GLB modellar → tuman binolariga eshik (DOORS'ni umumiylashtirish) → xonalarga kirish (stol/stul/doska + HUD xona nomi) → OSM kesishma geometriyasi + chapga burilish fazasi → LOD/instancing → statik shadow map / SSAO → 15–20 piyoda tirbandligi (svetofor qizilida to'xtasin).
+
+### 12.10 Repo portesi (2026-11-28)
+
+Portda ataylab saqlandi: **Finance-interior gate** (`hasInterior = main || finance`), **SVG sayr ikonkalari** (shu jumladan spidometr ikonkalari ham — yurish/mashina/moto SVG bilan almashtirildi), author'ning stale «v0.2 Digital Twin» headeri **v0.12 headeri** bilan almashtirildi; release notes'ga **§12** qo'shildi (author zip'ida yo'q). DISTRICTS landmarks rx o'zgarishsiz (magic_city 95, ice_city 80, chorsu 78, tv_tower 95, hotel_uz 105). `.bin` ×12 / `roads.bin` / `api/*` / `vercel.json` — IDENTIK. Brand **«DIGITAL TWIN v0.12»**, `package.json` **0.12.0**, `index.html` ≈**1 129 KB** (build; author'niki 1 154 156 B — Finance-gate sababli biroz kichik). Deploy: `.github/workflows/deploy.yml` yo'q (v0.11 qarori) — `main`'ga merge → Vercel git integration avtomatik.

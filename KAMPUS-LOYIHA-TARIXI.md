@@ -8,7 +8,7 @@
 > Vercel'ga deploy qilish uchun. Fayl o'z-o'zini to'liq ta'minlaydi — boshqa hech qanday
 > hujjat o'qish shart emas.
 >
-> **Sana:** 2026-11-28 (v0.11 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
+> **Sana:** 2026-11-28 (v0.12 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
 
 ---
 
@@ -618,7 +618,7 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Author zip'ida ALSO kiradi: `kampus-app/.github/workflows/deploy.yml` (sirlari-secrets-asosli OLD naqsh — repodagi `prj_Ocbm…` muammosi bilan bog'liq emas), `.vercelignore`, `bot-setup.sh`, `deploy.sh`, v0.3 README — **olinmadi**.
 - PR #10 → main (`5b257ad`); deploy: push→main avtomatik (Vercel git integration) → `dpl_CxJv8gKdZVPcHMhS9djEEAeCvFrT` READY/PROMOTED; jonli: clash-of-uni.vercel.app (brand «DIGITAL TWIN v0.10», 200 OK).
 
-### v0.11 — «Landmarklar sayqal»: 7 landmark qayta ishlandi ← **joriy** (Drive: `kampus-v0.11-landmarklar-sayqal.zip`)
+### v0.11 — «Landmarklar sayqal»: 7 landmark qayta ishlandi (Drive: `kampus-v0.11-landmarklar-sayqal.zip`)
 - Author curl-tekshiruvi production'da v0.10 ni ko'rgan (Hotel Uz / Magic / Ice / Chorsu jonli ✓), lekin v0.11 elementlari yo'q edi → porte qilindi.
 - **Humo Arena** — butunlay qayta yozildi: ellipsli baraban (48 qirrali tosh + shisha lenta + **44 pier**, mergeGeos bilan 1 draw), panelli lathe tomi (`arenaRoofTex` 512×64: oq panellar + 32 vertikal chiziq), karniz, koʻk LED halqa, tom tepasida shisha **crown**, shisha portal + 2 ustun + soyabon + zinapoya + ploshadka, **«HUMO ARENA»** yozuvi, LED ekran, 5 bayroq, 10 chiroq.
 - **Tashkent City** — butunlay qayta yozildi: `towerGlassTex` (128×128 canvas — gradient shisha + qavat chiziqlari + mullionlar + yoritilgan oynalar), har minoraga `clone()` + `repeat.set(5|4, 18..22)`; 3 minora + **LED tojlar**; mall podiymi + **shisha atrium** + kirish + soyabon; konsol plita; Nest One pog'onalari + LED tasmalar + spire; ellips **hovuz** + 16 daraxt (InstancedMesh) + **«TASHKENT CITY»** yozuvi.
@@ -632,7 +632,22 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Smoke: **111 tekshiruv PASS** (yangi: `buildHumoArena`/`buildTashkentCity`/`arenaRoofTex`/`towerGlassTex`/`withUV` cheklari; brand v0.11).
 - Author'da qolgan kamchiliklar (keyingi bosqichga): TDIU korpus fasadlari, Chorsu ichiga SAYR kolliziya, Hotel tomidagi haze "oq dog'lar", Magic City gondolalari, protsedural palitra, ~690 draw call.
 - Drive: v0.11 hujjati «KAMPUS v0.11 — deploy hisoboti va yo'riqnoma» (id `16ZlQApyMOx95PLkNtj_pw3WqHSZNbNSUQ3LWGZOr-3w`); zip id `1vUeVtqzaCYd2Oy0ScMwje7xoqhn1CGfa`.
-- PR #11 → main; deploy: push→main avtomatik (Vercel git integration)
+- PR #11 → main (`e477758`); deploy: push→main avtomatik → `dpl_G4He2TB8BNighfux6kFLt1zLAdVo` READY/PROMOTED; jonli brand «DIGITAL TWIN v0.11» (200 OK).
+
+### v0.12 — «Eshiklar, zinapoyalar, svetoforlar» ← **joriy** (Drive: `kampus-v0.12-eshik-zinapoya-svetofor.zip`)
+- **192 haqiqiy eshik** (2 kampus binolarida): ramka + barg + zinapoya + soyabon + lavha; Sayr'da eshik oldida `E` → koridor, xona eshiklari, shift chiroqlari, **14 pog'onali zinapoya** + panjara, slab teshigi; `INSIDE.y` 0 → 3.4 m uzluksiz, qavat avtomatik; `E` — chiqish. `DOORS`/`doorSpec()`/`buildDoors()`/`nearestDoor()`.
+- Interyer tizimi (`ensureInside`/`enterInside`/`exitInside`/`insideBlocked`/`insideUpdateY`, `INSIDE`); xona eshiklari dekorativ; 6 qavatgacha (`Math.min(levels, 6)`).
+- **Google-Maps-uslubidagi kamera**: chap sudrash orbit, o'ng/o'rta/Shift/Ctrl pan, g'ildirak/pinch zoom (×0.91/1.09), ikki barmoq pan, `←↑↓→`/`+`/`−`/`R`, `#mapctl` pad (bosib ushlab tursa ≈60 ms takrorlanadi); `MAP_BOUND` 15 000 m, zoom 45–26 000 m.
+- **Sayr HUD**: 184×184 `#sayrNavBox` minimap (binolar/roads/landmarklar/o'yinchi uchburchagi/N), `#sayrDest` eng yaqin landmarkka strelka + masofa, `#sayrSpeed` km/soat (0.09 s yangilanish). Sayr paytida `#mapctl` yashiriladi.
+- **26 svetofor** (`TRAFFIC`/`buildTrafficLights`/`trafficTick`): 11 s sikl (5 yashil → 1 sariq → 5 qizil), ikki faza navbatma-navbat, InstancedMesh + instanceColor — 5 draw call; evristik joylashuv (40 m to'rda 3+ yo'l kataklari).
+- Tezliklar: mashina **61.1 m/s (220 km/soat)**, acc 11 · moto **66.7 m/s (240 km/soat)**, acc 13.5.
+- Render tuzatuvlari: **DoubleSide** (`wallMat`, `cityRoofMat`) — bir tomonlama fasadlar; **polygonOffset** (asphalt/curb/path/roadLine) — yo'l chiziq z-fighting; jitter sababi yupqa koplanar yuzalar aniqlandi (diff-test: 3 522/558 000 piksel, hammasi yorliq sprite'lari); **anti-stuck** 0.45 s (`SAYR.stuck`).
+- Author Playwright natijasi: doors 192 · traffic 26 · `mapPan` Δ(−64.8, −202.1) m · zoom clamp 45…26 000 · minimap 33 856 px · zinapoya 0→3.4 (qavat 1→2) · draw calls 222/664 · xatolari 0 · sahifa 1 154 156 B.
+- Portda ataylab saqlandi: Finance-interior gate, SVG ikonkalar (spidometr ham); stale v0.2 headeri v0.12 headeri bilan almashtirildi; §12 release notes qo'shildi. DISTRICTS rx o'zgarishsiz; `.bin` ×12 / roads / api / vercel.json IDENTIK.
+- Brand «DIGITAL TWIN v0.12»; `package.json` 0.12.0; `index.html` **1 156 519 B**; smoke **132 tekshiruv PASS** (yangi: `mapPan`/`mapReset`/`buildMapCtl`, `buildDoors`/`nearestDoor`/`enterInside`…, `TRAFFIC`/`trafficTick`, `sayrNavBox`/`sayrSpeed`, `mapPan` ≥ 2, `sayrNavBox` ≥ 2).
+- Author'ning ochiq zaif tomonlari (v0.13): GLB modellar (odam/mashina/moto — protsedural qoldi), eshiklar faqat 2 kampusda, interyerda xona ichiga kirish yo'q, svetoforlar evristik, draw calls 664, jitter faqat 1 nuqtada diff-test qilingan.
+- Drive: v0.12 zip id `151ne3fM0mkn5tAKY7Y0RaLJpEC2IIpj4` · hujjat «KAMPUS v0.12 — deploy hisoboti va yo'riqnoma» (id `1sqQ-eHKmwS3Mhy4s7uX1ALo3xf7Ua_2bf2mYa1jnEWA`).
+- PR #12 → main; deploy: push→main avtomatik (Vercel git integration)
 
 ---
 
