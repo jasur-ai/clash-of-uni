@@ -5,13 +5,14 @@ interaktiv 3D "digital twin" o'yini: Clash of Clans uslubida hudud egallash, upg
 QR check-in, duel, mavsum va fakultet urushlari. **Butun Toshkent** — 12 tuman, hammasi **real OpenStreetMap**
 (12 tumanning hammasi haqiqiy OSM relation chegaralari) — jami **253 328 ta haqiqiy bino** + 8 844 ta haqiqiy ko'cha + 64 ta maskanning 3D modellari (universitetlar, litseylar,
 maktablar, bog'chalar, ovqatlanish, xiyobonlar), TDIU binolarining ichki ko'rinishi
-(xonalar). v0.8 — **lazy-loading** + foto-asosli landmarklar + **SAYR rejimi**: `index.html` ≈1.05 MB
+(xonalar). v0.10 — **lazy-loading** + foto-asosli landmarklar + **SAYR rejimi**: `index.html` ≈1.09 MB
 (three.js + o'yin mantiqi ichida), tuman geometriyalari `kampus-app/data/*.bin` (13 fayl, 5.1 MB) —
-kamera yaqinlashganda yuklanadi. Landmark modellar: **Chorsu bozori gumbazi, Toshkent teleminorasi (375 m),
-Nest One (266 m), akademik litsey darvozasi**. **v0.8 — SAYR**: personaj (joystik / `W A S D`, `Shift`),
-mashina (27 m/s), mototsikl (33 m/s), eng yaqin bino ichiga **E** bilan kirish (yurib kiriladigan interyer:
-marmar foye, 8 ustun, qabul peshtaxtasi, 2 lift — hammasi kollayderli).
-Batafsil: `tsue3d/KAMPUS-v0.7-yangilanish.md`. **v0.8 — jonli:**
+kamera yaqinlashganda yuklanadi. Landmark modellar: **Chorsu bozori (tashqi + ichki ko'rinish, 18 rasta),
+Toshkent teleminorasi (375 m), Nest One (266 m), akademik litsey darvozasi, Hotel Uzbekistan (yoy fasad, 46 m),
+Magic City (donjon + charxpalak), Ice City (barrel gumbaz)**. **SAYR**: realistik personaj, mashina
+(yon profil extrude, aylanuvchi g'ildiraklar, 27 m/s), mototsikl (33 m/s), yurib kiriladigan interyer.
+Yo'llar: trotuar + asfalt + chekka/punktir chiziqlar. Batafsil: `tsue3d/KAMPUS-v0.7-yangilanish.md`.
+**v0.10 — jonli:**
 https://clash-of-uni.vercel.app/
 
 ## Repo tuzilishi

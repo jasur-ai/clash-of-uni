@@ -1,10 +1,11 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.8 "SAYR"
+   KAMPUS: TDIU — v0.10 "LANDMARKLAR"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
-   • v0.8: sayr rejimi — personaj (joystik/WASD, Shift 7.4 m/s), mashina (27 m/s),
-     mototsikl (33 m/s), yurib kiriladigan interyer (E — eng yaqin bino)
-   • Finance kampusida ham ichki koʻrinish (foydalanuvchi qarori, v0.7.2 porta)
+   • v0.8: sayr rejimi — personaj (joystik/WASD), mashina, mototsikl, yurib kiriladigan interyer
+   • v0.10: Hotel Uzbekistan (yoy fasad 86/100 m, 46 m), Magic City (donjon + charxpalak + MAGIC CITY arki),
+     Ice City (barrel gumbaz), Chorsu ICHKI KOʻRINISHI (18 rasta, muqarnas gumbaz) — rx radiuslari yangilandi
+   • Finance kampusida ham ichki ko'rinish (foydalanuvchi qarori, v0.7.2 porta)
    ===================================================================== */
 'use strict';
 
@@ -794,16 +795,20 @@ ground.position.y = -0.8;
 scene.add(ground);
 
 /* yoʻllar va maydonlar — kampus boʻyicha yigʻiladi */
-function ribbon(pts, w) {
-  const pos = [], idx = [];
-  const hw = w / 2;
+function ribbon(pts, w, off) {
+  off = off || 0;
+  const pos = [], idx = [], uv = [];
+  const hw = Math.max(0.02, w / 2 - off);
+  let dist = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
     const a = pts[Math.max(0, i - 1)], b2 = pts[Math.min(pts.length - 1, i + 1)];
     let dx = b2[0] - a[0], dz = b2[1] - a[1];
     const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-    pos.push(p[0] - dz * hw, 0.1, p[1] + dx * hw);
-    pos.push(p[0] + dz * hw, 0.1, p[1] - dx * hw);
+    if (i) dist += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+    pos.push(p[0] - dz * hw, 0, p[1] + dx * hw);
+    pos.push(p[0] + dz * hw, 0, p[1] - dx * hw);
+    uv.push(0, dist / 7, 1, dist / 7);
   }
   for (let i = 0; i < pts.length - 1; i++) {
     const a = i * 2;
@@ -811,11 +816,66 @@ function ribbon(pts, w) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
 }
 
+/* poliliniyani yon tomonga surish (chiziqlar uchun) */
+function offsetPts(pts, off) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    let dx = b[0] - a[0], dz = b[1] - a[1];
+    const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    out.push([pts[i][0] - dz * off, pts[i][1] + dx * off]);
+  }
+  return out;
+}
+/* yo'l chizig'i bo'ylab shtrixlar (punktir chiziq) */
+function dashGeos(pts, width, dash, gap) {
+  const out = [];
+  const hw = width / 2;
+  let run = 0, on = true;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const A = pts[i], B = pts[i + 1];
+    const dx = B[0] - A[0], dz = B[1] - A[1];
+    const L = Math.hypot(dx, dz);
+    if (L < 0.01) continue;
+    const ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
+    let t = 0;
+    while (t < L - 0.001) {
+      const need = (on ? dash : gap) - run;
+      const step = Math.min(need, L - t);
+      if (on && step > 0.2) {
+        const x0 = A[0] + ux * t, z0 = A[1] + uz * t;
+        const x1 = A[0] + ux * (t + step), z1 = A[1] + uz * (t + step);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute([
+          x0 + nx * hw, 0, z0 + nz * hw,
+          x0 - nx * hw, 0, z0 - nz * hw,
+          x1 + nx * hw, 0, z1 + nz * hw,
+          x1 - nx * hw, 0, z1 - nz * hw
+        ], 3));
+        g.setIndex([0, 1, 2, 1, 3, 2]);
+        g.computeVertexNormals();
+        out.push(g);
+      }
+      t += step; run += step;
+      if (run >= (on ? dash : gap) - 0.001) { run = 0; on = !on; }
+    }
+  }
+  return out;
+}
+
+/* yo'l materiallari (bir marta) */
+const MAT = {
+  asphalt: new THREE.MeshLambertMaterial({ map: TEX.asphalt, color: 0xc2c8cd, side: THREE.DoubleSide }),
+  curb: new THREE.MeshLambertMaterial({ color: 0x9fa4a6, side: THREE.DoubleSide }),
+  path: new THREE.MeshLambertMaterial({ color: 0xa8abac, side: THREE.DoubleSide }),
+  roadLine: new THREE.MeshBasicMaterial({ color: 0xf2f1ea, side: THREE.DoubleSide }),
+};
 const flatMat = {
   grass: new THREE.MeshLambertMaterial({ color: 0x74a06d }),
   pitch: new THREE.MeshLambertMaterial({ color: 0x74a06a }),
@@ -882,23 +942,28 @@ for (const cp of CPS) {
     g.add(m);
   }
 
-  /* yoʻllar */
-  const roadGeo = [];
-  const pathGeo = [];
+  /* yoʻllar: trotuar → asfalt → chiziqlar */
+  const curbGeo = [], roadGeo = [], pathGeo = [], lineGeo = [];
   for (const r of cp.roads) {
     if (r.pts.length < 2) continue;
-    (r.w >= 5 ? roadGeo : pathGeo).push(ribbon(r.pts, r.w));
+    if (r.w >= 5) {
+      curbGeo.push(ribbon(r.pts, r.w + 3.4));                         // trotuar/obochina
+      roadGeo.push(ribbon(r.pts, r.w));
+      const o = r.w / 2 - 0.55;
+      lineGeo.push(ribbon(offsetPts(r.pts, o), 0.22), ribbon(offsetPts(r.pts, -o), 0.22));
+      if (r.w >= 11) for (const d of dashGeos(r.pts, 0.22, 4, 6)) lineGeo.push(d);
+    } else {
+      pathGeo.push(ribbon(r.pts, r.w));
+    }
   }
+  const cm = mergeGeos(curbGeo);
+  if (cm) { const m = new THREE.Mesh(cm, MAT.curb); m.position.y = 0.08; g.add(m); }
   const rm = mergeGeos(roadGeo);
-  if (rm) {
-    const m = new THREE.Mesh(rm, new THREE.MeshLambertMaterial({ map: TEX.asphalt, color: 0x7f878f, side: THREE.DoubleSide }));
-    m.position.y = 0.09; g.add(m);
-  }
+  if (rm) { const m = new THREE.Mesh(rm, MAT.asphalt); m.position.y = 0.13; g.add(m); }
+  const lm = mergeGeos(lineGeo);
+  if (lm) { const m = new THREE.Mesh(lm, MAT.roadLine); m.position.y = 0.165; g.add(m); }
   const pm = mergeGeos(pathGeo);
-  if (pm) {
-    const m = new THREE.Mesh(pm, new THREE.MeshLambertMaterial({ color: 0x9099a2, side: THREE.DoubleSide }));
-    m.position.y = 0.12; g.add(m);
-  }
+  if (pm) { const m = new THREE.Mesh(pm, MAT.path); m.position.y = 0.11; g.add(m); }
 
   /* binolar: dekorativlar merged, rollilar alohida */
   const merged = { walls: {}, roofs: new Builder() };
@@ -1328,7 +1393,7 @@ async function buildDistrictRoads() {
   }
   const dv = new DataView(buf);
   const WIDTH = { 1: 26, 2: 20, 3: 15, 4: 11, 5: 8 };
-  const groups = {};
+  const curb = [], road = [], line = [], dash = [];
   let off = 0;
   const total = buf.byteLength;
   while (off < total) {
@@ -1341,16 +1406,22 @@ async function buildDistrictRoads() {
       pts.push([px, pz]);
     }
     const w = WIDTH[cls] || 8;
-    (groups[cls] = groups[cls] || []).push(ribbon(pts, w));
+    curb.push(ribbon(pts, w + 4.2));                                  // trotuar
+    road.push(ribbon(pts, w));                                        // asfalt
+    const e = w / 2 - 0.7;
+    line.push(ribbon(offsetPts(pts, e), 0.24), ribbon(offsetPts(pts, -e), 0.24));  // chekka chiziq
+    if (cls <= 2) {                                                   // faqat katta yo'llarda punktir
+      for (const d of dashGeos(pts, 0.24, 5, 7)) dash.push(d);
+    } else if (cls === 3) {
+      for (const d of dashGeos(offsetPts(pts, e / 2), 0.18, 3, 6)) dash.push(d);
+    }
   }
-  for (const cls of Object.keys(groups)) {
-    const g = mergeGeos(groups[cls]);
-    if (!g) continue;
-    const c = cls === '1' ? 0xa9b1b8 : cls === '2' ? 0xb4bbc2 : cls === '3' ? 0xbcc2c8 : 0xc4c9ce;
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
-    m.position.y = 0.07;
-    world.add(m);
-  }
+  const cm = mergeGeos(curb);
+  if (cm) { const m = new THREE.Mesh(cm, MAT.curb); m.position.y = 0.09; world.add(m); }
+  const rm2 = mergeGeos(road);
+  if (rm2) { const m = new THREE.Mesh(rm2, MAT.asphalt); m.position.y = 0.14; world.add(m); }
+  const lm = mergeGeos(line.concat(dash));
+  if (lm) { const m = new THREE.Mesh(lm, MAT.roadLine); m.position.y = 0.175; world.add(m); }
 }
 buildDistrictRoads();
 
@@ -1423,6 +1494,7 @@ if (EXTRA && Array.isArray(EXTRA.landmarks)) {
     g.position.set(lm.x, 0, lm.z);
     if (lm.id === 'tashkent_city') buildTashkentCity(g);
     else if (lm.id === 'chorsu') buildChorsu(g);
+    else if (lm.id === 'hotel_uz') buildHotelUz(g);
     else if (lm.id === 'tv_tower') buildTVTower(g);
     else if (lm.id === 'humo_arena') buildHumoArena(g);
     else if (lm.id === 'magic_city') buildMagicCity(g);
@@ -1437,8 +1509,198 @@ if (EXTRA && Array.isArray(EXTRA.landmarks)) {
   }
 }
 
+/* ---------------------------------------------------------------- Hotel Uzbekistan */
+/* Foto: pexels 19228006 + rudymareelphotography — botiq (yoy) fasad, quyosh to'sqich panjara,
+   tepasida tilla "HOTEL UZBEKISTAN" harflari, pastda tosh poydevor va portal. */
+function hotelFacadeTex() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#cdc2ad'; c.fillRect(0, 0, 256, 256);
+  /* qavatlar: 4 qator oyna */
+  for (let fy = 0; fy < 4; fy++) {
+    for (let fx = 0; fx < 4; fx++) {
+      const x = fx * 64, y = fy * 64;
+      c.fillStyle = '#3d4a55'; c.fillRect(x + 10, y + 12, 44, 34);
+      c.fillStyle = 'rgba(150,175,195,0.35)'; c.fillRect(x + 10, y + 12, 44, 10);
+      c.fillStyle = '#b9ae99'; c.fillRect(x + 8, y + 46, 48, 6);      // pol tasmasi
+      c.fillStyle = '#d8cfbd'; c.fillRect(x + 6, y + 8, 4, 44);       // vertikal qirra
+    }
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function hotelSignTex() {
+  const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 160;
+  const c = cv.getContext('2d');
+  c.clearRect(0, 0, 2048, 160);
+  c.font = '800 104px Georgia, "Times New Roman", serif';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = 'rgba(20,14,6,0.55)';
+  c.fillText('HOTEL UZBEKISTAN', 1026, 88);            // soya
+  const grd = c.createLinearGradient(0, 30, 0, 130);
+  grd.addColorStop(0, '#ffe9a8'); grd.addColorStop(0.5, '#e0a94a'); grd.addColorStop(1, '#a9782a');
+  c.fillStyle = grd;
+  c.fillText('HOTEL UZBEKISTAN', 1024, 82);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function buildHotelUz(g) {
+  const R = 86, TH = 1.16, H = 46, POD = 9.5;            // yoy radiusi, burchagi, balandlik
+  const t0 = -TH / 2;
+  const beige = new THREE.MeshLambertMaterial({ color: 0xcfc4ae });
+  const stone = new THREE.MeshLambertMaterial({ color: 0xbdb2a0 });
+  const pink = new THREE.MeshLambertMaterial({ color: 0xc98a96, emissive: 0x2a1418 });
+  const dark = new THREE.MeshPhongMaterial({ color: 0x2f3d47, shininess: 12, specular: 0x4a5c68 });
+
+  /* fasad: yoy devor + oyna teksturasi */
+  const tex = hotelFacadeTex();
+  tex.repeat.set(R * TH / 9.6, H / 12.4);
+  const facadeMat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 64, 1, true, t0, TH), facadeMat);
+  wall.position.y = POD + H / 2; g.add(wall);
+
+  /* quyosh to'sqich panjara: vertikal qirralar (1 draw call) */
+  const finN = 44;
+  const finGeo = new THREE.BoxGeometry(0.55, H, 1.7);
+  const fins = new THREE.InstancedMesh(finGeo, beige, finN);
+  const d = new THREE.Object3D();
+  for (let i = 0; i < finN; i++) {
+    const a = t0 + (i / (finN - 1)) * TH;
+    d.position.set(Math.sin(a) * (R + 0.7), POD + H / 2, Math.cos(a) * (R + 0.7));
+    d.rotation.set(0, a, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+    fins.setMatrixAt(i, d.matrix);
+  }
+  fins.instanceMatrix.needsUpdate = true; g.add(fins);
+
+  /* qavatlararo gorizontal tasmalar (1 draw call) */
+  const floors = 15;
+  const bandGeo = new THREE.CylinderGeometry(R + 0.85, R + 0.85, 0.62, 64, 1, true, t0, TH);
+  const bands = new THREE.InstancedMesh(bandGeo, stone, floors);
+  for (let i = 0; i < floors; i++) {
+    d.position.set(0, POD + 1.2 + i * (H - 1.4) / (floors - 1), 0);
+    d.rotation.set(0, 0, 0); d.updateMatrix();
+    bands.setMatrixAt(i, d.matrix);
+  }
+  bands.instanceMatrix.needsUpdate = true; g.add(bands);
+
+  /* tom (yoy halqa) va orqa devor */
+  const ringT0 = -Math.PI / 2 - TH / 2;                      // ring −X/−Y tekisligida
+  const roofGeo = new THREE.RingGeometry(R - 26, R + 1, 64, 1, ringT0, TH);
+  const roof = new THREE.Mesh(roofGeo, stone);
+  roof.rotation.x = -Math.PI / 2; roof.position.y = POD + H; g.add(roof);
+  const back = new THREE.Mesh(new THREE.CylinderGeometry(R - 26, R - 26, H, 48, 1, true, t0, TH),
+    new THREE.MeshLambertMaterial({ color: 0xa89d8c, side: THREE.DoubleSide }));
+  back.position.y = POD + H / 2; g.add(back);
+  const parapet = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.1, R + 1.1, 1.1, 64, 1, true, t0, TH), stone);
+  parapet.position.y = POD + H + 0.5; g.add(parapet);
+
+  /* yuqori qavat: pushti tasma + shisha */
+  const topGlass = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.2, R + 0.2, 3.6, 64, 1, true, t0, TH), dark);
+  topGlass.position.y = POD + H + 2.2; g.add(topGlass);
+  const topBand = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.55, R + 0.55, 1.5, 64, 1, true, t0, TH), pink);
+  topBand.position.y = POD + H + 4.7; g.add(topBand);
+  const roofSlab = new THREE.Mesh(new THREE.RingGeometry(R - 26, R + 0.8, 64, 1, ringT0, TH), beige);
+  roofSlab.rotation.x = -Math.PI / 2; roofSlab.position.y = POD + H + 5.5; g.add(roofSlab);
+
+  /* tilla harflar — yoy bo'ylab */
+  const signMat = new THREE.MeshBasicMaterial({ map: hotelSignTex(), transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  const sign = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.9, R + 1.9, 5.4, 48, 1, true, -0.42, 0.84), signMat);
+  sign.position.y = POD + H + 8.2; g.add(sign);
+
+  /* poydevor (tosh) + vertikal qirralar */
+  const podium = new THREE.Mesh(new THREE.CylinderGeometry(R + 2.6, R + 3.0, POD, 64, 1, true, t0 - 0.05, TH + 0.1),
+    new THREE.MeshLambertMaterial({ color: 0xc7bcaa, side: THREE.DoubleSide }));
+  podium.position.y = POD / 2; g.add(podium);
+  const ribGeo = new THREE.BoxGeometry(0.7, POD, 2.2);
+  const ribs = new THREE.InstancedMesh(ribGeo, stone, 48);
+  for (let i = 0; i < 48; i++) {
+    const a = t0 - 0.05 + (i / 47) * (TH + 0.1);
+    d.position.set(Math.sin(a) * (R + 3.4), POD / 2, Math.cos(a) * (R + 3.4));
+    d.rotation.set(0, a, 0); d.updateMatrix();
+    ribs.setMatrixAt(i, d.matrix);
+  }
+  ribs.instanceMatrix.needsUpdate = true; g.add(ribs);
+  /* poydevor usti soyabon */
+  const podTop = new THREE.Mesh(new THREE.RingGeometry(R - 26, R + 4.2, 64, 1, ringT0, TH), stone);
+  podTop.rotation.x = -Math.PI / 2; podTop.position.y = POD; g.add(podTop);
+
+  /* markaziy portal */
+  const zone = new THREE.Group(); zone.position.set(0, 0, R + 3.2); g.add(zone);
+  const portal = new THREE.Mesh(new THREE.BoxGeometry(26, 11, 5), stone);
+  portal.position.y = 5.5; zone.add(portal);
+  const portalGlass = new THREE.Mesh(new THREE.BoxGeometry(19, 8.4, 0.6), dark);
+  portalGlass.position.set(0, 4.4, 2.7); zone.add(portalGlass);
+  for (let i = -4; i <= 4; i++) {
+    const mull = new THREE.Mesh(new THREE.BoxGeometry(0.28, 8.4, 0.7), stone);
+    mull.position.set(i * 2.1, 4.4, 2.8); zone.add(mull);
+  }
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(9.6, 1.05, 8, 22, Math.PI), stone);
+  arch.position.set(0, 9.4, 2.9); zone.add(arch);
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(24, 0.9, 7), pink);
+  canopy.position.set(0, 13.2, 3.2); zone.add(canopy);
+  /* kichik "HOTEL UZBEKISTAN" yozuvi portal ustida */
+  const plate = v7TextPlane('HOTEL UZBEKISTAN', 15, 2.0, 'rgba(24,18,12,0.9)', '#e6b45c', 0);
+  plate.position.set(0, 13.3, 4.2); zone.add(plate);
+  /* ustunlar */
+  for (const sx of [-11, 11]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 12.6, 12), stone);
+    col.position.set(sx, 6.3, 3.6); zone.add(col);
+  }
+  /* yon qanotlar (pastak) — fasad oynalari bilan */
+  const wtex = hotelFacadeTex(); wtex.repeat.set(3.0, 1.05);
+  const wmat = new THREE.MeshLambertMaterial({ map: wtex });
+  const wingFaces = [wmat, wmat, beige, beige, wmat, wmat];   // +X −X +Y −Y +Z −Z
+  for (const sx of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(30, 13, 26), wingFaces);
+    wing.position.set(sx * 47, 6.5, R - 11); g.add(wing);
+    const wroof = new THREE.Mesh(new THREE.BoxGeometry(31, 1.2, 27), stone);
+    wroof.position.set(sx * 47, 13.2, R - 11); g.add(wroof);
+    /* pastdagi qorong'i oyna tasmasi */
+    const wgl = new THREE.Mesh(new THREE.BoxGeometry(26, 2.6, 0.5), dark);
+    wgl.position.set(sx * 47, 1.9, R - 11 + 13.1); g.add(wgl);
+  }
+}
+
 /* ---------------------------------------------------------------- Chorsu bozori (gumbaz) */
 /* Foto: Chorsu Bazaar in Tashkent (Commons) — ichki gumbaz + ustun, tashqi ko'rinish */
+/* Chorsu ichki gumbaz naqshi (muqarnas uslubi) */
+function chorsuInnerTex() {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
+  const c = cv.getContext('2d');
+  const g0 = c.createLinearGradient(0, 0, 0, 512);
+  g0.addColorStop(0, '#f3ead9'); g0.addColorStop(0.55, '#e8dcc4'); g0.addColorStop(1, '#d8c8ad');
+  c.fillStyle = g0; c.fillRect(0, 0, 1024, 512);
+  /* konsentrik naqsh halqalari */
+  for (let row = 0; row < 7; row++) {
+    const y = 30 + row * 68;
+    for (let i = 0; i < 32; i++) {
+      const x = i * 32 + (row % 2 ? 16 : 0);
+      c.beginPath();
+      c.moveTo(x, y + 18);
+      c.quadraticCurveTo(x + 16, y - 16, x + 32, y + 18);
+      c.strokeStyle = row % 2 ? 'rgba(38,92,124,0.75)' : 'rgba(176,132,58,0.7)';
+      c.lineWidth = 2.2; c.stroke();
+      if (row < 4) {
+        c.beginPath(); c.arc(x + 16, y + 26, 2.6, 0, Math.PI * 2);
+        c.fillStyle = row % 2 ? 'rgba(176,132,58,0.55)' : 'rgba(38,92,124,0.5)'; c.fill();
+      }
+    }
+  }
+  /* markazdagi yulduz (gumbaz tepasi) */
+  c.save(); c.translate(512, 0); c.strokeStyle = 'rgba(38,92,124,0.8)'; c.lineWidth = 3;
+  for (let k = 0; k < 12; k++) {
+    c.beginPath(); c.moveTo(0, 0);
+    c.lineTo(Math.cos(k / 12 * Math.PI * 2) * 170, Math.sin(k / 12 * Math.PI * 2) * 170);
+    c.stroke();
+  }
+  c.restore();
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 function buildChorsu(g) {
   const stone = new THREE.MeshLambertMaterial({ color: 0xe6dfd0 });
   const brick = new THREE.MeshLambertMaterial({ color: 0xc9a887 });
@@ -1447,12 +1709,15 @@ function buildChorsu(g) {
   /* 1) tashqi galereya halqasi (bozor rastasi) — 8 burchakli */
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(56, 56, 10, 16, 1, true), brick);
   ring.position.y = 5; g.add(ring);
-  const ringRoof = new THREE.Mesh(new THREE.CylinderGeometry(58, 58, 1.2, 16), stone);
+  /* halqa tomi — markazi ochiq (gumbaz ko'rinishi uchun) */
+  const ringRoofGeo = new THREE.RingGeometry(33.4, 58, 32, 1);
+  ringRoofGeo.rotateX(Math.PI / 2);
+  const ringRoof = new THREE.Mesh(ringRoofGeo, new THREE.MeshLambertMaterial({ color: 0xdad3c4, side: THREE.DoubleSide }));
   ringRoof.position.y = 10.6; g.add(ringRoof);
 
   /* 2) baraban (drum) — 16 qirrali, kemerli ochiq galereya */
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 12, 16),
-    new THREE.MeshLambertMaterial({ color: 0xd9c4a8 }));
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 12, 16, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0xd9c4a8, side: THREE.DoubleSide }));
   drum.position.y = 6; g.add(drum);
   /* kemerli galereya: 16 ta tokcha */
   for (let i = 0; i < 16; i++) {
@@ -1462,7 +1727,7 @@ function buildChorsu(g) {
     op.position.set(Math.sin(a) * 34.2, 6, Math.cos(a) * 34.2);
     op.rotation.y = a; g.add(op);
   }
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(34.6, 34.6, 1.4, 16), new THREE.MeshPhongMaterial({ color: 0x2f6f9f, emissive: 0x0e2a3c }));
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(34.6, 34.6, 1.4, 16, 1, true), new THREE.MeshPhongMaterial({ color: 0x2f6f9f, emissive: 0x0e2a3c, side: THREE.DoubleSide }));
   band.position.y = 12.6; g.add(band);
 
   /* 3) gumbaz — yassi, ko'k-kulrang */
@@ -1476,13 +1741,113 @@ function buildChorsu(g) {
   lanDome.scale.y = 0.7; lanDome.position.y = 36.4; g.add(lanDome);
 
   /* 5) markaziy ustun + favvora (ichki ko'rinishdan) */
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 14, 12), stone);
-  col.position.y = 7; g.add(col);
-  const colBand = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.75, 2.2, 12), new THREE.MeshPhongMaterial({ color: 0x2a6fa8, emissive: 0x0d2740 }));
-  colBand.position.y = 4.5; g.add(colBand);
-  const fountain = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.6, 1.1, 20),
-    new THREE.MeshPhongMaterial({ color: 0x9fd4e8, emissive: 0x14323f, shininess: 90 }));
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.9, 9, 12), stone);
+  col.position.y = 4.5; g.add(col);
+  const colBand = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.62, 1.6, 12), new THREE.MeshPhongMaterial({ color: 0x2a6fa8, emissive: 0x0d2740 }));
+  colBand.position.y = 3.0; g.add(colBand);
+  const fountain = new THREE.Mesh(new THREE.CylinderGeometry(7, 7.6, 1.0, 22),
+    new THREE.MeshPhongMaterial({ color: 0x8fc0d2, emissive: 0x122c36, shininess: 80 }));
   fountain.position.y = 0.55; g.add(fountain);
+
+  /* ================= ICHKI KO'RINISH (bozor zali) ================= */
+  const iFloor = new THREE.MeshLambertMaterial({ color: 0xd3c9b6 });
+  const wood = new THREE.MeshLambertMaterial({ color: 0xa9793f });
+  const awningM = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const goodsM = new THREE.MeshLambertMaterial({ color: 0xffffff });
+
+  /* pol + halqalar */
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(33.6, 40), iFloor);
+  fl.rotation.x = -Math.PI / 2; fl.position.y = 0.14; g.add(fl);
+  const ringGeos = [];
+  for (const rr of [11.5, 17, 23.5, 30]) {
+    const rg = new THREE.RingGeometry(rr - 0.35, rr + 0.35, 48);
+    rg.rotateX(-Math.PI / 2); rg.translate(0, 0.17, 0); ringGeos.push(rg);
+  }
+  const rings = mergeGeos(ringGeos);
+  if (rings) g.add(new THREE.Mesh(rings, new THREE.MeshLambertMaterial({ color: 0xb8ad98 })));
+
+  /* ichki gumbaz qobig'i — naqshli */
+  const DR = 37.2, DH = 12.4, DY = 13.0;           // gumbaz ichki radiusi / balandligi
+  const prof = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = (i / 16) * Math.PI / 2;
+    prof.push(new THREE.Vector2(Math.max(0.35, Math.sin(a) * DR), DY + Math.cos(a) * DH));
+  }
+  const innerDome = new THREE.Mesh(new THREE.LatheGeometry(prof, 40),
+    new THREE.MeshBasicMaterial({ map: chorsuInnerTex(), color: 0xefe8da, side: THREE.DoubleSide }));
+  g.add(innerDome);
+
+  /* galereya halqasi (ichki ayvon) */
+  const gal = new THREE.Mesh(new THREE.CylinderGeometry(31, 31, 0.9, 16, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0xcfc2ab, side: THREE.DoubleSide }));
+  gal.position.y = 4.2; g.add(gal);
+  const galRail = new THREE.Mesh(new THREE.CylinderGeometry(27.5, 27.5, 1.1, 16, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0x7a9fb4, side: THREE.DoubleSide }));
+  galRail.position.y = 4.9; g.add(galRail);
+
+  /* rastalar — 18 ta peshtaxta + ayvon + mol */
+  const N = 18, dm = new THREE.Object3D();
+  const cntGeo = new THREE.BoxGeometry(6.6, 1.15, 2.6);
+  const awnGeo = new THREE.BoxGeometry(7.4, 0.22, 3.6);
+  const gdsGeo = new THREE.BoxGeometry(1.5, 0.9, 1.5);
+  const cnts = new THREE.InstancedMesh(cntGeo, wood, N);
+  const awns = new THREE.InstancedMesh(awnGeo, awningM, N);
+  const gds = new THREE.InstancedMesh(gdsGeo, goodsM, N * 3);
+  const awnCols = [0x2f8f6f, 0xb8452f, 0x2f6f9f, 0xc08a2e, 0x8e4a86, 0x3f7f9f];
+  const gdsCols = [0xd94f3d, 0xe8b53c, 0x4fae6d, 0xd98b3d, 0xcf4f7d, 0x5f9fd9];
+  const _ic = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const rx = Math.sin(a) * 21.5, rz = Math.cos(a) * 21.5;
+    dm.position.set(rx, 0.72, rz); dm.rotation.set(0, a, 0); dm.scale.set(1, 1, 1); dm.updateMatrix();
+    cnts.setMatrixAt(i, dm.matrix);
+    dm.position.set(rx, 2.45, rz); dm.rotation.set(0.14, a, 0); dm.updateMatrix();
+    awns.setMatrixAt(i, dm.matrix); awns.setColorAt(i, _ic.setHex(awnCols[i % awnCols.length]));
+    for (let k = 0; k < 3; k++) {
+      const off = (k - 1) * 2.1;
+      dm.position.set(rx + Math.cos(a) * off, 1.75, rz - Math.sin(a) * off);
+      dm.rotation.set(0, a, 0); dm.updateMatrix();
+      gds.setMatrixAt(i * 3 + k, dm.matrix);
+      gds.setColorAt(i * 3 + k, _ic.setHex(gdsCols[(i + k) % gdsCols.length]));
+    }
+  }
+  cnts.instanceMatrix.needsUpdate = true;
+  awns.instanceMatrix.needsUpdate = true; if (awns.instanceColor) awns.instanceColor.needsUpdate = true;
+  gds.instanceMatrix.needsUpdate = true; if (gds.instanceColor) gds.instanceColor.needsUpdate = true;
+  g.add(cnts); g.add(awns); g.add(gds);
+  /* ayvon ustunlari */
+  const poleGeo = new THREE.CylinderGeometry(0.12, 0.12, 2.6, 6);
+  const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshLambertMaterial({ color: 0x8a7458 }), N * 2);
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    for (let k = 0; k < 2; k++) {
+      const off = (k ? 1 : -1) * 3.3;
+      dm.position.set(Math.sin(a) * 21.5 + Math.cos(a) * off, 1.3, Math.cos(a) * 21.5 - Math.sin(a) * off);
+      dm.rotation.set(0, a, 0); dm.updateMatrix(); poles.setMatrixAt(i * 2 + k, dm.matrix);
+    }
+  }
+  poles.instanceMatrix.needsUpdate = true; g.add(poles);
+
+  /* devordagi tokchalar (16 ta raf) + osilgan chiroqlar */
+  const nicheGeo = new THREE.BoxGeometry(4.6, 6.4, 0.6);
+  const nch = new THREE.InstancedMesh(nicheGeo, new THREE.MeshLambertMaterial({ color: 0x6a5f50 }), 16);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    dm.position.set(Math.sin(a) * 33.4, 4.6, Math.cos(a) * 33.4);
+    dm.rotation.set(0, a, 0); dm.scale.set(1, 1, 1); dm.updateMatrix(); nch.setMatrixAt(i, dm.matrix);
+  }
+  nch.instanceMatrix.needsUpdate = true; g.add(nch);
+
+  const lampGeo = new THREE.SphereGeometry(0.5, 8, 6);
+  const lamps = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xffe9b0 }), 20);
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2, rr = i % 2 ? 13.5 : 26.5;
+    dm.position.set(Math.sin(a) * rr, 9.4, Math.cos(a) * rr);
+    dm.rotation.set(0, 0, 0); dm.updateMatrix(); lamps.setMatrixAt(i, dm.matrix);
+  }
+  lamps.instanceMatrix.needsUpdate = true; g.add(lamps);
+  const dl = new THREE.PointLight(0xffdca8, 0.9, 60, 2);
+  dl.position.set(0, 14, 0); g.add(dl);
 }
 
 /* ---------------------------------------------------------------- Toshkent teleminorasi */
@@ -1640,86 +2005,225 @@ function buildHumoArena(g) {
   canopy.position.set(0, 7.2, 60); g.add(canopy);
 }
 function buildMagicCity(g) {
-  // Ertak qasri + charxpalak — koʻngilochar majmua
-  const castle = new THREE.Group();
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(19, 21, 15, 10), new THREE.MeshLambertMaterial({ color: 0xf3d9e2 }));
-  wall.position.y = 7.5; castle.add(wall);
-  const gate = new THREE.Mesh(new THREE.BoxGeometry(9, 9.5, 4), new THREE.MeshLambertMaterial({ color: 0xb04a6a }));
-  gate.position.set(0, 4.75, 19.5); castle.add(gate);
-  const towerOffsets = [[0, 0, 14, 26], [15.5, 7, 6.4, 20], [-15.5, 7, 6.4, 20], [9, -12, 6.4, 17], [-9, -12, 6.4, 17]];
-  for (const [tx, tz, r, h] of towerOffsets) {
-    const tw = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.12, h, 9), new THREE.MeshLambertMaterial({ color: 0xf6e3ea }));
-    tw.position.set(tx, h / 2 + 6, tz); castle.add(tw);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(r * 1.22, r * 2.6, 9), new THREE.MeshLambertMaterial({ color: 0xc65b82 }));
-    cone.position.set(tx, h + 6 + r * 1.3, tz); castle.add(cone);
-    const flag = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 5.4, 5), new THREE.MeshLambertMaterial({ color: 0x8a6d3b }));
-    flag.position.set(tx, h + 6 + r * 2.6 + 2.4, tz); castle.add(flag);
+  /* Magic City — ertak qasri + charxpalak + xiyobon (2026 rework) */
+  const cream = new THREE.MeshLambertMaterial({ color: 0xf7ecef });
+  const rose  = new THREE.MeshLambertMaterial({ color: 0xbe5178 });
+  const roseD = new THREE.MeshLambertMaterial({ color: 0x9c3d5e });
+  const gold  = new THREE.MeshPhongMaterial({ color: 0xe6bd58, emissive: 0x2b2000, shininess: 26 });
+  const glass = new THREE.MeshPhongMaterial({ color: 0x35505f, shininess: 16, specular: 0x77909f });
+  const white = new THREE.MeshLambertMaterial({ color: 0xfdfbfb });
+  const stone = new THREE.MeshLambertMaterial({ color: 0xdcd6cb });
+
+  const buckets = new Map();
+  const put = (geo, mat, x, y, z, rx, ry, rz) => {
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)),
+      new THREE.Vector3(1, 1, 1));
+    geo.applyMatrix4(m);
+    if (!buckets.has(mat)) buckets.set(mat, []);
+    buckets.get(mat).push(geo);
+  };
+  const cyl = (r1, r2, h, seg) => new THREE.CylinderGeometry(r1, r2, h, seg || 12);
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+
+  /* 1) yer: maysa + ploshadka + yoʻlaklar */
+  const lawn = new THREE.Mesh(new THREE.CircleGeometry(80, 44), flatMat.grass);
+  lawn.rotation.x = -Math.PI / 2; lawn.position.set(2, 0.11, 4); g.add(lawn);
+  put(cyl(36, 36, 0.5, 40), stone, -18, 0.32, -8);
+  for (const [px, pz, pw, pd] of [[-18, 42, 9, 40], [-52, -8, 34, 9], [16, -8, 34, 9]]) put(box(pw, 0.42, pd), stone, px, 0.34, pz);
+
+  /* 2) qasr — markaziy donjon + 4 minorali */
+  const CX = -18, CZ = -8;
+  put(cyl(12.6, 13.4, 20, 16), cream, CX, 10.4, CZ);
+  put(cyl(9.0, 9.4, 7, 16), cream, CX, 23.9, CZ);
+  put(cyl(10.8, 10.8, 0.9, 16), gold, CX, 27.6, CZ);
+  put(new THREE.ConeGeometry(10.9, 15, 16), rose, CX, 35.5, CZ);
+  put(new THREE.ConeGeometry(1.5, 4.4, 8), gold, CX, 45.2, CZ);
+  /* tishli hoshiya */
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    put(box(1.7, 1.7, 1.1), cream, CX + Math.sin(a) * 12.7, 20.4, CZ + Math.cos(a) * 12.7, 0, a, 0);
   }
-  castle.position.set(-30, 0, -8);
-  g.add(castle);
-  // Charxpalak
+  /* derazalar — 3 qator */
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.31;
+    const yy = 5.2 + row * 5.2, rr = 12.9;
+    put(box(1.5, 2.4, 0.5), glass, CX + Math.sin(a) * rr, yy, CZ + Math.cos(a) * rr, 0, a, 0);
+  }
+  /* 4 minora */
+  for (const [tx, tz] of [[13.6, 13.6], [-13.6, 13.6], [13.6, -13.6], [-13.6, -13.6]]) {
+    put(cyl(4.0, 4.4, 24, 12), cream, CX + tx, 12.4, CZ + tz);
+    put(cyl(4.9, 4.9, 0.8, 12), gold, CX + tx, 24.6, CZ + tz);
+    put(new THREE.ConeGeometry(5.2, 9, 12), roseD, CX + tx, 29.6, CZ + tz);
+    put(new THREE.ConeGeometry(0.9, 3.2, 8), gold, CX + tx, 35.6, CZ + tz);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.4;
+      put(box(1.05, 1.9, 0.4), glass, CX + tx + Math.sin(a) * 4.1, 16 + (i % 2) * 5, CZ + tz + Math.cos(a) * 4.1, 0, a, 0);
+    }
+  }
+  /* darvoza */
+  put(box(9.6, 11, 3.2), rose, CX, 5.9, CZ + 13);
+  put(box(4.4, 7.2, 0.5), glass, CX, 3.9, CZ + 14.7);
+  put(new THREE.TorusGeometry(5.6, 0.85, 8, 20, Math.PI), gold, CX, 10.2, CZ + 14.6);
+  put(box(11, 0.7, 4.2), white, CX, 12.1, CZ + 13.4);
+  for (const sx of [-1, 1]) put(cyl(1.4, 1.4, 9, 10), stone, CX + sx * 20, 4.6, CZ + 14);
+
+  /* 3) charxpalak (aniq: 2 halqa, 16 spitsa, statik gondolalar) */
+  const WX = 38, WZ = 2, WR = 21, WY = 25;
   const wheel = new THREE.Group();
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(23, 1.7, 10, 44), new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x442044, shininess: 40 }));
-  wheel.add(rim);
-  const rim2 = new THREE.Mesh(new THREE.TorusGeometry(15, 1.2, 8, 40), new THREE.MeshLambertMaterial({ color: 0xffd166 }));
-  wheel.add(rim2);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.9, 46, 0.9), new THREE.MeshLambertMaterial({ color: 0xfff3f7 }));
-    spoke.rotation.z = a;
-    wheel.add(spoke);
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.6, 2.6),
-      new THREE.MeshLambertMaterial({ color: [0xff8fa3, 0xffd166, 0x8ee6a8, 0x7fd7ff, 0xc3a6ff][i % 5] }));
-    cab.position.set(Math.sin(a) * 23, Math.cos(a) * 23, 0);
-    wheel.add(cab);
+  wheel.position.set(WX, WY, WZ);
+  for (const zz of [-1.7, 1.7]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(WR, 0.72, 8, 48), white);
+    rim.position.z = zz; wheel.add(rim);
   }
-  wheel.position.set(30, 25.5, 6);
+  const spokeGeo = new THREE.BoxGeometry(0.5, WR * 2 - 1.4, 0.5);
+  for (let i = 0; i < 16; i++) {
+    const sp = new THREE.Mesh(spokeGeo, white);
+    sp.rotation.z = (i / 16) * Math.PI; wheel.add(sp);
+  }
+  const hubW = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 5.4, 14), gold);
+  hubW.rotation.x = Math.PI / 2; wheel.add(hubW);
   g.add(wheel);
-  landmarkAnims.push({ obj: wheel, axis: 'z', speed: 0.16 });
-  for (const s of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(2.6, 27, 2.6), new THREE.MeshLambertMaterial({ color: 0xe8e4da }));
-    leg.position.set(30 + s * 10.5, 13.5, 6);
-    leg.rotation.z = -s * 0.42;
-    g.add(leg);
+  landmarkAnims.push({ obj: wheel, axis: 'z', speed: 0.22 });
+  /* gondolalar — osilgan, har doim tik */
+  const gcol = [0xff8fa3, 0xffd166, 0x8ee6a8, 0x7fd7ff, 0xc3a6ff, 0xffb07a];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const gx = WX + Math.sin(a) * (WR + 0.4), gy = WY + Math.cos(a) * (WR + 0.4);
+    put(box(0.28, 1.6, 0.28), white, gx, gy - 0.8, WZ);
+    put(box(3.1, 2.2, 2.3), new THREE.MeshLambertMaterial({ color: gcol[i % gcol.length] }), gx, gy - 2.7, WZ);
+    put(box(3.3, 0.35, 2.5), white, gx, gy - 3.9, WZ);
   }
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 4, 12), new THREE.MeshPhongMaterial({ color: 0xffd166, emissive: 0x553a00 }));
-  hub.rotation.x = Math.PI / 2; hub.position.copy(wheel.position); g.add(hub);
-  // kirish arka + pavilyonlar
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(12, 2.1, 8, 24, Math.PI), new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x40310a }));
-  arch.position.set(-2, 12, 34); g.add(arch);
-  const pavColors = [0xff9eb5, 0x8ee6a8, 0x7fd7ff, 0xffd166];
+  /* oyoqlar + platforma + stansiya */
+  for (const sx of [-1, 1]) for (const sz of [-1, 1])
+    put(box(1.5, 27, 1.5), white, WX + sx * 9.5, 13.4, WZ + sz * 3.4, 0, 0, -sx * 0.36);
+  put(box(26, 1.1, 13), stone, WX, 0.7, WZ);
+  put(box(15, 6.2, 9), cream, WX + 21, 3.4, WZ - 1);
+  put(new THREE.ConeGeometry(11.4, 4.6, 8), rose, WX + 21, 8.7, WZ - 1);
+  put(box(6, 4.4, 0.4), glass, WX + 21, 2.6, WZ + 3.6);
+
+  /* 4) kirish arki + yozuv */
+  put(new THREE.TorusGeometry(13, 1.6, 8, 26, Math.PI), gold, 2, 12, 66);
+  for (const sx of [-1, 1]) put(cyl(1.5, 1.5, 12, 10), stone, 2 + sx * 13, 6, 66);
+  const sign = v7TextPlane('MAGIC CITY', 26, 5.2, 'rgba(18,10,26,0.88)', '#e6bd58', 0);
+  sign.position.set(2, 17.6, 66); g.add(sign);
+
+  /* 5) pavilyonlar */
+  const pavC = [0xff9eb5, 0x8ee6a8, 0x7fd7ff, 0xffd166];
   for (let i = 0; i < 4; i++) {
-    const pav = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.2, 7 + (i % 2) * 2.5, 8), new THREE.MeshLambertMaterial({ color: pavColors[i] }));
-    const px = -52 + i * 34;
-    pav.position.set(px, 4.5, 30 + (i % 2) * 12);
-    g.add(pav);
-    const roofc = new THREE.Mesh(new THREE.ConeGeometry(5.6, 4.2, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-    roofc.position.set(px, 9.5 + (i % 2) * 2.5, 30 + (i % 2) * 12);
-    g.add(roofc);
+    const px = -64 + i * 20, pz = 44 + (i % 2) * 13;
+    put(cyl(4.6, 5.0, 7 + (i % 2) * 2.5, 10), new THREE.MeshLambertMaterial({ color: pavC[i] }), px, 4.2, pz);
+    put(new THREE.ConeGeometry(5.8, 4.2, 10), white, px, 9.6 + (i % 2) * 2.5, pz);
+  }
+
+  /* 6) fonaralar (2 draw call) */
+  const lampN = 14;
+  const postGeo = new THREE.CylinderGeometry(0.22, 0.3, 6.4, 6);
+  const posts = new THREE.InstancedMesh(postGeo, new THREE.MeshLambertMaterial({ color: 0x3b4048 }), lampN);
+  const globes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xfff0c2 }), lampN);
+  const dm = new THREE.Object3D();
+  for (let i = 0; i < lampN; i++) {
+    const a = (i / lampN) * Math.PI * 2;
+    const lx = 2 + Math.sin(a) * 46, lz = 10 + Math.cos(a) * 46;
+    dm.position.set(lx, 3.2, lz); dm.rotation.set(0, 0, 0); dm.updateMatrix(); posts.setMatrixAt(i, dm.matrix);
+    dm.position.set(lx, 6.9, lz); dm.updateMatrix(); globes.setMatrixAt(i, dm.matrix);
+  }
+  posts.instanceMatrix.needsUpdate = true; globes.instanceMatrix.needsUpdate = true;
+  g.add(posts); g.add(globes);
+
+  for (const [mat, list] of buckets) {
+    const mg = mergeGeos(list);
+    if (mg) g.add(new THREE.Mesh(mg, mat));
   }
 }
 function buildIceCity(g) {
-  // Yopiq muz majmuasi: oq-koʻk barrel gumbaz + iCE CITY yozuvi
-  const body = new THREE.Mesh(new THREE.BoxGeometry(78, 11, 48), new THREE.MeshLambertMaterial({ color: 0xe6eef4 }));
-  body.position.y = 5.5; g.add(body);
-  const vault = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 78, 24, 1, false, 0, Math.PI),
-    new THREE.MeshPhongMaterial({ color: 0xbfe4f2, specular: 0xffffff, shininess: 72 }));
-  vault.rotation.z = Math.PI / 2;
-  vault.scale.set(0.62, 1, 1);
-  vault.position.y = 11; g.add(vault);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(79.5, 2.6, 49.5), new THREE.MeshBasicMaterial({ color: 0x2f9fd8 }));
-  stripe.position.y = 9.6; g.add(stripe);
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+  /* Ice City — yopiq muz majmuasi: qovurg'ali barrel gumbaz + shisha fasad (2026 rework) */
+  const shell = new THREE.MeshPhongMaterial({ color: 0xdcecf5, specular: 0xffffff, shininess: 46 });
+  const shellIn = new THREE.MeshLambertMaterial({ color: 0xbfd8e6 });
+  const iceM = new THREE.MeshBasicMaterial({ color: 0x36b6ec });
+  const glass = new THREE.MeshPhongMaterial({ color: 0x2d4c5e, shininess: 30, specular: 0x9dc0d4 });
+  const white = new THREE.MeshLambertMaterial({ color: 0xf4f8fb });
+  const stone = new THREE.MeshLambertMaterial({ color: 0xc9cfd4 });
+  const ribM = new THREE.MeshLambertMaterial({ color: 0xeef5fa });
+
+  const buckets = new Map();
+  const put = (geo, mat, x, y, z, rx, ry, rz) => {
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)),
+      new THREE.Vector3(1, 1, 1));
+    geo.applyMatrix4(m);
+    if (!buckets.has(mat)) buckets.set(mat, []);
+    buckets.get(mat).push(geo);
+  };
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+
+  const LX = 72, WZ = 46, H = 11, RR = 23, K = 0.66;   // uzunlik, kenglik, devor, gumbaz radiusi
+
+  /* asosiy korpus */
+  put(box(LX, H, WZ), white, 0, H / 2, 0);
+  /* barrel gumbaz — X o'qi bo'ylab, +Y yarim silindr */
+  const vaultGeo = new THREE.CylinderGeometry(RR, RR, LX, 30, 1, true, 0, Math.PI);
+  vaultGeo.rotateZ(Math.PI / 2); vaultGeo.scale(1, K, 1);
+  put(vaultGeo, shell, 0, H, 0);
+  /* gumbaz uchlari — yopiq yarim doira devorlar */
+  for (const sx of [-1, 1]) {
+    const capG = new THREE.CircleGeometry(RR, 26, 0, Math.PI);
+    capG.rotateY(sx * Math.PI / 2); capG.scale(1, K, 1);
+    put(capG, shellIn, sx * (LX / 2 - 0.2), H, 0);
+  }
+  /* qovurg'alar */
+  for (let i = 0; i <= 14; i++) {
+    const ribGeo = new THREE.TorusGeometry(RR + 0.25, 0.34, 5, 14, Math.PI);
+    ribGeo.rotateY(Math.PI / 2); ribGeo.scale(1, K, 1);
+    put(ribGeo, ribM, -LX / 2 + 2 + i * (LX - 4) / 14, H, 0);
+  }
+  /* muz ko'k chiziqlar (tom chetlari + fasad) */
+  for (const sz of [-1, 1]) put(box(LX + 0.6, 0.75, 0.6), iceM, 0, H + 0.2, sz * (WZ / 2 - 0.2));
+  put(box(LX + 1.2, 1.5, WZ + 1.2), iceM, 0, H - 1.1, 0);
+  /* old fasad: shisha lenta + eshik portali */
+  put(box(LX - 6, 7.2, 0.6), glass, 0, 4.6, WZ / 2 + 0.35);
+  for (let i = -7; i <= 7; i++) put(box(0.42, 7.2, 0.9), white, i * 4.6, 4.6, WZ / 2 + 0.5);
+  put(box(19, 9.4, 3.2), white, 0, 4.7, WZ / 2 + 1.2);
+  put(box(15.4, 7.6, 0.5), glass, 0, 4.0, WZ / 2 + 2.9);
+  for (const sx of [-1, 1]) put(box(0.5, 7.6, 0.8), white, sx * 5.1, 4.0, WZ / 2 + 3.0);
+  /* soyabon + ustunlar */
+  put(box(24, 0.85, 7.6), shellIn, 0, 9.8, WZ / 2 + 3.4);
+  put(box(24, 0.55, 0.6), iceM, 0, 9.8, WZ / 2 + 7.1);
+  for (const sx of [-1, 1]) put(new THREE.CylinderGeometry(0.75, 0.75, 9.4, 10), white, sx * 10.6, 4.7, WZ / 2 + 6.2);
+  /* yozuv — soyabon ustida */
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 224;
   const c = cv.getContext('2d');
-  c.fillStyle = 'rgba(6,24,38,0.0)'; c.fillRect(0, 0, 512, 128);
-  c.font = '900 72px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillStyle = '#075a83'; c.fillText('ICE CITY', 256, 66);
+  c.clearRect(0, 0, 1024, 224);
+  c.font = '900 132px system-ui, Segoe UI, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#0b4a6b'; c.fillText('ICE CITY', 516, 120);
+  c.fillStyle = '#2f9fd8'; c.fillText('ICE CITY', 512, 114);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(46, 11.5), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide }));
-  sign.position.set(0, 6.4, 24.4); g.add(sign);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(13, 8.4, 1.8),
-    new THREE.MeshPhongMaterial({ color: 0x8fc6de, specular: 0xffffff, shininess: 80 }));
-  door.position.set(0, 4.2, 24.2); g.add(door);
+  /* yozuv tasmasi */
+  put(box(36, 5.8, 1.1), white, 0, 12.6, WZ / 2 + 0.9);
+  put(box(36.6, 0.5, 1.3), iceM, 0, 9.75, WZ / 2 + 0.9);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(30, 5.2),
+    new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  sign.position.set(0, 12.7, WZ / 2 + 1.55); g.add(sign);
+  /* yon qanotlar */
+  for (const sx of [-1, 1]) {
+    put(box(24, 9, 22), white, sx * 46, 4.5, 2);
+    put(box(24.6, 3.2, 0.5), glass, sx * 46, 2.6, 13.2);
+    put(box(25, 1.1, 23), stone, sx * 46, 9.4, 2);
+  }
+  /* old maydon + bayroqlar */
+  put(box(104, 0.35, 30), stone, 0, 0.18, WZ / 2 + 15);
+  for (let i = -1; i <= 1; i++) {
+    put(new THREE.CylinderGeometry(0.22, 0.22, 11, 6), white, i * 8, 5.5, WZ / 2 + 10);
+    put(new THREE.ConeGeometry(1.5, 3.2, 4), iceM, i * 8 + 0.9, 9.4, WZ / 2 + 10, 0, 0, -Math.PI / 2);
+  }
+
+  for (const [mat, list] of buckets) {
+    const mg = mergeGeos(list);
+    if (mg) g.add(new THREE.Mesh(mg, mat));
+  }
 }
 
 /* ---------------------------------------------------------------- Yangi ikonlar */
@@ -3151,6 +3655,7 @@ const LM_FLY = {
   chorsu:        { r: 220, theta: -0.6,  phi: 0.72 },
   tv_tower:      { r: 760, theta: 0.4,   phi: 0.60 },
   humo_arena:    { r: 300, theta: -1.15, phi: 0.58 },
+  hotel_uz:      { r: 260, theta: 0.15,  phi: 0.52 },
   magic_city:    { r: 260, theta: 0.9,   phi: 0.55 },
   ice_city:      { r: 170, theta: -0.8,  phi: 0.52 },
 };
@@ -3263,78 +3768,409 @@ function sayrMesh(geo, mat, x, y, z) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m;
 }
 function buildPerson() {
+  /* --- GTA uslubidagi odam: kapsula/ shar asosida, bo'g'inli --- */
   const g = new THREE.Group();
-  const skin = new THREE.MeshLambertMaterial({ color: 0xd6a479 });
-  const shirt = new THREE.MeshPhongMaterial({ color: 0x2f74b8, shininess: 24 });
-  const pants = new THREE.MeshLambertMaterial({ color: 0x2a323d });
-  const shoe = new THREE.MeshLambertMaterial({ color: 0x14181e });
-  g.add(sayrMesh(new THREE.BoxGeometry(0.54, 0.7, 0.3), shirt, 0, 1.16, 0));
-  g.add(sayrMesh(new THREE.SphereGeometry(0.165, 12, 10), skin, 0, 1.63, 0));
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-    new THREE.MeshLambertMaterial({ color: 0x241a13 }));
-  hair.position.set(0, 1.65, -0.01); g.add(hair);
-  const legs = [], arms = [];
-  for (const s of [-1, 1]) {
-    const hip = new THREE.Group(); hip.position.set(0.14 * s, 0.82, 0);
-    hip.add(sayrMesh(new THREE.BoxGeometry(0.18, 0.72, 0.2), pants, 0, -0.36, 0));
-    hip.add(sayrMesh(new THREE.BoxGeometry(0.2, 0.1, 0.28), shoe, 0, -0.74, 0.04));
-    g.add(hip); legs.push(hip);
-    const sh = new THREE.Group(); sh.position.set(0.35 * s, 1.44, 0);
-    sh.add(sayrMesh(new THREE.BoxGeometry(0.15, 0.62, 0.16), shirt, 0, -0.31, 0));
-    sh.add(sayrMesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), skin, 0, -0.66, 0));
-    g.add(sh); arms.push(sh);
+  const P = (c, sh, sp) => new THREE.MeshPhongMaterial({ color: c, shininess: sh || 10, specular: sp || 0x111111 });
+  const skin   = P(0xd8a173, 14, 0x33201a);
+  const shirt  = P(0x2f74b8, 26, 0x22415c);
+  const collar = P(0x255f96, 22, 0x1c3448);
+  const pants  = P(0x27313d, 12, 0x141a20);
+  const shoe   = P(0x14181e, 55, 0x555555);
+  const sole   = P(0x0d1013, 20);
+  const sole2  = () => new THREE.MeshPhongMaterial({ color: 0x0e1114, shininess: 18 });
+  const hairM  = P(0x1d1510, 30, 0x33251c);
+  const white  = P(0xf2f4f6, 60);
+  const dark   = P(0x0a0c0f, 40);
+
+  const cap = (r, len, seg) => new THREE.CapsuleGeometry(r, len, 5, seg || 10);
+
+  /* --- tos va tana --- */
+  const hips = new THREE.Group(); hips.position.y = 0.955; g.add(hips);
+  const pelvis = new THREE.Mesh(cap(0.132, 0.11, 14), pants);
+  pelvis.scale.set(1.05, 1, 0.76); pelvis.position.y = -0.035; hips.add(pelvis);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.129, 0.129, 0.05, 16), P(0x14181d, 30));
+  belt.scale.set(1.02, 1, 0.76); belt.position.y = 0.055; hips.add(belt);
+
+  const chest = new THREE.Group(); chest.position.y = 0.06; hips.add(chest);
+  const torso = new THREE.Mesh(cap(0.150, 0.28, 14), shirt);
+  torso.scale.set(1.06, 1, 0.70); torso.position.y = 0.17; chest.add(torso);
+  const shoulders = new THREE.Mesh(cap(0.13, 0.20, 12), shirt);   // yelka kamari
+  shoulders.scale.set(1.14, 0.78, 0.74); shoulders.position.y = 0.355; chest.add(shoulders);
+  const neckM = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.11, 12), skin);
+  neckM.position.y = 0.475; chest.add(neckM);
+  /* yoqa */
+  const col = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.016, 8, 14), collar);
+  col.rotation.x = Math.PI / 2; col.position.y = 0.442; chest.add(col);
+
+  /* --- bosh --- */
+  const head = new THREE.Group(); head.position.y = 0.598; chest.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.112, 22, 18), skin);
+  skull.scale.set(0.92, 1.10, 1.0); head.add(skull);
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.079, 16, 12), skin);
+  jaw.scale.set(0.86, 0.66, 0.95); jaw.position.set(0, -0.070, 0.008); head.add(jaw);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.040, 10), skin);
+  nose.rotation.x = Math.PI * 0.52; nose.position.set(0, -0.016, 0.096); head.add(nose);
+  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), skin);
+  noseTip.scale.set(1, 0.9, 1); noseTip.position.set(0, -0.028, 0.104); head.add(noseTip);
+  for (const sx of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), skin);
+    ear.scale.set(0.45, 1.05, 0.85); ear.position.set(0.100 * sx, -0.004, 0.004); head.add(ear);
+    const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.0108, 10, 8), white);
+    eyeW.scale.set(1.15, 0.85, 0.7); eyeW.position.set(0.035 * sx, 0.012, 0.094); head.add(eyeW);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 8, 6), dark);
+    iris.position.set(0.035 * sx, 0.012, 0.101); head.add(iris);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.0055, 0.010), hairM);
+    brow.position.set(0.036 * sx, 0.033, 0.098); brow.rotation.z = 0.10 * sx; head.add(brow);
   }
-  g.userData.legs = legs; g.userData.arms = arms;
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.006, 0.006), P(0x9b5a48, 10));
+  mouth.position.set(0, -0.058, 0.090); head.add(mouth);
+  /* soch */
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.1165, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.40), hairM);
+  hair.scale.set(0.98, 1.12, 1.0); hair.position.set(0, 0.010, -0.008); head.add(hair);
+  /* orqa soch (ensa) */
+  const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.116, 24, 18, Math.PI * 0.5, Math.PI, 0, Math.PI * 0.74), hairM);
+  backHair.scale.set(0.99, 1.04, 1.0); backHair.position.set(0, 0.008, -0.010); head.add(backHair);
+  for (const sx of [-1, 1]) {
+    const sb = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.055, 0.055), hairM);
+    sb.position.set(0.082 * sx, -0.026, 0.008); head.add(sb);
+  }
+
+  /* --- qo'llar --- */
+  const arms = [], elbows = [];
+  for (const sx of [-1, 1]) {
+    const sh = new THREE.Group(); sh.position.set(0.163 * sx, 0.345, 0); chest.add(sh);
+    const delt = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), shirt);
+    delt.scale.set(1, 0.92, 0.92); delt.position.y = -0.005; sh.add(delt);
+    const up = new THREE.Mesh(cap(0.047, 0.16, 12), shirt);
+    up.position.y = -0.118; sh.add(up);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.049, 0.03, 12), shirt);
+    cuff.position.y = -0.205; sh.add(cuff);
+    const el = new THREE.Group(); el.position.y = -0.215; sh.add(el);
+    const fore = new THREE.Mesh(cap(0.043, 0.15, 10), skin);
+    fore.position.y = -0.095; el.add(fore);
+    const hand = new THREE.Mesh(cap(0.040, 0.055, 8), skin);
+    hand.scale.set(0.9, 1, 0.62); hand.position.y = -0.205; el.add(hand);
+    arms.push(sh); elbows.push(el);
+  }
+
+  /* --- oyoqlar --- */
+  const thighs = [], knees = [];
+  for (const sx of [-1, 1]) {
+    const th = new THREE.Group(); th.position.set(0.083 * sx, -0.03, 0); hips.add(th);
+    const thigh = new THREE.Mesh(cap(0.072, 0.26, 12), pants);
+    thigh.position.y = -0.175; th.add(thigh);
+    const kn = new THREE.Group(); kn.position.y = -0.44; th.add(kn);
+    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), pants);
+    knee.scale.set(1, 0.9, 1); kn.add(knee);
+    const calf = new THREE.Mesh(cap(0.055, 0.25, 12), pants);
+    calf.position.y = -0.165; kn.add(calf);
+    /* poyabzal */
+    const foot = new THREE.Group(); foot.position.y = -0.345; kn.add(foot);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.106, 0.072, 0.225), shoe);
+    boot.position.set(0, -0.018, 0.042); foot.add(boot);
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), shoe);
+    toe.scale.set(1, 0.78, 1.2); toe.position.set(0, -0.012, 0.155); foot.add(toe);
+    const soleM = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.024, 0.255), sole2());
+    soleM.position.set(0, -0.051, 0.052); foot.add(soleM);
+    const heelM = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.045, 0.09), sole);
+    heelM.position.set(0, -0.048, -0.035); foot.add(heelM);
+    const ankle = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.1, 10), pants);
+    ankle.position.set(0, 0.03, -0.005); foot.add(ankle);
+    thighs.push(th); knees.push(kn);
+  }
+
+  g.userData = { hips, chest, head, arms, elbows, thighs, knees, height: 1.78 };
   return g;
 }
+
+/* personaj pozasi: 0 = tik turish, 1 = to'liq yurish qadami */
+function sayrPose(av, phase, amp, run) {
+  const u = av.userData;
+  if (!u || !u.thighs) return;
+  const s = Math.sin(phase), c = Math.cos(phase);
+  const a = Math.max(0, Math.min(1, amp));
+  const step = (run ? 0.82 : 0.60) * a;
+  u.thighs[0].rotation.x =  s * step;
+  u.thighs[1].rotation.x = -s * step;
+  u.knees[0].rotation.x = Math.max(0, -s) * (run ? 1.55 : 1.10) * a;
+  u.knees[1].rotation.x = Math.max(0,  s) * (run ? 1.55 : 1.10) * a;
+  u.arms[0].rotation.x = -s * step * 0.85;
+  u.arms[1].rotation.x =  s * step * 0.85;
+  u.arms[0].rotation.z =  0.06 + 0.03 * a;
+  u.arms[1].rotation.z = -0.06 - 0.03 * a;
+  u.elbows[0].rotation.x = (0.12 + Math.max(0, -s) * (run ? 1.1 : 0.55)) * a;
+  u.elbows[1].rotation.x = (0.12 + Math.max(0,  s) * (run ? 1.1 : 0.55)) * a;
+  u.hips.position.y = 0.955 - Math.abs(c) * (run ? 0.045 : 0.02) * a;
+  u.chest.rotation.y = -s * 0.09 * a;
+  u.chest.rotation.x = (run ? 0.14 : 0.05) * a;
+  u.head.rotation.y = s * 0.05 * a;
+  u.head.rotation.x = (run ? -0.1 : -0.03) * a;
+}
+/* mototsikl/mashina pozasi */
+function sayrPoseSit(av, lean) {
+  const u = av.userData;
+  if (!u || !u.thighs) return;
+  u.thighs[0].rotation.x = -1.25; u.thighs[1].rotation.x = -1.25;
+  u.knees[0].rotation.x = 1.55;  u.knees[1].rotation.x = 1.55;
+  u.arms[0].rotation.x = -0.95;  u.arms[1].rotation.x = -0.95;
+  u.arms[0].rotation.z = 0.30;   u.arms[1].rotation.z = -0.30;
+  u.elbows[0].rotation.x = 0.55; u.elbows[1].rotation.x = 0.55;
+  u.hips.position.y = 0.955;
+  u.chest.rotation.x = lean || 0.18; u.chest.rotation.y = 0;
+  u.head.rotation.x = -(lean || 0.18) * 0.7;
+}
+function sayrPoseReset(av) {
+  const u = av.userData;
+  if (!u || !u.thighs) return;
+  for (const t of u.thighs) t.rotation.set(0, 0, 0);
+  for (const k of u.knees) k.rotation.set(0, 0, 0);
+  for (const a of u.arms) a.rotation.set(0, 0, 0);
+  for (const e of u.elbows) e.rotation.set(0, 0, 0);
+  u.hips.position.y = 0.955;
+  u.chest.rotation.set(0, 0, 0); u.head.rotation.set(0, 0, 0);
+}
+
 function buildCarMesh() {
+  /* --- sedan: yon profildan extrude (haqiqiy siluet) --- */
   const g = new THREE.Group();
-  const body = new THREE.MeshPhongMaterial({ color: 0xc8342a, shininess: 80, specular: 0xffffff });
-  const glass = new THREE.MeshPhongMaterial({ color: 0x1d3644, shininess: 100, specular: 0xdff2ff, transparent: true, opacity: 0.92 });
-  const black = new THREE.MeshLambertMaterial({ color: 0x15181c });
-  g.add(sayrMesh(new THREE.BoxGeometry(4.35, 0.72, 1.86), body, 0, 0.72, 0));
-  g.add(sayrMesh(new THREE.BoxGeometry(2.3, 0.62, 1.72), glass, -0.12, 1.36, 0));
-  g.add(sayrMesh(new THREE.BoxGeometry(2.4, 0.12, 1.76), body, -0.12, 1.68, 0));
-  g.add(sayrMesh(new THREE.BoxGeometry(0.16, 0.26, 1.7), body, 2.1, 0.55, 0));
-  for (const x of [-1.42, 1.42]) for (const z of [-0.82, 0.82]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 14), black);
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.36, z); g.add(w);
+  const paint = new THREE.MeshPhongMaterial({ color: 0xb4232c, shininess: 140, specular: 0xffffff });
+  const paintDark = new THREE.MeshPhongMaterial({ color: 0x8d1a22, shininess: 120, specular: 0xcccccc });
+  const glass = new THREE.MeshPhongMaterial({ color: 0x14242e, shininess: 150, specular: 0xbfe6ff,
+    transparent: true, opacity: 0.90 });
+  const black = new THREE.MeshPhongMaterial({ color: 0x14171b, shininess: 30, specular: 0x333333 });
+  const chrome = new THREE.MeshPhongMaterial({ color: 0xdfe6eb, shininess: 180, specular: 0xffffff });
+  const tireM = new THREE.MeshPhongMaterial({ color: 0x111316, shininess: 26, specular: 0x2a2a2a });
+  const rimM = new THREE.MeshPhongMaterial({ color: 0xb9c2c8, shininess: 190, specular: 0xffffff });
+  const lampM = new THREE.MeshPhongMaterial({ color: 0xfff8dd, emissive: 0xbba760, shininess: 200 });
+  const tailM = new THREE.MeshPhongMaterial({ color: 0xd8321f, emissive: 0x5c0d05, shininess: 120 });
+  const plateM = new THREE.MeshPhongMaterial({ color: 0xf2f4f2, shininess: 40 });
+
+  const extrude = (shape, depth, bev) => {
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 3, steps: 1, curveSegments: 10
+    });
+    geo.translate(0, 0, -depth / 2);
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  /* pastki kuzov (bel chizig'igacha) */
+  const body = new THREE.Shape();
+  const RW = -1.42, FW = 1.44, AR = 0.45, SILL = 0.32;      // g'ildirak ravoqlari
+  body.moveTo(-2.16, SILL);
+  body.lineTo(RW - AR, SILL);
+  body.absarc(RW, SILL, AR, Math.PI, 0, true);               // orqa ravoq
+  body.lineTo(FW - AR, SILL);
+  body.absarc(FW, SILL, AR, Math.PI, 0, true);               // old ravoq
+  body.lineTo(2.14, SILL + 0.02);
+  body.lineTo(2.18, 0.70);
+  body.lineTo(2.02, 0.93);
+  body.lineTo(1.30, 1.01);
+  body.lineTo(-1.55, 1.00);
+  body.lineTo(-2.08, 0.92);
+  body.lineTo(-2.20, 0.66);
+  body.closePath();
+  const bm = new THREE.Mesh(extrude(body, 1.74, 0.10), paint);
+  bm.position.y = 0.06; g.add(bm);
+
+  /* kabina (shisha) */
+  const cabin = new THREE.Shape();
+  cabin.moveTo(-1.56, 0.96);
+  cabin.lineTo(-1.20, 1.40);
+  cabin.lineTo(-0.30, 1.50);
+  cabin.lineTo(0.54, 1.48);
+  cabin.lineTo(1.04, 1.14);
+  cabin.lineTo(1.30, 0.96);
+  cabin.closePath();
+  const cm = new THREE.Mesh(extrude(cabin, 1.50, 0.06), glass);
+  cm.position.y = 0.06; g.add(cm);
+  /* tom paneli */
+  const roofM = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.075, 1.56), paint);
+  roofM.position.set(-0.10, 1.545, 0); g.add(roofM);
+  const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(1.60, 0.03, 1.60), paintDark);
+  roofTrim.position.set(-0.10, 1.508, 0); g.add(roofTrim);
+  /* A/B/C ustunlar */
+  for (const z of [-0.77, 0.77]) {
+    const aP = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.5, 0.05), paint);
+    aP.position.set(1.05, 1.15, z); aP.rotation.z = 0.55; g.add(aP);
+    const cP = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.05), paint);
+    cP.position.set(-1.30, 1.12, z); cP.rotation.z = -0.62; g.add(cP);
+    const bP = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.045), black);
+    bP.position.set(-0.22, 1.20, z); g.add(bP);
   }
-  for (const s2 of [-1, 1]) g.add(sayrMesh(new THREE.BoxGeometry(2.0, 0.44, 0.04), glass, -0.12, 1.36, 0.87 * s2));  // yon oyna
-  g.add(sayrMesh(new THREE.BoxGeometry(0.1, 0.26, 1.5), black, 2.18, 0.5, 0));      // panjara
-  g.add(sayrMesh(new THREE.BoxGeometry(0.04, 0.16, 0.5), new THREE.MeshPhongMaterial({ color: 0xf2f4f6 }), 2.2, 0.42, 0));
-  for (const z of [-0.62, 0.62]) {                                                  // ko'zgu
-    g.add(sayrMesh(new THREE.BoxGeometry(0.12, 0.1, 0.2), body, 0.95, 1.42, 1.02));
-    g.add(sayrMesh(new THREE.BoxGeometry(0.12, 0.1, 0.2), body, 0.95, 1.42, -1.02));
+
+  /* g'ildiraklar */
+  const wheel = (x, z) => {
+    const w = new THREE.Group(); w.position.set(x, 0.350, z);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.350, 0.350, 0.245, 24), tireM);
+    tire.rotation.x = Math.PI / 2; w.add(tire);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.245, 20), rimM);
+    rim.rotation.x = Math.PI / 2; w.add(rim);
+    for (let i = 0; i < 5; i++) {                                   // 5 ta spitsa
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.415, 0.062, 0.05), rimM);
+      sp.rotation.z = (i / 5) * Math.PI; w.add(sp);
+    }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.26, 14), chrome);
+    hub.rotation.x = Math.PI / 2; w.add(hub);
+    /* g'ildirak ravoqi (tashqi tomondan) */
+    for (const sgn of [1, -1]) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.425, 0.038, 8, 20, Math.PI), paintDark);
+      arch.position.set(0, 0.02, sgn * 0.105); w.add(arch);
+    }
+    return w;
+  };
+  g.add(wheel(1.44, 0.755), wheel(1.44, -0.755), wheel(-1.42, 0.755), wheel(-1.42, -0.755));
+
+  /* old: fara, panjara, bamper */
+  for (const z of [-0.56, 0.56]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.15, 0.38), lampM);
+    hl.position.set(2.20, 0.83, z); g.add(hl);
+    const ind = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.10), lampM);
+    ind.position.set(2.22, 0.65, z * 1.26); g.add(ind);
   }
-  const lens = new THREE.MeshPhongMaterial({ color: 0xfff3c4, emissive: 0x8a7a20 });
-  for (const z of [-0.6, 0.6]) g.add(sayrMesh(new THREE.BoxGeometry(0.12, 0.2, 0.4), lens, 2.16, 0.78, z));
-  const tail = new THREE.MeshPhongMaterial({ color: 0xd93a2a, emissive: 0x5a0f06 });
-  for (const z of [-0.62, 0.62]) g.add(sayrMesh(new THREE.BoxGeometry(0.1, 0.18, 0.36), tail, -2.16, 0.8, z));
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.19, 0.86), black);
+  grille.position.set(2.23, 0.72, 0); g.add(grille);
+  for (let i = -2; i <= 2; i++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.018, 0.84), chrome);
+    bar.position.set(2.26, 0.72 + i * 0.040, 0); g.add(bar);
+  }
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.19, 1.76), paintDark);
+  bumperF.position.set(2.12, 0.47, 0); g.add(bumperF);
+  const plateF = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.11, 0.34), plateM);
+  plateF.position.set(2.27, 0.50, 0); g.add(plateF);
+
+  /* orqa: stop, bamper, raqam */
+  for (const z of [-0.60, 0.60]) {
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.32), tailM);
+    tl.position.set(-2.22, 0.86, z); g.add(tl);
+  }
+  const bumperR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.19, 1.76), paintDark);
+  bumperR.position.set(-2.12, 0.47, 0); g.add(bumperR);
+  const plateR = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.11, 0.34), plateM);
+  plateR.position.set(-2.26, 0.58, 0); g.add(plateR);
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 10), chrome);
+  exhaust.rotation.z = Math.PI / 2; exhaust.position.set(-2.20, 0.38, 0.55); g.add(exhaust);
+
+  /* yon: ko'zgu, eshik tutqichi, eshik chizig'i */
+  for (const z of [-0.94, 0.94]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.08), paintDark);
+    arm.position.set(0.92, 1.09, z * 0.94); g.add(arm);
+    const mir = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.085, 0.16), paint);
+    mir.position.set(0.92, 1.12, z * 1.02); g.add(mir);
+    const glassM = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.13), glass);
+    glassM.position.set(0.92, 1.12, z * 1.09); g.add(glassM);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.035), chrome);
+    handle.position.set(0.42, 0.90, z * 0.93); g.add(handle);
+    const handle2 = handle.clone(); handle2.position.x = -0.52; g.add(handle2);
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.50, 0.01), paintDark);
+    seam.position.set(-0.10, 0.66, z * 0.905); g.add(seam);
+  }
+  /* qanotlar ustidagi havo kirishi */
+  for (const z of [-0.80, 0.80]) {
+    const vent = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.02), black);
+    vent.position.set(1.62, 0.92, z); g.add(vent);
+  }
+  /* antenna */
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.34, 6), black);
+  ant.position.set(-1.10, 1.55, 0.62); ant.rotation.x = 0.12; g.add(ant);
+
+  g.userData.wheels = g.children.filter(o => o.isGroup);
   return g;
 }
+
 function buildMotoMesh() {
+  /* --- mototsikl: rama, bak, o'rindiq, vilka, g'ildiraklar --- */
   const g = new THREE.Group();
-  const frame = new THREE.MeshPhongMaterial({ color: 0x1f5fa8, shininess: 90, specular: 0xffffff });
-  const black = new THREE.MeshLambertMaterial({ color: 0x14171b });
-  const chrome = new THREE.MeshPhongMaterial({ color: 0xcfd8de, shininess: 120, specular: 0xffffff });
-  for (const x of [-0.72, 0.72]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.14, 16), black);
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.34, 0); g.add(w);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 12), chrome);
-    rim.rotation.x = Math.PI / 2; rim.position.set(x, 0.34, 0); g.add(rim);
+  const paint = new THREE.MeshPhongMaterial({ color: 0x1f5fa8, shininess: 130, specular: 0xffffff });
+  const paintD = new THREE.MeshPhongMaterial({ color: 0x17406f, shininess: 110, specular: 0xcccccc });
+  const black = new THREE.MeshPhongMaterial({ color: 0x15181c, shininess: 40, specular: 0x333333 });
+  const chrome = new THREE.MeshPhongMaterial({ color: 0xdde4e9, shininess: 200, specular: 0xffffff });
+  const tireM = new THREE.MeshPhongMaterial({ color: 0x101215, shininess: 24 });
+  const rimM = new THREE.MeshPhongMaterial({ color: 0xb6bfc6, shininess: 180, specular: 0xffffff });
+  const lampM = new THREE.MeshPhongMaterial({ color: 0xfff8dd, emissive: 0xc0ab60, shininess: 200 });
+  const tailM = new THREE.MeshPhongMaterial({ color: 0xd8321f, emissive: 0x5c0d05, shininess: 120 });
+
+  const wheel = (x) => {
+    const w = new THREE.Group(); w.position.set(x, 0.33, 0);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.115, 24), tireM);
+    t.rotation.x = Math.PI / 2; w.add(t);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.125, 20), rimM);
+    r.rotation.x = Math.PI / 2; w.add(r);
+    for (let i = 0; i < 5; i++) {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.04), rimM);
+      sp.rotation.z = (i / 5) * Math.PI; w.add(sp);
+    }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 12), chrome);
+    hub.rotation.x = Math.PI / 2; w.add(hub);
+    return w;
+  };
+  const wR = wheel(-0.68), wF = wheel(0.72);
+  g.add(wR, wF);
+
+  /* dvigatel va rama */
+  const eng = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.30, 0.30), black);
+  eng.position.set(0.02, 0.50, 0); g.add(eng);
+  for (let i = -2; i <= 2; i++) {                         // silindr qanotchalari
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.018, 0.33), chrome);
+    fin.position.set(0.02, 0.52 + i * 0.055, 0); g.add(fin);
   }
-  g.add(sayrMesh(new THREE.BoxGeometry(1.34, 0.26, 0.3), frame, 0, 0.62, 0));      // rama
-  g.add(sayrMesh(new THREE.BoxGeometry(0.62, 0.3, 0.42), frame, 0.08, 0.9, 0));    // bak
-  g.add(sayrMesh(new THREE.BoxGeometry(0.66, 0.14, 0.34), black, -0.5, 0.9, 0));   // o'rindiq
-  g.add(sayrMesh(new THREE.BoxGeometry(0.14, 0.62, 0.14), chrome, 0.66, 0.72, 0)); // oldingi vilka
-  g.add(sayrMesh(new THREE.BoxGeometry(0.1, 0.1, 0.66), chrome, 0.7, 1.06, 0));    // rul
-  g.add(sayrMesh(new THREE.BoxGeometry(0.5, 0.1, 0.16), black, -0.72, 0.5, 0.2));  // egzoz
-  g.add(sayrMesh(new THREE.BoxGeometry(0.06, 0.34, 0.4), frame, 0.82, 0.52, 0));   // oldingi qanot
-  const lamp = new THREE.MeshPhongMaterial({ color: 0xfff6d0, emissive: 0x8a7a20 });
-  g.add(sayrMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.12, 12), lamp, 0.78, 0.98, 0));  // fara
-  const tail = new THREE.MeshPhongMaterial({ color: 0xd93a2a, emissive: 0x5a0f06 });
-  g.add(sayrMesh(new THREE.BoxGeometry(0.06, 0.1, 0.22), tail, -0.82, 0.92, 0));   // stop
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.10, 0.20), paintD);
+  frame.position.set(0.0, 0.72, 0); g.add(frame);
+  /* bak */
+  const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.30, 6, 14), paint);
+  tank.rotation.z = Math.PI / 2; tank.scale.set(1, 1, 0.86); tank.position.set(0.16, 0.86, 0); g.add(tank);
+  const tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 10), chrome);
+  tankCap.position.set(0.20, 0.99, 0); g.add(tankCap);
+  /* o'rindiq */
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.11, 0.28), black);
+  seat.position.set(-0.42, 0.90, 0); g.add(seat);
+  const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.10, 0.26), black);
+  seatBack.position.set(-0.68, 0.95, 0); g.add(seatBack);
+  /* orqa qanot + stop */
+  const fenderR = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.05, 0.20), paintD);
+  fenderR.position.set(-0.68, 0.63, 0); g.add(fenderR);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.16), tailM);
+  tail.position.set(-0.90, 0.72, 0); g.add(tail);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.10, 0.16),
+    new THREE.MeshPhongMaterial({ color: 0xf2f4f2 }));
+  plate.position.set(-0.92, 0.60, 0); g.add(plate);
+  /* old vilka */
+  for (const z of [-0.09, 0.09]) {
+    const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.62, 10), chrome);
+    fork.position.set(0.69, 0.66, z); fork.rotation.z = 0.24; g.add(fork);
+  }
+  const triple = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.24), black);
+  triple.position.set(0.60, 0.95, 0); g.add(triple);
+  /* rul */
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.62, 10), chrome);
+  bar.rotation.x = Math.PI / 2; bar.position.set(0.58, 1.03, 0); g.add(bar);
+  for (const z of [-0.28, 0.28]) {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.12, 10), black);
+    grip.rotation.x = Math.PI / 2; grip.position.set(0.58, 1.03, z); g.add(grip);
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.014, 0.02), chrome);
+    lever.position.set(0.63, 1.02, z * 0.72); g.add(lever);
+  }
+  /* fara va old qanot */
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.10, 0.09, 16), chrome);
+  head.rotation.z = Math.PI / 2; head.position.set(0.70, 0.96, 0); g.add(head);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.098, 18), lampM);
+  lens.rotation.y = Math.PI / 2; lens.position.set(0.752, 0.96, 0); g.add(lens);
+  const fenderF = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.17), paint);
+  fenderF.position.set(0.70, 0.62, 0); fenderF.rotation.z = 0.06; g.add(fenderF);
+  /* egzoz */
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.9, 12), chrome);
+  pipe.rotation.z = Math.PI / 2; pipe.position.set(-0.30, 0.40, 0.17); g.add(pipe);
+  const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.062, 0.42, 14), chrome);
+  muffler.rotation.z = Math.PI / 2; muffler.position.set(-0.72, 0.42, 0.17); g.add(muffler);
+  /* orqa osma */
+  const swing = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.10), black);
+  swing.position.set(-0.34, 0.46, 0); g.add(swing);
+  /* oyoq qo'ygich */
+  for (const z of [-0.22, 0.22]) {
+    const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 8), chrome);
+    peg.rotation.x = Math.PI / 2; peg.position.set(-0.12, 0.36, z); g.add(peg);
+  }
+  g.userData.wheels = [wR, wF];
   return g;
 }
 
@@ -3532,7 +4368,7 @@ function sayrStart() {
   sayrBuildUI().style.display = 'block';
   sayrBuildCollision();
   if (!SAYR.avatar) {
-    SAYR.avatar = buildPerson(); world.add(SAYR.avatar);
+    SAYR.avatar = buildPerson(); SAYR.avatar.name = 'sayrAvatar'; world.add(SAYR.avatar);
     SAYR.car = buildCarMesh(); world.add(SAYR.car);
     SAYR.moto = buildMotoMesh(); world.add(SAYR.moto);
   }
@@ -3600,6 +4436,7 @@ function sayrInteract() {
     else SAYR.pos.set(v.position.x - ox, 0, v.position.z - oz);
     SAYR.mounted = null; SAYR.mode = 'walk'; SAYR.vel = 0;
     SAYR.avatar.visible = true;
+    sayrPoseReset(SAYR.avatar); SAYR.avatar.position.y = 0;
     sayrModeLabel('SAYR · piyoda');
     return;
   }
@@ -3672,14 +4509,18 @@ function sayrUpdate(dt) {
     const vx = Math.sin(SAYR.yaw) * fwd * spd * dt;
     const vz = Math.cos(SAYR.yaw) * fwd * spd * dt;
     sayrMove(vx, vz, 0.55);
-    /* yurish animatsiyasi */
-    const sw = fwd !== 0 ? Math.sin(performance.now() * 0.011) * 0.55 : 0;
-    const legs = SAYR.avatar.userData.legs, arms = SAYR.avatar.userData.arms;
-    if (legs) { legs[0].rotation.x = sw; legs[1].rotation.x = -sw; }
-    if (arms) { arms[0].rotation.x = -sw * 0.75; arms[1].rotation.x = sw * 0.75; }
+    /* yurish animatsiyasi — qadam fazasi tezlikka bog'liq */
+    const moving = Math.abs(fwd) > 0.05;
+    SAYR.phase = (SAYR.phase || 0) + (moving ? dt * (k.Shift ? 11 : 7) : 0);
+    SAYR.amp = (SAYR.amp || 0) + ((moving ? 1 : 0) - (SAYR.amp || 0)) * Math.min(1, dt * 9);
+    const amp = SAYR.amp;
     if (SAYR.mounted === SAYR.moto) {
-      SAYR.avatar.position.set(SAYR.moto.position.x, 0.26, SAYR.moto.position.z);
+      sayrPoseSit(SAYR.avatar, 0.16);
+      SAYR.avatar.position.set(SAYR.moto.position.x, 0.22, SAYR.moto.position.z);
       SAYR.avatar.rotation.y = SAYR.yaw;
+    } else {
+      sayrPose(SAYR.avatar, SAYR.phase, amp, !!k.Shift);
+      SAYR.avatar.position.y = 0;
     }
   } else {
     const maxSpd = SAYR.mode === 'car' ? 27 : 33;
@@ -3695,11 +4536,18 @@ function sayrUpdate(dt) {
     if (v) {
       v.position.set(SAYR.pos.x, 0, SAYR.pos.z);
       v.rotation.y = SAYR.yaw - Math.PI / 2;
+      if (v.userData.wheels) {
+        const spin = SAYR.vel * dt / 0.35;
+        for (let i = 0; i < v.userData.wheels.length; i++) {
+          const w = v.userData.wheels[i];
+          w.rotation.z -= spin;
+          if (SAYR.mode === 'car') w.rotation.y = -turn * 0.42;   // oldingi g'ildiraklar
+        }
+      }
       if (SAYR.mode === 'moto') {
-        SAYR.avatar.position.set(SAYR.pos.x, 0.26, SAYR.pos.z);
+        sayrPoseSit(SAYR.avatar, 0.20 + Math.min(0.12, Math.abs(SAYR.vel) / 260));
+        SAYR.avatar.position.set(SAYR.pos.x, 0.22, SAYR.pos.z);
         SAYR.avatar.rotation.y = SAYR.yaw;
-        const root = SAYR.avatar.userData.legs;
-        if (root) { root[0].rotation.x = 1.1; root[1].rotation.x = 1.1; }
       }
     }
   }
@@ -3824,7 +4672,7 @@ requestAnimationFrame(loop);
   /* kampus nomi — faqat uzoqdan */
   for (const cp of CPS) {
     if (!cp.bigLabel) continue;
-    cp.bigLabel.visible = cam.r > 620;
+    cp.bigLabel.visible = cam.r > 620 && !SAYR.active;
     if (cp.bigLabel.visible) {
       const d = camera.position.distanceTo(cp.bigLabel.position);
       const w = Math.min(520, Math.max(70, d * 0.075));
