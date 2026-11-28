@@ -8,7 +8,7 @@
 > Vercel'ga deploy qilish uchun. Fayl o'z-o'zini to'liq ta'minlaydi — boshqa hech qanday
 > hujjat o'qish shart emas.
 >
-> **Sana:** 2026-11-28 (v0.12 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
+> **Sana:** 2026-11-28 (v0.13 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
 
 ---
 
@@ -634,7 +634,7 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Drive: v0.11 hujjati «KAMPUS v0.11 — deploy hisoboti va yo'riqnoma» (id `16ZlQApyMOx95PLkNtj_pw3WqHSZNbNSUQ3LWGZOr-3w`); zip id `1vUeVtqzaCYd2Oy0ScMwje7xoqhn1CGfa`.
 - PR #11 → main (`e477758`); deploy: push→main avtomatik → `dpl_G4He2TB8BNighfux6kFLt1zLAdVo` READY/PROMOTED; jonli brand «DIGITAL TWIN v0.11» (200 OK).
 
-### v0.12 — «Eshiklar, zinapoyalar, svetoforlar» ← **joriy** (Drive: `kampus-v0.12-eshik-zinapoya-svetofor.zip`)
+### v0.12 — «Eshiklar, zinapoyalar, svetoforlar» (Drive: `kampus-v0.12-eshik-zinapoya-svetofor.zip`)
 - **192 haqiqiy eshik** (2 kampus binolarida): ramka + barg + zinapoya + soyabon + lavha; Sayr'da eshik oldida `E` → koridor, xona eshiklari, shift chiroqlari, **14 pog'onali zinapoya** + panjara, slab teshigi; `INSIDE.y` 0 → 3.4 m uzluksiz, qavat avtomatik; `E` — chiqish. `DOORS`/`doorSpec()`/`buildDoors()`/`nearestDoor()`.
 - Interyer tizimi (`ensureInside`/`enterInside`/`exitInside`/`insideBlocked`/`insideUpdateY`, `INSIDE`); xona eshiklari dekorativ; 6 qavatgacha (`Math.min(levels, 6)`).
 - **Google-Maps-uslubidagi kamera**: chap sudrash orbit, o'ng/o'rta/Shift/Ctrl pan, g'ildirak/pinch zoom (×0.91/1.09), ikki barmoq pan, `←↑↓→`/`+`/`−`/`R`, `#mapctl` pad (bosib ushlab tursa ≈60 ms takrorlanadi); `MAP_BOUND` 15 000 m, zoom 45–26 000 m.
@@ -647,7 +647,23 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Brand «DIGITAL TWIN v0.12»; `package.json` 0.12.0; `index.html` **1 156 519 B**; smoke **132 tekshiruv PASS** (yangi: `mapPan`/`mapReset`/`buildMapCtl`, `buildDoors`/`nearestDoor`/`enterInside`…, `TRAFFIC`/`trafficTick`, `sayrNavBox`/`sayrSpeed`, `mapPan` ≥ 2, `sayrNavBox` ≥ 2).
 - Author'ning ochiq zaif tomonlari (v0.13): GLB modellar (odam/mashina/moto — protsedural qoldi), eshiklar faqat 2 kampusda, interyerda xona ichiga kirish yo'q, svetoforlar evristik, draw calls 664, jitter faqat 1 nuqtada diff-test qilingan.
 - Drive: v0.12 zip id `151ne3fM0mkn5tAKY7Y0RaLJpEC2IIpj4` · hujjat «KAMPUS v0.12 — deploy hisoboti va yo'riqnoma» (id `1sqQ-eHKmwS3Mhy4s7uX1ALo3xf7Ua_2bf2mYa1jnEWA`).
-- PR #12 → main; deploy: push→main avtomatik (Vercel git integration)
+- PR #12 → main (`600ab86`); deploy: push→main avtomatik → `dpl_7dsF9JQhTRjtSeL1LgC1sCqe8oen` READY/PROMOTED; jonli brand «DIGITAL TWIN v0.12» (200 OK), `#mapctl` ko'rinadi.
+
+### v0.13 — «Yo'l belgilari va kesishmalar» ← **joriy** (Drive: `kampus-v0.13-yol-belgilari-svetoforlar.zip`)
+- **"Yarim qavatli binolar" SABABI TOPILDI va tuzatildi**: fasad teksturasi 3.4 m qavat moduliga mo'ljallangan, OSM balandliklari esa ixtiyoriy edi → yuklanishda `h = round(h/3.4)×3.4`, `levels = h/3.4` (1–24). **104 / 202 bino tekislandi, qolgan xato 0**; interyer zinapoyasi ham shu songa tayanadi.
+- **Daraxtlar qayta yozildi** (`TREE_GRID` 16 m fazoviy indeks): nuqta poligon ichidami + chetidan ≥2 m; yo'l segmentidan ≥ w/2+1.4 m; bino bbox'idan ≥2 m; boshqa daraxtdan ≥4.2 m; kesishmadan ≥7.5 m; **nuqta-shimol klasteri (ko'cha qatorlari, har 15 m, trotuardan 2.6 m)** qo'shildi. Natija: **yo'l ustidagi daraxtlar 21 → 0, bino ustidagilar 31 → 0**, jami 276 → **303–308**.
+- **Haqiqiy kesishmalar**: `segIntersect()` — yo'l segmentlarining geometrik kesishuviv; faqat `w ≥ 4.4 m`, kamida bittasi `w ≥ 5.9 m`, 12 m ichidagi nuqtalar birlashtiriladi → **19 haqiqiy chorraha** (`CROSSINGS`, `computeCrossings()`, `window.CROSSINGS`). Yo'l chiziqlari 13 m radiusda **uziladi** (`trimRuns`) — "spagetti" yo'q.
+- **102 yo'l belgisi** (`buildSigns()`, `buildSignTextures()` — 6 protsedural tekstura: 40 tezlik 22, piyoda o'tish 27+, bolalar 11, yo'l bering 10, TDIU → 10, STOP zaxira): InstancedMesh, har 68 m, trotuardan 2.1 m tashqarida. **Zebra + to'xtash chiziqlari: 220 ta** — barchasi haqiqiy chorrahalarda.
+- **Svetoforlar**: CROSSINGS sonida (19), **kozirok (visor)** + orqa panel + kattaroq lampalar (0.235 r); 11 s sikl, ikki faza; InstancedMesh — 5–6 draw call.
+- Kampus chegara halqasi: y 0.2 → **0.118** (asfalt ostiga), yupqaroq (opacity 0.30), torroq (2 m) — yo'lni bo'yamaydi. Belgi planshetlari: `generateMipmaps = false`, `alphaTest 0.45` — mipmap "qora halo" ketdi.
+- Author Playwright natijasi: xato 0 · draw calls **226** · `SNAP_FIXED` 104 · brand `DIGITAL TWIN v0.13` · build **1 170 959 B**.
+- **GitHub auditi (author)**: PR #1–#12 merged, 0 ochiq PR · Actions: 9/9 eski `deploy.yml` run FAILED (workflow v0.11'da olib tashlangan — yangi run yo'q) · README eskirgan edi · `image-search/` repo ichida edi · `.bin` repo hajmi.
+- **Audit bo'yicha qilingan ishlar**: (1) `.github/workflows/ci.yml` — **faqat tekshiruv** (node --check, build_v2.py, smoke, brand grep, index.html < 1.5 MB); deploy Vercel'da qoldi; (2) eski 9 ta qizil run README/docs'da izohlandi (o'chirilmadi — tarix); (3) `scripts/verify-live.sh` qo'shildi (5 grep + roads.bin 200); (4) `.bin` LFS — **O'TKAZILMADI**: `.git` atigi **11 MB**, `.bin`'lar bayt-bayt o'zgarishsiz (13 versiyada), git ularni bir marta saqlaydi — LFS keraksiz murakkablik + Vercel LFS bog'liqligi; (5) `vercel.json` `/data/*` **allaqachon immutable** cache (`max-age=31536000, immutable`); (6) README qayta yozildi (deploy = Vercel git integration, hajm ≈1.15 MB, CI/verify-live izohlari) + git **tag `v0.13.0`**; (7) `image-search/` (7 foto, 616 KB) repo'dan `google_drive/image-search/` ga ko'chirildi (git'da emas).
+- Portda ataylab saqlandi: Finance-interior gate, SVG ikonkalar (spidometr ham); stale v0.2 headeri v0.13 headeri bilan almashtirildi; DISTRICTS rx o'zgarishsiz; `.bin` ×12 / roads / api / vercel.json — IDENTIK.
+- Brand «DIGITAL TWIN v0.13»; `package.json` 0.13.0; `index.html` **1 173 427 B** (build); smoke **143 tekshiruv PASS** (yangi: `FLOOR_H`/`SNAP_FIXED`/`segIntersect`/`computeCrossings`/`CROSSINGS`/`trimRuns`/`buildSigns`/`buildSignTextures`/`SIGN`, CROSSINGS ≥ 2, buildSigns ≥ 1).
+- Author'ning ochiq zaif tomonlari (keyingi bosqich): GLB modellar (odam/mashina/moto), interyerda xonalarga kirish, tumanlarda eshik/belgi/svetofor yo'q, yo'lakay strelkalar va piyoda chiroqlari yo'q, svetofor fazalari lane'ga bog'lanmagan, shaffofsoyalar/AO yo'q, 13 m radius chorraha tutashmalari.
+- Drive: v0.13 zip id `1UPMQuDd9DRjbHGO-VyL3MKgIKrM7Lp9c` · hujjat «KAMPUS v0.13 — hisobot, audit va yo'riqnoma» (id `1BkBYeZF-xR0Kw6C74iIijSuYZ2BuetJQHERwbFteeHk`).
+- PR #13 → main; deploy: push→main avtomatik (Vercel git integration)
 
 ---
 
@@ -783,7 +799,7 @@ git push -u origin main
 - [ ] HTTPS (Telegram HTTP qabul qilmaydi)
 - [ ] Telefonda to'liq ekran (`expand()`)
 - [ ] iPhone safe-area pastki nav uchun joy qoldirilgan
-- [ ] Birinchi yuklanish 2–3 s (2 MB, gzip ~1.2 MB)
+- [ ] Birinchi yuklanish 2–3 s (≈1.16 MB HTML, gzip ~0.9 MB)
 - [ ] `getWebhookInfo` da `last_error_message` yo'q
 - [ ] Ochilganda "KAMPUS · TDIU" + TDIU/MOLIYA yorliqlari
 

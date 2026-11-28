@@ -1,0 +1,39 @@
+name: CI (tekshiruv — deploy emas)
+
+# Deploy faqat Vercel Git integratsiyasi orqali (main'ga merge).
+# Bu workflow faqat PR/push'da kodni tekshiradi: sintaksis, build, smoke.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: game.v2.js sintaksis
+        run: node --check tsue3d/src/game.v2.js
+
+      - name: Build
+        run: python3 tsue3d/build_v2.py
+
+      - name: Smoke test
+        run: python3 tsue3d/smoke.py
+
+      - name: Brand va hajm chegarasi
+        run: |
+          grep -o 'DIGITAL TWIN v[0-9.]*' kampus-app/index.html
+          SIZE=$(stat -c%s kampus-app/index.html)
+          echo "index.html: $SIZE B"
+          test "$SIZE" -lt 1572864 || { echo 'xato: index.html 1.5 MB dan katta'; exit 1; }
