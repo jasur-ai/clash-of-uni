@@ -1,4 +1,4 @@
-# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.11)
+# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.12)
 
 Bu papkada **tayyor Mini App** bor: `index.html` (≈1.0 MB — three.js + 3D kampus +
 o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
@@ -6,13 +6,15 @@ o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
 Jami **253 328 ta haqiqiy OSM binosi** (12 tumanning hammasi haqiqiy relation chegaralari).
 Server shart emas; bot uchun `api/` papkasidagi 2 ta serverless funksiya bor.
 
-> **v0.11 da nima yangi:** v0.10 (Hotel Uzbekistan, Magic City, Ice City, Chorsu ichki ko'rinishi) ustiga
-> **landmarklar sayqali**: **Humo Arena** (ellips baraban 44 piers + lathe tom + ko'k LED halqa + «HUMO ARENA» yozuvi),
-> **Tashkent City** (3 shisha minora — `towerGlassTex`, mall atrium, Nest One LED tasmalar, ellips hovuz, «TASHKENT CITY»),
-> **teleminora** linza (saucer) kuzatuv zaliga; **`mergeGeos` UV tuzatishi** (matoli materiallar
-> merged geometriyada ham to'g'ri); **Hotel Uzbekistan** old ayvoni. Deploy: `.github/workflows/deploy.yml`
-> OLIB TASHLANDI — production `main`'ga merge orqali Vercel git integratsiyasida. SAYR rejimi va 253 328 bino saqlandi.
-> Finance kampusida ham ichki ko'rinish. Batafsil: `../tsue3d/KAMPUS-v0.7-yangilanish.md` (9–11 bo'limlar).
+> **v0.12 da nima yangi:** v0.11 (Humo Arena, Tashkent City, teleminora linza) ustiga **eshiklar va navigatsiya**:
+> **192 haqiqiy eshik** (kampus binolarida; ramka+barg+zinapoya+soyabon+lavha) — Sayr'da eshik oldida `E`:
+> koridor, xona eshiklari, **14 pog'onali zinapoya**, qavatlar orasidagi teshik (INSIDE.y 0→3.4 m, qavat avtomatik),
+> `E` bilan chiqish. **Google-Maps-uslubidagi kamera**: chap sudrash orbit, o'ng/o'rta/Shift pan, g'ildirak/pinch zoom,
+> `#mapctl` pad (▲◀▶▼ +⌂⟲), `MAP_BOUND` 15 000 m — butun Toshkent bo'ylab erkin. **Sayr HUD**: 184×184 minimap,
+> eng yaqin landmarkka strelka+masofa, km/soat spidometr. **26 svetofor** (11 s sikl, 5 draw call). Mashina **220 km/soat**,
+> moto **240 km/soat**. DoubleSide + polygonOffset (jitter va bir tomonlama devorlar tuzatildi). Anti-stuck 0.45 s.
+> Deploy: `.github/workflows/deploy.yml` OLIB TASHLANDI — production `main`'ga merge orqali Vercel git integratsiyasida.
+> Finance kampusida ham ichki ko'rinish. Batafsil: `../tsue3d/KAMPUS-v0.7-yangilanish.md` (9–12 bo'limlar).
 
 ---
 
