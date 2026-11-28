@@ -679,3 +679,56 @@ Repo tomonida qilindi (foydalanuvchi "hammasini qil" degandi):
 7. Daraxtlar parkda tasodifiy (xiyobon qatorlari emas).
 8. Soyalar/AO yo'q — "o'yinchoq" tuyg'usining asosiy sababi.
 9. Katta chorrahalarda qo'shni yo'l chiziqlari qisman ko'rinishi mumkin (13 m radius).
+
+---
+
+## 14. v0.14 — «Tugallangan binolar va yo'l yamoqlari»
+
+Author: lokal commit `c922303` · Drive: `kampus-v0.14-bino-yol-tugallangan.zip` (id `1GGmY9W4BQGcisMzTqbg4PSXxIgzyYMJY`, 3 068 237 B) ·
+Hujjat: «KAMPUS v0.14 — hisobot, audit va yo'riqnoma» (id `1ONLjolnkrGDjfTh5FMmV-4Pc4ZPaD70x_-en92gPVnU`).
+Production audit (2026-11-28): jonli sayt v0.13 (1 173 427 B) — v0.14 chiqarish kerak edi → porte qilindi.
+
+### 14.1 Binolar: "kesilgan quti" ko'rinishi tugatildi
+
+`extrudeInto(..., detail = true)` — faqat **202 kampus binosi** (253 328 tuman binosi ataylab yengil qoldirildi, LOD bilan birga hal qilinadi):
+
+| Element | O'lcham | Natija |
+|---|---|---|
+| **Sokol (plinth)** | 0.12 m tashqariga chiqqan, h×0.22 baland (≤1.0 m), rang ×0.52 (to'q) | bino yerga "o'rnashadi", 1-qavat derazalari to'g'ri |
+| **Karniz** | 0.20 m tashqariga, h×0.10 baland (≤0.55 m), rang ×1.14 (och) | yuqori qavat aniq tugaydi |
+| **Tom qopqog'i** | 0.32 m tashqariga, 0.22 m qalin, kulrang (0x8d9298) | tom devordan chiqib turadi |
+
+Qo'shimcha: kampus hududi (disc) shaffofligi **0.13 → 0.055** — maysa turkuaz ko'rinmaydi. Yangi yordamchilar: `outsetPts()`, `shadeColor()`.
+
+### 14.2 Yo'llar: chorraha bo'shliqlari va uchlari
+
+Har bir haqiqiy kesishmada asfalt "yamoq" (doira, `r = w/2+2.2`) → **19**; har bir yo'l uchiga yumaloq qopqoq (`r = w/2`) → **326**; jami **345** yangi geometriya — bitta merged mesh (`roadPatch`), **1 draw call**, `window.ROAD_PATCHES`.
+
+### 14.3 Tekshiruv (author, Playwright, 0 xato)
+
+brand `DIGITAL TWIN v0.14` · building detail 202/202 · road patches 345 (19 + 326) · crossings 19 · lights 19 · signs 102 · zebra 220 · trees 307 (yo'lda 0) · draw calls **183** (kesishma yaqinida 231) · triangles 735 058 · build **1 173 242 B**.
+
+### 14.4 GitHub auditi — yangi tavsiyalar va natijasi
+
+1. **CI drift-check** — QILINDI: `.github/workflows/ci.yml`ga qo'shildi: builddan keyin `git diff --exit-code -- kampus-app/index.html kampus-app/data/`; mos kelmasa fail.
+2. **`scripts/port-check.sh`** — QILINDI: yangi: (a) brand (package.json versiyasidan), (b) Finance gate (`main || finance`), (c) v0.2 header qoldig'i. CI'ga ham ulangan.
+3. Eski 9 ta qizil `deploy.yml` run — o'chirilmadi —: `gh api -X DELETE .../actions/runs/{id}` → **403 "Resource not accessible by integration"** (token `actions:write`siz). README'da izoh saqlandi; tozalash uchun repo admin kerak.
+4. Visual regression — qo'shilmadi (ixtiyoriy).
+5. **Smoke v0.14 cheklari** — QILINDI: `outsetPts`, `roadPatch`/`ROAD_PATCHES`, `detail === true` chaqiruvlari ≥ 2; jami **149 tekshiruv PASS**.
+
+Audit yakuniy holati: PR'lar #1–#13 merged (0 ochiq); CI 2/2 yashil (15 s); tag `v0.13` bor; `image-search/` git'da emas; `.bin` QOLDIRILDI (11 MB `.git`, bayt-bayt takrorlanish — asosli).
+
+### 14.5 Halol zaif tomonlari (v0.15 uchun)
+
+1. Odam/mashina/moto — **protsedural** (GLB yo'q) — eng katta vizual kamchilik. 1-vazifa.
+2. **Soyalar/AO yo'q** — binolar yerdan "suzadi". Bitta statik 2048² shadow map (PCFSoft) katta farq beradi.
+3. Tuman binolari (253 328) — sokol/karniz yo'q (ataylab) → uzoqdan "qutilar". LOD bilan birga.
+4. Deraza oynalari cutout emas — interyerda devor orqasidan ko'rinmaydi.
+5. Interyer = koridor + zinapoya; xonalar ichiga kirish yo'q.
+6. Belgi/svetofor/zebra faqat 2 kampusda — 12 tumanda yo'q.
+7. Yo'lakay burilish strelkalari, piyoda chiroqlari (2 seksiyali) yo'q.
+8. Svetofor fazalari lane geometriyasiga bog'lanmagan.
+9. 13 m radiusdan tashqarida chiziq tutashmalari kesishishi mumkin.
+10. Draw calls 226 / 735k uchburchak — LOD/instancing bilan ~140/400k.
+11. index.html (1.17 MB) repoda — drift-check CI'ga qo'shildi (14.4).
+12. 10/12 tuman protsedural — `fetch_all_districts.py` internetli mashinada kerak.
