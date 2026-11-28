@@ -1,13 +1,15 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.12 "ESHIKLAR · ZINAPOYALAR · SVETOFORLAR"
+   KAMPUS: TDIU — v0.13 "YOL BELGILARI · KESISHMALAR"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
-   • v0.8: sayr rejimi — personaj (joystik/WASD), mashina, mototsikl, yurib kiriladigan interyer
+   • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
    • v0.10: Hotel Uzbekistan, Magic City, Ice City, Chorsu ICHKI KOʻRINISHI
-   • v0.11: Humo Arena + Tashkent City qayta yozildi, teleminora linza zali, mergeGeos UV tuzatishi
-   • v0.12: 192 eshik + interyer (koridor, zinapoya 14 pog'ona, qavatlar), Google-Maps-uslubidagi
-     kamera boshqaruvi (pan 15 000 m chegara), Sayr minimap + spidometr, 26 svetofor,
-     mashina 220 / moto 240 km/soat, anti-stuck, jitter tuzatildi (polygonOffset)
+   • v0.11: Humo Arena + Tashkent City qayta yozildi, teleminora linza zali, mergeGeos UV
+   • v0.12: 192 eshik + interyer (zinapoya), Google-Maps boshqaruvi, Sayr minimap, 26 svetofor
+   • v0.13: qavat moduliga tekislangan balandliklar (104 bino, "yarim qavat" yo'q),
+     daraxtlar qayta yozildi (yo'l ustida 0), HAQIQIY kesishmalar (segIntersect → 19 CROSSINGS),
+     102 yo'l belgisi + zebra/stop chiziqlar (buildSigns), svetoforlar kozirok bilan,
+     yo'l chiziqlari kesishmada uziladi
    • Finance kampusida ham ichki ko'rinish (foydalanuvchi qarori, v0.7.2 porta)
    ===================================================================== */
 'use strict';
@@ -16,6 +18,19 @@ const W = window.CAMPUS;                  // { meta, campuses[] }
 const CPS = W.campuses;
 const ALL_B = CPS.flatMap(c => c.buildings);
 const byId = id => ALL_B.find(b => b.id === id);
+
+/* v0.13 — "yarim qavatli" binolar: balandlikni qavat moduliga (3.4 m) tekislash.
+   Fasad teksturasi MOD_V = 3.4 m ga mo'ljallangan, shuning uchun h % 3.4 != 0
+   bo'lsa bino yarim qavatda "kesilib" qolardi. Endi h = qavatlar * 3.4. */
+const FLOOR_H = 3.4;
+let SNAP_FIXED = 0;
+for (const cp of CPS) for (const b of (cp.buildings || [])) {
+  const lv = Math.max(1, Math.min(24, Math.round(b.h / FLOOR_H)));
+  const h2 = +(lv * FLOOR_H).toFixed(2);
+  if (Math.abs(h2 - b.h) > 0.35) SNAP_FIXED++;
+  b.h = h2; b.levels = lv;
+}
+window.SNAP_FIXED = SNAP_FIXED;
 const TG = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 let TG_USER = null;
 if (TG) {
@@ -919,6 +934,79 @@ function mergeGeos(list) {
   return out;
 }
 
+/* v0.13 — HAQIQIY kesishmalar: yo'l segmentlari kesishgan nuqtalar.
+   (avval "40 m katakda 3+ yo'l" evristikasi edi — ba'zi svetoforlar bo'sh ko'chaga tushardi) */
+function segIntersect(a1, a2, b1, b2) {
+  const d1x = a2[0] - a1[0], d1z = a2[1] - a1[1];
+  const d2x = b2[0] - b1[0], d2z = b2[1] - b1[1];
+  const den = d1x * d2z - d1z * d2x;
+  if (Math.abs(den) < 1e-7) return null;
+  const t = ((b1[0] - a1[0]) * d2z - (b1[1] - a1[1]) * d2x) / den;
+  const u = ((b1[0] - a1[0]) * d1z - (b1[1] - a1[1]) * d1x) / den;
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+  return [a1[0] + t * d1x, a1[1] + t * d1z];
+}
+function computeCrossings() {
+  const CELL = 60, cells = new Map();
+  for (const cp of CPS) for (const rd of (cp.roads || [])) {
+    if (rd.w < 4.4) continue;                    // piyoda so'qmoqlari emas — ko'chalar
+    const pts = rd.pts || [];
+    for (let i = 1; i < pts.length; i++) {
+      const kk = Math.floor(pts[i][0] / CELL) + ',' + Math.floor(pts[i][1] / CELL);
+      if (!cells.has(kk)) cells.set(kk, new Set());
+      cells.get(kk).add(rd);
+    }
+  }
+  const out = [];
+  for (const [kk, set] of cells) {
+    const rds = [...set];
+    if (rds.length < 2) continue;
+    const ij = kk.split(',');
+    const cx = (+ij[0]) * CELL + CELL / 2, cz = (+ij[1]) * CELL + CELL / 2;
+    const hits = [];
+    for (let a = 0; a < rds.length; a++) for (let b = a + 1; b < rds.length; b++) {
+      if (Math.max(rds[a].w, rds[b].w) < 5.9) continue;    // kamida bitta avtomobil yo'li
+      const A = rds[a].pts || [], B = rds[b].pts || [];
+      for (let i = 1; i < A.length; i++) {
+        if (Math.abs(A[i][0] - cx) > CELL * 1.1 || Math.abs(A[i][1] - cz) > CELL * 1.1) continue;
+        for (let j = 1; j < B.length; j++) {
+          if (Math.abs(B[j][0] - cx) > CELL * 1.1 || Math.abs(B[j][1] - cz) > CELL * 1.1) continue;
+          const h = segIntersect(A[i - 1], A[i], B[j - 1], B[j]);
+          if (h && hits.length < 24) hits.push(h);
+        }
+      }
+    }
+    if (!hits.length) continue;
+    let sx = 0, sz = 0;
+    for (const h of hits) { sx += h[0]; sz += h[1]; }
+    out.push({ x: sx / hits.length, z: sz / hits.length, hits: hits.length });
+  }
+  /* juda yaqin nuqtalarni birlashtirish (12 m) */
+  const merged = [];
+  for (const c of out) {
+    const near = merged.find(m => Math.hypot(m.x - c.x, m.z - c.z) < 12);
+    if (near) { near.x = (near.x + c.x) / 2; near.z = (near.z + c.z) / 2; near.hits += c.hits; }
+    else merged.push({ x: c.x, z: c.z, hits: c.hits });
+  }
+  merged.sort((a, b) => b.hits - a.hits);
+  return merged.slice(0, 34);
+}
+const CROSSINGS = computeCrossings();
+window.CROSSINGS = CROSSINGS;
+function trimRuns(pts, R) {                 // kesishma atrofidagi qismini olib tashlaydi
+  const runs = []; let cur = [];
+  for (const p of pts) {
+    let inside = false;
+    for (const c of CROSSINGS) {
+      if (Math.abs(p[0] - c.x) < R && Math.abs(p[1] - c.z) < R) { inside = true; break; }
+    }
+    if (inside) { if (cur.length > 1) runs.push(cur); cur = []; }
+    else cur.push(p);
+  }
+  if (cur.length > 1) runs.push(cur);
+  return runs.length ? runs : [pts];
+}
+
 /* kampus obyektlari guruhi */
 const world = new THREE.Group();
 scene.add(world);
@@ -961,8 +1049,11 @@ for (const cp of CPS) {
       curbGeo.push(ribbon(r.pts, r.w + 3.4));                         // trotuar/obochina
       roadGeo.push(ribbon(r.pts, r.w));
       const o = r.w / 2 - 0.55;
-      lineGeo.push(ribbon(offsetPts(r.pts, o), 0.22), ribbon(offsetPts(r.pts, -o), 0.22));
-      if (r.w >= 11) for (const d of dashGeos(r.pts, 0.22, 4, 6)) lineGeo.push(d);
+      for (const run of trimRuns(r.pts, 13)) {
+        if (run.length < 2) continue;
+        lineGeo.push(ribbon(offsetPts(run, o), 0.22), ribbon(offsetPts(run, -o), 0.22));
+        if (r.w >= 11) for (const d of dashGeos(run, 0.22, 4, 6)) lineGeo.push(d);
+      }
     } else {
       pathGeo.push(ribbon(r.pts, r.w));
     }
@@ -1090,10 +1181,10 @@ for (const cp of CPS) {
   }
 
   /* kampus chegarasi */
-  const rg = new THREE.RingGeometry(cp.radius - 3, cp.radius, 128);
+  const rg = new THREE.RingGeometry(cp.radius - 2.0, cp.radius, 128);
   rg.rotateX(-Math.PI / 2);
-  const bm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0x37e0c8, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
-  bm.position.set(cp.cx, 0.2, cp.cz);
+  const bm = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0x37e0c8, transparent: true, opacity: 0.30, side: THREE.DoubleSide }));
+  bm.position.set(cp.cx, 0.118, cp.cz);           // asfalt (0.13) ostida — yo'lni bo'yamaydi
   g.add(bm);
   boundaries[cp.id] = bm;
 }
@@ -2938,38 +3029,136 @@ function mergePoiModels() {
 }
 mergePoiModels();
 
-/* daraxtlar (instanced) */
+/* daraxtlar (instanced) — v0.13: yo'l, trotuar va bino ustiga tushmaydi */
+const TREE_GRID = new Map();          // 16 m to'r: yo'l segmentlari
+const TREE_CELL = 16;
+function treeAddSeg(x1, z1, x2, z2, hw) {
+  const i0 = Math.floor(Math.min(x1, x2) / TREE_CELL), i1 = Math.floor(Math.max(x1, x2) / TREE_CELL);
+  const j0 = Math.floor(Math.min(z1, z2) / TREE_CELL), j1 = Math.floor(Math.max(z1, z2) / TREE_CELL);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const k = i + ',' + j;
+    (TREE_GRID.get(k) || TREE_GRID.set(k, []).get(k)).push([x1, z1, x2, z2, hw]);
+  }
+}
+for (const cp of CPS) for (const rd of (cp.roads || [])) {
+  const pts = rd.pts || [];
+  for (let i = 1; i < pts.length; i++) treeAddSeg(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], rd.w / 2);
+}
+function treeNearRoad(x, z, pad) {
+  const i = Math.floor(x / TREE_CELL), j = Math.floor(z / TREE_CELL);
+  for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) {
+    const arr = TREE_GRID.get((i + a) + ',' + (j + c)); if (!arr) continue;
+    for (const sg of arr) {
+      const dx = sg[2] - sg[0], dz = sg[3] - sg[1];
+      const L = dx * dx + dz * dz || 1e-6;
+      let t = ((x - sg[0]) * dx + (z - sg[1]) * dz) / L;
+      t = Math.max(0, Math.min(1, t));
+      if (Math.hypot(x - (sg[0] + t * dx), z - (sg[1] + t * dz)) < sg[4] + pad) return true;
+    }
+  }
+  return false;
+}
+const BUILD_BOX = [];
+for (const b of ALL_B) {
+  if (!b.pts || !b.pts.length) continue;
+  let mnX = 1e9, mxX = -1e9, mnZ = 1e9, mxZ = -1e9;
+  for (const p of b.pts) { mnX = Math.min(mnX, p[0]); mxX = Math.max(mxX, p[0]); mnZ = Math.min(mnZ, p[1]); mxZ = Math.max(mxZ, p[1]); }
+  BUILD_BOX.push([mnX, mnZ, mxX, mxZ]);
+}
+function treeInBuilding(x, z, pad) {
+  for (const bb of BUILD_BOX) if (x > bb[0] - pad && x < bb[2] + pad && z > bb[1] - pad && z < bb[3] + pad) return true;
+  return false;
+}
+function ptInPoly(x, z, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], zi = pts[i][1], xj = pts[j][0], zj = pts[j][1];
+    if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function edgeDist(x, z, pts) {           // poligon chetigacha eng qisqa masofa
+  let best = 1e9;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const x1 = pts[j][0], z1 = pts[j][1], x2 = pts[i][0], z2 = pts[i][1];
+    const dx = x2 - x1, dz = z2 - z1, L = dx * dx + dz * dz || 1e-6;
+    let t = ((x - x1) * dx + (z - z1) * dz) / L; t = Math.max(0, Math.min(1, t));
+    best = Math.min(best, Math.hypot(x - (x1 + t * dx), z - (z1 + t * dz)));
+  }
+  return best;
+}
 (function trees() {
-  const N = 520;
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 3.4, 5), new THREE.MeshLambertMaterial({ color: 0x4d3b2a }), N);
-  const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.7, 0), new THREE.MeshLambertMaterial({ color: 0x3f7a44 }), N);
+  const N = 900;
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.33, 0.48, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x4d3b2a }), N);
+  const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.6, 0), new THREE.MeshLambertMaterial({ color: 0x3f7a44 }), N);
   const d = new THREE.Object3D();
+  const placed = [];                       // [x,z,r]
+  function free(x, z, minD) {
+    if (treeNearRoad(x, z, 1.4)) return false;      // yo'l + trotuar bo'sh bo'lsin
+    if (treeInBuilding(x, z, 2.0)) return false;
+    for (const c of CROSSINGS) if (Math.hypot(c.x - x, c.z - z) < 7.5) return false;   // svetofor/belgi maydoni
+    for (const q of placed) if (Math.hypot(q[0] - x, q[1] - z) < (minD + q[2])) return false;
+    return true;
+  }
+  function put(x, z, s) {
+    const c = crown.geometry.boundingSphere || (crown.geometry.computeBoundingSphere(), crown.geometry.boundingSphere);
+    placed.push([x, z, 2.4 * s]);
+    d.position.set(x, 1.7 * s, z); d.scale.setScalar(s); d.rotation.set(0, Math.random() * 6.28, 0); d.updateMatrix();
+    (window.TREES || (window.TREES = [])).push([x, z, s]);
+    trunk.setMatrixAt(n, d.matrix);
+    d.position.y = 3.7 * s; d.updateMatrix();
+    crown.setMatrixAt(n, d.matrix);
+    n++;
+  }
   let n = 0;
+  /* 1) bog'lar ichida (poligon ichida, yo'ldan uzoqda) */
   for (const cp of CPS) {
     for (const gg of cp.greens) {
       if (gg.kind !== 'grass' && gg.kind !== 'pitch') continue;
       const cs = gg.pts;
-      const cx = cs.reduce((a, p) => a + p[0], 0) / cs.length;
-      const cz = cs.reduce((a, p) => a + p[1], 0) / cs.length;
-      let rad = 0; for (const p of cs) rad = Math.max(rad, Math.hypot(p[0] - cx, p[1] - cz));
-      if (rad < 5) continue;
-      const k = Math.min(12, Math.max(1, Math.round(rad / 7)));
-      for (let i = 0; i < k && n < N; i++) {
-        const ang = Math.random() * Math.PI * 2, rr = Math.random() * rad * 0.75;
-        const x = cx + Math.cos(ang) * rr, z = cz + Math.sin(ang) * rr;
-        const s = 0.75 + Math.random() * 0.75;
-        d.position.set(x, 1.7 * s, z); d.scale.setScalar(s); d.rotation.set(0, Math.random() * 6, 0); d.updateMatrix();
-        (window.TREES || (window.TREES = [])).push([x, z, s]);
-        trunk.setMatrixAt(n, d.matrix);
-        d.position.y = 3.8 * s; d.updateMatrix();
-        crown.setMatrixAt(n, d.matrix);
-        n++;
+      if (!cs || cs.length < 3) continue;
+      let mnX = 1e9, mxX = -1e9, mnZ = 1e9, mxZ = -1e9;
+      for (const p of cs) { mnX = Math.min(mnX, p[0]); mxX = Math.max(mxX, p[0]); mnZ = Math.min(mnZ, p[1]); mxZ = Math.max(mxZ, p[1]); }
+      const w = mxX - mnX, hh = mxZ - mnZ;
+      if (w < 7 || hh < 7) continue;
+      const want = Math.min(10, Math.max(1, Math.round(w * hh / 260)));
+      let tries = 0, got = 0;
+      while (got < want && tries < want * 30 && n < N) {
+        tries++;
+        const x = mnX + Math.random() * w, z = mnZ + Math.random() * hh;
+        if (!ptInPoly(x, z, cs)) continue;
+        if (edgeDist(x, z, cs) < 2.0) continue;        // poligon chetidan ichkarida
+        if (!free(x, z, 4.2)) continue;
+        put(x, z, 0.8 + Math.random() * 0.7); got++;
+      }
+    }
+  }
+  /* 2) ko'cha bo'ylab qator daraxtlar (trotuar tashqarisida) */
+  for (const cp of CPS) {
+    for (const rd of (cp.roads || [])) {
+      if (rd.w < 6) continue;
+      const pts = rd.pts || [];
+      let acc = 0, side = 1;
+      for (let i = 1; i < pts.length && n < N; i++) {
+        const dx = pts[i][0] - pts[i - 1][0], dz = pts[i][1] - pts[i - 1][1];
+        const len = Math.hypot(dx, dz); if (len < 0.5) continue;
+        acc += len;
+        if (acc < 15) continue;
+        acc = 0;
+        const nx = dz / len, nz = -dx / len;                 // perpendikulyar
+        const off = rd.w / 2 + 2.6;
+        const x = pts[i][0] + nx * off * side, z = pts[i][1] + nz * off * side;
+        side = -side;
+        if (!free(x, z, 3.4)) continue;
+        put(x, z, 0.75 + Math.random() * 0.5);
       }
     }
   }
   trunk.count = crown.count = n;
   trunk.instanceMatrix.needsUpdate = crown.instanceMatrix.needsUpdate = true;
+  trunk.frustumCulled = crown.frustumCulled = false;
   scene.add(trunk, crown);
+  window.TREE_N = n;
 })();
 
 const _tmpV = new THREE.Vector3();
@@ -4181,31 +4370,206 @@ function exitInside() {
 }
 setTimeout(buildDoors, 5000);
 
+
+/* ---------------------------------------------------------------- yo'l belgilari + zebra */
+const SIGN = { done: false };
+function signCanvas(size, w2, draw) {
+  const cv = document.createElement('canvas');
+  cv.width = size; cv.height = w2 || size;
+  const c = cv.getContext('2d');
+  draw(c, size, w2 || size);
+  const t = new THREE.CanvasTexture(cv);
+  t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+}
+function buildSignTextures() {
+  SIGN.tex = {};
+  /* 40 — tezlik cheklovi */
+  SIGN.tex.speed = signCanvas(128, 128, (c) => {
+    c.clearRect(0, 0, 128, 128);
+    c.fillStyle = '#f6f6f2'; c.beginPath(); c.arc(64, 64, 61, 0, 6.2832); c.fill();
+    c.strokeStyle = '#c8232b'; c.lineWidth = 16; c.beginPath(); c.arc(64, 64, 50, 0, 6.2832); c.stroke();
+    c.fillStyle = '#15181a'; c.font = 'bold 56px system-ui,Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('40', 64, 68);
+  });
+  /* piyoda o'tish joyi — ko'k kvadrat, oq uchburchak, figura */
+  SIGN.tex.ped = signCanvas(128, 128, (c) => {
+    c.clearRect(0, 0, 128, 128);
+    c.fillStyle = '#1552a8'; c.fillRect(2, 2, 124, 124);
+    c.strokeStyle = '#f2f4f6'; c.lineWidth = 5; c.strokeRect(3.5, 3.5, 121, 121);
+    c.fillStyle = '#f2f4f6';
+    c.beginPath(); c.moveTo(64, 20); c.lineTo(112, 104); c.lineTo(16, 104); c.closePath(); c.fill();
+    c.strokeStyle = '#101214'; c.lineWidth = 7; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(64, 46); c.lineTo(64, 74); c.moveTo(64, 74); c.lineTo(54, 96);
+    c.moveTo(64, 74); c.lineTo(76, 96); c.moveTo(64, 56); c.lineTo(52, 66); c.moveTo(64, 56); c.lineTo(78, 62); c.stroke();
+    c.fillStyle = '#101214'; c.beginPath(); c.arc(64, 40, 7, 0, 6.2832); c.fill();
+  });
+  /* STOP */
+  SIGN.tex.stop = signCanvas(128, 128, (c) => {
+    c.clearRect(0, 0, 128, 128);
+    c.fillStyle = '#c8232b'; c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 8 + i * Math.PI / 4;
+      const x = 64 + Math.cos(a) * 62, y = 64 + Math.sin(a) * 62;
+      i ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.closePath(); c.fill();
+    c.strokeStyle = '#f6f6f2'; c.lineWidth = 6; c.stroke();
+    c.fillStyle = '#f6f6f2'; c.font = 'bold 40px system-ui,Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('STOP', 64, 66);
+  });
+  /* yo'l bering — teskari uchburchak */
+  SIGN.tex.yield = signCanvas(128, 128, (c) => {
+    c.clearRect(0, 0, 128, 128);
+    c.fillStyle = '#f6f6f2';
+    c.beginPath(); c.moveTo(8, 22); c.lineTo(120, 22); c.lineTo(64, 112); c.closePath(); c.fill();
+    c.strokeStyle = '#c8232b'; c.lineWidth = 14; c.stroke();
+  });
+  /* bolalar — maktab/bog'cha yaqinida */
+  SIGN.tex.child = signCanvas(128, 128, (c) => {
+    c.clearRect(0, 0, 128, 128);
+    c.fillStyle = '#1552a8'; c.fillRect(2, 2, 124, 124);
+    c.strokeStyle = '#f2f4f6'; c.lineWidth = 5; c.strokeRect(3.5, 3.5, 121, 121);
+    c.fillStyle = '#f2f4f6';
+    c.beginPath(); c.moveTo(64, 22); c.lineTo(110, 100); c.lineTo(18, 100); c.closePath(); c.fill();
+    c.fillStyle = '#101214';
+    for (const dx of [-16, 14]) {
+      c.beginPath(); c.arc(64 + dx, 56, 8, 0, 6.2832); c.fill();
+      c.beginPath(); c.moveTo(64 + dx, 64); c.lineTo(64 + dx, 80); c.lineTo(64 + dx - 8, 96);
+      c.moveTo(64 + dx, 80); c.lineTo(64 + dx + 8, 96); c.lineTo(64 + dx, 74); c.lineTo(64 + dx - 10, 84);
+      c.lineTo(64 + dx, 74); c.lineTo(64 + dx + 10, 84);
+      c.strokeStyle = '#101214'; c.lineWidth = 5; c.lineCap = 'round'; c.stroke();
+    }
+  });
+  /* yo'nalish ko'rsatkichi */
+  SIGN.tex.dir = signCanvas(256, 96, (c) => {
+    c.clearRect(0, 0, 256, 96);
+    c.fillStyle = '#0e4c92'; c.beginPath();
+    if (c.roundRect) c.roundRect(2, 2, 252, 92, 10); else c.rect(2, 2, 252, 92);
+    c.fill();
+    c.strokeStyle = '#eef2f6'; c.lineWidth = 4; c.stroke();
+    c.fillStyle = '#eef2f6'; c.font = 'bold 42px system-ui,Arial'; c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillText('TDIU', 26, 50);
+    c.beginPath(); c.moveTo(172, 30); c.lineTo(224, 48); c.lineTo(172, 66); c.closePath(); c.fill();
+  });
+}
+function buildSigns() {
+  if (SIGN.done) return;
+  buildSignTextures();
+  const byType = {};
+  const push = (t, x, z, rot) => (byType[t] = byType[t] || []).push([x, z, rot]);
+  const TYPES = ['speed', 'ped', 'child', 'speed', 'yield', 'dir'];
+  let k = 0;
+  for (const cp of CPS) for (const rd of (cp.roads || [])) {
+    if (rd.w < 6) continue;
+    const pts = rd.pts || [];
+    let acc = 55, side = 1;
+    for (let i = 1; i < pts.length; i++) {
+      const dx = pts[i][0] - pts[i - 1][0], dz = pts[i][1] - pts[i - 1][1];
+      const len = Math.hypot(dx, dz); if (len < 0.5) continue;
+      acc += len;
+      if (acc < 68) continue;
+      acc = 0;
+      const nx = dz / len, nz = -dx / len;
+      const off = rd.w / 2 + 2.1;
+      push(TYPES[(k++) % TYPES.length], pts[i][0] + nx * off * side, pts[i][1] + nz * off * side,
+        Math.atan2(-dx / len, -dz / len));
+      side = -side;
+    }
+  }
+  /* zebra + to'xtash chizig'i — svetoforli kesishmalarda */
+  const zebraGeos = [];
+  const quad = (cx, cz, dirx, dirz, along, across, y) => {
+    const g = new THREE.PlaneGeometry(across, along, 1, 1);
+    g.rotateX(-Math.PI / 2);
+    g.rotateY(Math.atan2(dirx, dirz));
+    g.translate(cx, y === undefined ? 0.172 : y, cz);
+    return g;
+  };
+  let zN = 0;
+  for (const sp of (TRAFFIC.spots || [])) {
+    let best = null, bd = 1e9;
+    for (const cp of CPS) for (const rd of (cp.roads || [])) {
+      if (rd.w < 5) continue;
+      const pts = rd.pts || [];
+      for (let i = 1; i < pts.length; i++) {
+        const dx = pts[i][0] - pts[i - 1][0], dz = pts[i][1] - pts[i - 1][1];
+        const L = Math.hypot(dx, dz) || 1e-6;
+        let t = ((sp.x - pts[i - 1][0]) * dx + (sp.z - pts[i - 1][1]) * dz) / (L * L);
+        t = Math.max(0, Math.min(1, t));
+        const px = pts[i - 1][0] + t * dx, pz = pts[i - 1][1] + t * dz;
+        const dd = Math.hypot(sp.x - px, sp.z - pz);
+        if (dd < bd) { bd = dd; best = { x: px, z: pz, dx: dx / L, dz: dz / L, w: rd.w }; }
+      }
+    }
+    if (!best || bd > 30) continue;
+    for (const sgn of [-1, 1]) {
+      const cx = best.x + best.dx * 7.4 * sgn, cz = best.z + best.dz * 7.4 * sgn;
+      const nSt = Math.max(3, Math.min(9, Math.floor(best.w / 1.05)));
+      for (let i = 0; i < nSt; i++) {
+        const off = (i - (nSt - 1) / 2) * 1.05;
+        zebraGeos.push(quad(cx - best.dz * off, cz + best.dx * off, best.dx, best.dz, 4.0, 0.56));
+        zN++;
+      }
+      /* to'xtash chizig'i */
+      const sx = cx + best.dx * 2.9 * sgn, sz = cz + best.dz * 2.9 * sgn;
+      zebraGeos.push(quad(sx, sz, best.dx, best.dz, 0.42, best.w - 1.0));
+      /* o'tish joyi belgisi */
+      push('ped', cx - best.dz * (best.w / 2 + 1.9), cz + best.dx * (best.w / 2 + 1.9), Math.atan2(-best.dx, -best.dz));
+    }
+  }
+  if (zebraGeos.length) {
+    const zg = mergeGeos(zebraGeos);
+    if (zg) {
+      const zm = new THREE.Mesh(zg, MAT.roadLine);
+      zm.name = 'zebra'; zm.frustumCulled = false;
+      world.add(zm);
+    }
+  }
+  /* instanced: ustunlar + har bir tur uchun planshet */
+  const all = [];
+  for (const t of Object.keys(byType)) for (const p of byType[t]) all.push(p);
+  if (!all.length) return;
+  const poleGeo = new THREE.CylinderGeometry(0.055, 0.07, 2.6, 6);
+  const poles = new THREE.InstancedMesh(poleGeo, new THREE.MeshLambertMaterial({ color: 0xb4bcc2 }), all.length);
+  const d = new THREE.Object3D();
+  let pi = 0;
+  const SIZE = { dir: [1.86, 0.7, 2.32], def: [0.7, 0.7, 2.16] };
+  const meshes = [];
+  for (const t of Object.keys(byType)) {
+    const list = byType[t];
+    const sz = SIZE[t] || SIZE.def;
+    SIGN.tex[t].colorSpace = THREE.SRGBColorSpace;
+    SIGN.tex[t].minFilter = THREE.LinearFilter;          // mip "qora halo" bermasin
+    SIGN.tex[t].generateMipmaps = false;
+    const mat = new THREE.MeshBasicMaterial({ map: SIGN.tex[t], alphaTest: 0.45, side: THREE.DoubleSide });
+    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(sz[0], sz[1]), mat, list.length);
+    im.name = 'sign_' + t; im.frustumCulled = false;
+    for (let i = 0; i < list.length; i++) {
+      const [x, z, rot] = list[i];
+      d.position.set(x, sz[2], z); d.rotation.set(0, rot, 0); d.updateMatrix();
+      im.setMatrixAt(i, d.matrix);
+      d.position.set(x, 1.3, z); d.rotation.set(0, 0, 0); d.updateMatrix();
+      poles.setMatrixAt(pi++, d.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    world.add(im); meshes.push(im);
+  }
+  poles.instanceMatrix.needsUpdate = true;
+  world.add(poles);
+  SIGN.done = true;
+  SIGN.n = all.length; SIGN.zebra = zN;
+  window.SIGN = SIGN;
+}
+setTimeout(() => { buildTrafficLights(); setTimeout(buildSigns, 400); }, 6000);
+
 /* ---------------------------------------------------------------- svetoforlar */
 const TRAFFIC = { built: false, poles: null, arms: null, boxes: null, lamps: null, info: [], phase: -1 };
 function buildTrafficLights() {
   if (TRAFFIC.built || typeof CPS === 'undefined' || !CPS) return;
-  /* kesishmalar: 40 m to'rda 3+ xil yo'l uchrashadigan kataklar */
-  const CELL = 40, cells = new Map();
-  for (const cp of CPS) for (const rd of (cp.roads || [])) {
-    const set = new Set();
-    for (const pt of (rd.pts || [])) {
-      const kk = Math.floor(pt[0] / CELL) + ',' + Math.floor(pt[1] / CELL);
-      if (!set.has(kk)) {
-        set.add(kk);
-        if (!cells.has(kk)) cells.set(kk, []);
-        cells.get(kk).push(rd);
-      }
-    }
-  }
-  const spots = [];
-  for (const [kk, rds] of cells) {
-    if (rds.length < 3) continue;
-    const [i, j] = kk.split(',').map(Number);
-    spots.push({ x: i * CELL + CELL / 2, z: j * CELL + CELL / 2 });
-    if (spots.length >= 26) break;
-  }
+  const spots = CROSSINGS.map(c => ({ x: c.x, z: c.z }));
   if (!spots.length) return;
+  TRAFFIC.spots = spots;
   /* har bir nuqtani eng yaqin yo'l cho'qqisiga surish (yo'l chetiga) */
   const verts = [];
   for (const cp of CPS) for (const rd of (cp.roads || [])) for (const pt of (rd.pts || [])) verts.push(pt);
@@ -4221,13 +4585,15 @@ function buildTrafficLights() {
   const poleGeo = new THREE.CylinderGeometry(0.16, 0.2, 5.6, 6);
   const armGeo = new THREE.BoxGeometry(2.8, 0.16, 0.16);
   const boxGeo = new THREE.BoxGeometry(0.66, 2.0, 0.44);
-  const lampGeo = new THREE.SphereGeometry(0.2, 8, 6);
+  const lampGeo = new THREE.SphereGeometry(0.235, 10, 8);
   const dark = new THREE.MeshLambertMaterial({ color: 0x2c3238 });
   TRAFFIC.poles = new THREE.InstancedMesh(poleGeo, dark, N);
   TRAFFIC.arms = new THREE.InstancedMesh(armGeo, dark, N);
   TRAFFIC.boxes = new THREE.InstancedMesh(boxGeo, dark, N);
   TRAFFIC.boards = new THREE.InstancedMesh(new THREE.BoxGeometry(1.02, 2.34, 0.06), new THREE.MeshLambertMaterial({ color: 0x14181c }), N);
   TRAFFIC.lamps = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), N * 3);
+  TRAFFIC.visors = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.3, 0.26, 10, 1, true, 0, Math.PI),
+    new THREE.MeshLambertMaterial({ color: 0x1a1f24, side: THREE.DoubleSide }), N * 3);
   const d = new THREE.Object3D();
   const cOn = [new THREE.Color(0xff3324), new THREE.Color(0xffc02e), new THREE.Color(0x3dff7a)];
   const cOff = [new THREE.Color(0x3a0d08), new THREE.Color(0x3a2a06), new THREE.Color(0x08351a)];
@@ -4243,7 +4609,11 @@ function buildTrafficLights() {
     d.position.set(sp.x + Math.cos(a) * 2.5 - Math.cos(a) * 0.24, 4.6, sp.z - Math.sin(a) * 2.5 + Math.sin(a) * 0.24); d.updateMatrix();
     TRAFFIC.boards.setMatrixAt(i, d.matrix);
     for (let l = 0; l < 3; l++) {
-      d.position.set(sp.x + Math.cos(a) * 2.5 - Math.cos(a) * 0.26, 5.2 - l * 0.66, sp.z - Math.sin(a) * 2.5 + Math.sin(a) * 0.26);
+      const lx = sp.x + Math.cos(a) * 2.5 - Math.cos(a) * 0.26, lz = sp.z - Math.sin(a) * 2.5 + Math.sin(a) * 0.26;
+      const ly = 5.2 - l * 0.66;
+      d.position.set(lx, ly + 0.16, lz); d.rotation.set(0, -a + Math.PI, Math.PI / 2); d.updateMatrix();
+      TRAFFIC.visors.setMatrixAt(i * 3 + l, d.matrix);
+      d.position.set(lx, ly, lz); d.rotation.set(0, 0, 0);
       d.rotation.set(0, 0, 0); d.updateMatrix();
       TRAFFIC.lamps.setMatrixAt(i * 3 + l, d.matrix);
       TRAFFIC.lamps.setColorAt(i * 3 + l, cOff[l]);
@@ -4255,8 +4625,9 @@ function buildTrafficLights() {
   TRAFFIC.boxes.instanceMatrix.needsUpdate = true;
   TRAFFIC.boards.instanceMatrix.needsUpdate = true;
   TRAFFIC.lamps.instanceMatrix.needsUpdate = true;
+  TRAFFIC.visors.instanceMatrix.needsUpdate = true;
   if (TRAFFIC.lamps.instanceColor) TRAFFIC.lamps.instanceColor.needsUpdate = true;
-  world.add(TRAFFIC.poles); world.add(TRAFFIC.arms); world.add(TRAFFIC.boards); world.add(TRAFFIC.boxes); world.add(TRAFFIC.lamps);
+  world.add(TRAFFIC.poles); world.add(TRAFFIC.arms); world.add(TRAFFIC.boards); world.add(TRAFFIC.boxes); world.add(TRAFFIC.visors); world.add(TRAFFIC.lamps);
   TRAFFIC.built = true;
   TRAFFIC.col = { on: cOn, off: cOff };
   window.TRAFFIC = TRAFFIC;
@@ -4277,7 +4648,6 @@ function trafficTick(t) {
   }
   if (TRAFFIC.lamps.instanceColor) TRAFFIC.lamps.instanceColor.needsUpdate = true;
 }
-setTimeout(buildTrafficLights, 6000);
 
 /* ---------------------------------------------------------------- loop */
 let t = 0;

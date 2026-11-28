@@ -1,4 +1,4 @@
-# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.12)
+# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.13)
 
 Bu papkada **tayyor Mini App** bor: `index.html` (≈1.0 MB — three.js + 3D kampus +
 o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
@@ -6,7 +6,16 @@ o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
 Jami **253 328 ta haqiqiy OSM binosi** (12 tumanning hammasi haqiqiy relation chegaralari).
 Server shart emas; bot uchun `api/` papkasidagi 2 ta serverless funksiya bor.
 
-> **v0.12 da nima yangi:** v0.11 (Humo Arena, Tashkent City, teleminora linza) ustiga **eshiklar va navigatsiya**:
+> **v0.13 da nima yangi:** v0.12 ustiga sifat tuzatuvlari: binolar balandligi **3.4 m qavat moduliga tekislandi**
+> (104 bino, "yarim qavatlar" yo'q) · daraxtlar **yo'l/trotuar/bino ustidan olib tashlandi** (point-in-polygon +
+> segment masofa + 16 m fazoviy indeks; yo'l qatorlari qo'shildi) · **haqiqiy kesishmalar** (`segIntersect`) —
+> 19 chorraha, yo'l chiziqlari 13 m radiusda uziladi, zebra + stop chiziqlar (220 ta) haqiqiy chorrahalarda ·
+> **102 yo'l belgisi** (tezlik 40 / piyoda o'tish / bolalar / yo'l bering / TDIU yo'nalish), InstancedMesh ·
+> svetoforlar **kozirok + orqa panel + kattaroq lampalar** · kampus chegara halqasi asfalt ostiga tushirildi.
+> Eshiklar/interyer (192), Sayr HUD, Google-Maps boshqaruvi, Finance-interior saqlanadi. Batafsil:
+> `../tsue3d/KAMPUS-v0.7-yangilanish.md` (9–13 bo'limlar).
+>
+> **v0.12 da:** v0.11 (Humo Arena, Tashkent City, teleminora linza) ustiga **eshiklar va navigatsiya**:
 > **192 haqiqiy eshik** (kampus binolarida; ramka+barg+zinapoya+soyabon+lavha) — Sayr'da eshik oldida `E`:
 > koridor, xona eshiklari, **14 pog'onali zinapoya**, qavatlar orasidagi teshik (INSIDE.y 0→3.4 m, qavat avtomatik),
 > `E` bilan chiqish. **Google-Maps-uslubidagi kamera**: chap sudrash orbit, o'ng/o'rta/Shift pan, g'ildirak/pinch zoom,

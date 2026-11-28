@@ -618,3 +618,64 @@ Takliflar (muhimlik tartibida): GLB modellar → tuman binolariga eshik (DOORS'n
 ### 12.10 Repo portesi (2026-11-28)
 
 Portda ataylab saqlandi: **Finance-interior gate** (`hasInterior = main || finance`), **SVG sayr ikonkalari** (shu jumladan spidometr ikonkalari ham — yurish/mashina/moto SVG bilan almashtirildi), author'ning stale «v0.2 Digital Twin» headeri **v0.12 headeri** bilan almashtirildi; release notes'ga **§12** qo'shildi (author zip'ida yo'q). DISTRICTS landmarks rx o'zgarishsiz (magic_city 95, ice_city 80, chorsu 78, tv_tower 95, hotel_uz 105). `.bin` ×12 / `roads.bin` / `api/*` / `vercel.json` — IDENTIK. Brand **«DIGITAL TWIN v0.12»**, `package.json` **0.12.0**, `index.html` ≈**1 129 KB** (build; author'niki 1 154 156 B — Finance-gate sababli biroz kichik). Deploy: `.github/workflows/deploy.yml` yo'q (v0.11 qarori) — `main`'ga merge → Vercel git integration avtomatik.
+
+---
+
+## 13. v0.13 — «Yo'l belgilari va kesishmalar»
+
+Author: lokal commit `bea776d` · Drive: `kampus-v0.13-yol-belgilari-svetoforlar.zip` (id `1UPMQuDd9DRjbHGO-VyL3MKgIKrM7Lp9c`, 3 067 534 B) ·
+Hujjat: «KAMPUS v0.13 — hisobot, audit va yo'riqnoma» (id `1BkBYeZF-xR0Kw6C74iIijSuYZ2BuetJQHERwbFteeHk`).
+Production audit (2026-11-28): jonli sayt v0.12 ishlaydi (deploy zanjiri sog'lom), v0.13 deploy talab qilingan → porte qilindi.
+
+### 13.1 "Yarim qavatli binolar" — sababi topildi, tuzatildi
+
+Fasad teksturasi MOD_V = **3.4 m** qavat moduliga mo'ljallangan, OSM balandliklari esa ixtiyoriy edi → `h % 3.4 ≠ 0` bo'lsa deraza qatori qavat o'rtasida kesilardi. Yechim: yuklanishda `h = round(h / 3.4) × 3.4`, `levels = h / 3.4` (1–24). **104 / 202 bino tekislandi, qolgan xato 0**; 1.0 m "kulba" → 3.4 m; interyer zinapoyasi ham shu songa tayanadi. `window.SNAP_FIXED`.
+
+### 13.2 Daraxtlar — to'liq qayta yozildi
+
+YASHIL poligonlar ichidan tasodifiy qo'yish o'rniga: point-in-polygon + chetidan ≥2 m ichkarida · yo'l segmentidan ≥ **w/2 + 1.4 m** (16 m to'rli `TREE_GRID` fazoviy indeks) · bino bbox'idan ≥ **2 m** · boshqa daraxtdan ≥ **4.2 m** · kesishmadan ≥ **7.5 m** · **ko'cha qatorlari** (w ≥ 6 m yo'llarda har 15 m, trotuardan 2.6 m tashqarida). Natija: yo'l ustida **21 → 0**, binoda **31 → 0**, jami **276 → 303–308** (`TREE_N`, `window.TREES`).
+
+### 13.3 HAQIQIY kesishmalar — evristika o'rniga geometriya
+
+`segIntersect()` — yo'l segmentlarining kesishish nuqtalari; faqat `w ≥ 4.4 m` (ko'chalar), kamida bittasi `w ≥ 5.9 m`, 12 m ichidagi nuqtalar birlashtiriladi, `hits` bo'yicha saralanadi (top 34). → **19 haqiqiy chorraha** (`CROSSINGS`, `computeCrossings()`, `window.CROSSINGS`). Yo'l chekka/markaziy chiziqlari kesishma atrofida **uziladi** (`trimRuns(pts, 13)`).
+
+### 13.4 Yo'l belgilari — yangi tizim (102 ta)
+
+`buildSigns()` + `buildSignTextures()` — 6 protsedural tekstura: **40 tezlik cheklovi** (22), **piyoda o'tish** ko'k (27+), **bolalar** (11), **yo'l bering** (10), **TDIU →** (10), STOP (zaxira). InstancedMesh + alohida ustunlar; har 68 m da almashib turadi, trotuardan 2.1 m tashqarida, yo'l harakati tomoniga qaragan. `SIGN = { done, n, zebra }`, `window.SIGN`. **Zebra + to'xtash chiziqlari: 220 ta**, barchasi haqiqiy chorrahalarda. Belgi planshetlari: `generateMipmaps = false`, `alphaTest 0.45`, SRGB — uzoqdan ham tiniq.
+
+### 13.5 Svetoforlar — CROSSINGS'ga bog'landi
+
+Endi 19 = chorraha soni. **Orqa panel** + **kozirok (visor)** (yarim silindrik soyabon, InstancedMesh) + kattaroq lampalar (r 0.235); 11 s sikl (5 yashil → 1 sariq → 5 qizil), ikki faza navbatma-navbat (`TRAFFIC.spots = CROSSINGS.map(...)`).
+
+### 13.6 Boshqa tuzatishlar
+
+Kampus chegara halqasi: y 0.2 → **0.118** (asfalt 0.13 ostiga), opacity 0.45 → **0.30**, kengligi 3 → 2 m — yo'lni bo'yamaydi.
+
+### 13.7 Tekshiruv (author, Playwright)
+
+xato 0 · draw calls **226** · `SNAP_FIXED` 104 · crossings 19 · svetoforlar 19 · belgilar 102 · zebra 220 · brand `DIGITAL TWIN v0.13` · build **1 170 959 B**.
+
+### 13.8 GitHub auditi — topilgani va qilingan ishlar
+
+Audit (author): PR #1–#12 merged, 0 ochiq · Actions **9/9 FAILED** (eski `deploy.yml`; v0.11'da olib tashlangan — yangi run yo'q) · README eskirgan · `image-search/` repo ichida · `.bin` repo hajmi · `vercel.json` immutable kerak.
+
+Repo tomonida qilindi (foydalanuvchi "hammasini qil" degandi):
+1. **`.github/workflows/ci.yml`** — **faqat tekshiruv**: `node --check tsue3d/src/game.v2.js` → `build_v2.py` → `smoke.py` → brand grep + `index.html` < 1.5 MB. PR va main'da. Deploy Vercel'da qoldi.
+2. Eski 9 ta qizil run — README/docs'da "workflow olib tashlangan" deb izohlandi (o'chirilmadi — tarix saqlansin).
+3. **`scripts/verify-live.sh`** — merge'dan keyingi 5 grep (`DIGITAL TWIN v`, `buildSigns`, `CROSSINGS`, `mapPan`, `sayrNavBox`) + `/data/roads.bin` 200. Qo'lda ishga tushiriladi (CI'da emas).
+4. **`.bin` Git LFS — O'TKAZILMADI**: `.git` = **11 MB**, `.bin`'lar 13 versiyada bayt-bayt o'zgarishsiz → git ularni bir marta saqlaydi; LFS Vercel bog'liqligi va murakkabligini oshiradi, foyda yo'q. Qayta ko'rib chiqilsin — faqat `.bin` generatsiyasi CI'ga o'tsa.
+5. `vercel.json` `/data/(.*)` → **allaqachon** `Cache-Control: public, max-age=31536000, immutable` (smoke tekshiradi).
+6. **README qayta yozildi** (hajm ≈1.15 MB, CI/verify-live izohlari, noto'g'ri "push avtomatik deploy qilmaydi" iborasi olib tashlandi) + **git tag `v0.13.0`**.
+7. `image-search/` (7 foto, 616 KB) → **`google_drive/image-search/`** (git'da yo'q, lokal Drive papkasida saqlandi).
+
+### 13.9 Halol zaif tomonlari (keyingi bosqich)
+
+1. Odam/mashina/moto hali **protsedural** — GLB yo'q (eng katta vizual kamchilik; v0.14'ning 1-vazifasi).
+2. Interyer = koridor + zinapoya; xonalarga kirish yo'q, mebel yo'q.
+3. Shahar tumanlarida (Yunusobod, Chilonzor…) eshik/belgi/svetofor yo'q — faqat 2 kampusda.
+4. Belgilar matni lotin grafikasi; o'zbekcha yozuvlar ("Yo'l bering", "Maktab") qo'shilishi mumkin.
+5. Yo'lakay burilish strelkalari va piyoda chiroqlari hali yo'q.
+6. Svetofor fazalari lane'ga bog'lanmagan (faqat vaqt).
+7. Daraxtlar parkda tasodifiy (xiyobon qatorlari emas).
+8. Soyalar/AO yo'q — "o'yinchoq" tuyg'usining asosiy sababi.
+9. Katta chorrahalarda qo'shni yo'l chiziqlari qisman ko'rinishi mumkin (13 m radius).
