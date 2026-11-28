@@ -8,7 +8,7 @@
 > Vercel'ga deploy qilish uchun. Fayl o'z-o'zini to'liq ta'minlaydi — boshqa hech qanday
 > hujjat o'qish shart emas.
 >
-> **Sana:** 2026-11-28 (v0.10 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
+> **Sana:** 2026-11-28 (v0.11 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
 
 ---
 
@@ -605,7 +605,7 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Topilgan xatolar: soch yuzni to'sishi (`phiStart`), `sole` material shadow → `customProgramCacheKey`, chiziqlar MeshBasicMaterial.
 - O'lchov (author): `index.html` ~1 096 KB, Xatolar 0, Sayr ishlaydi.
 
-### v0.10 — «Belgilangan ro'yxat» (landmark punchlist) ← **joriy** (Drive: `kampus-v0.10-landmarklar.zip`)
+### v0.10 — «Belgilangan ro'yxat» (landmark punchlist) (Drive: `kampus-v0.10-landmarklar.zip`)
 - **Hotel Uzbekistan** — YANGI model: yoy fasad R 86/100 m, 46 m, 44 vertikal quyosh to'sqich + 15 qavat tasmasi (InstancedMesh), shisha yuqori qavat + pushti tasma, 9.5 m tosh poydevor (48 qirra), 26×11 markaziy portal + arka, tomda yoy bo'ylab **"HOTEL UZBEKISTAN"** oltin yozuv, yon qanotlar; RingGeometry burchagi teskari chiqishi tuzatildi; **`rx` 55 → 105** (bino 152×186 m).
 - **Magic City** — qayta ishlandi: donjon + 4 minora + tishli hoshiya + 30 deraza, tilla suyanchlar; charxpalak to'g'rilandi (2 halqa, 16 spitsa, 16 statik gondola, A-rama, stansiya); maysa 80 m, ploshadka, yo'laklar, 14 fonara, «MAGIC CITY» arki; **`rx` 60 → 95**.
 - **Ice City** — qayta ishlandi: qovurg'ali barrel gumbaz (15 torus, yopiq uchlar), muz-ko'k LED chiziqlar, shisha fasad + soyabon, old maydon, oq tasmaga «ICE CITY» yozuvi; **`rx` 60 → 80**.
@@ -616,7 +616,23 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Brand «DIGITAL TWIN v0.10»; `index.html` **1 094 KB**; `package.json` 0.10.0.
 - Smoke: **103 tekshiruv PASS** (yangi: `buildHotelUz`/`buildMagicCity`/`buildIceCity`/`muqarnas`, magic_city/ice_city rx cheklari; landmarks rx yangilandi).
 - Author zip'ida ALSO kiradi: `kampus-app/.github/workflows/deploy.yml` (sirlari-secrets-asosli OLD naqsh — repodagi `prj_Ocbm…` muammosi bilan bog'liq emas), `.vercelignore`, `bot-setup.sh`, `deploy.sh`, v0.3 README — **olinmadi**.
-- PR #10 → main; deploy: push→main avtomatik (Vercel git integration)
+- PR #10 → main (`5b257ad`); deploy: push→main avtomatik (Vercel git integration) → `dpl_CxJv8gKdZVPcHMhS9djEEAeCvFrT` READY/PROMOTED; jonli: clash-of-uni.vercel.app (brand «DIGITAL TWIN v0.10», 200 OK).
+
+### v0.11 — «Landmarklar sayqal»: 7 landmark qayta ishlandi ← **joriy** (Drive: `kampus-v0.11-landmarklar-sayqal.zip`)
+- Author curl-tekshiruvi production'da v0.10 ni ko'rgan (Hotel Uz / Magic / Ice / Chorsu jonli ✓), lekin v0.11 elementlari yo'q edi → porte qilindi.
+- **Humo Arena** — butunlay qayta yozildi: ellipsli baraban (48 qirrali tosh + shisha lenta + **44 pier**, mergeGeos bilan 1 draw), panelli lathe tomi (`arenaRoofTex` 512×64: oq panellar + 32 vertikal chiziq), karniz, koʻk LED halqa, tom tepasida shisha **crown**, shisha portal + 2 ustun + soyabon + zinapoya + ploshadka, **«HUMO ARENA»** yozuvi, LED ekran, 5 bayroq, 10 chiroq.
+- **Tashkent City** — butunlay qayta yozildi: `towerGlassTex` (128×128 canvas — gradient shisha + qavat chiziqlari + mullionlar + yoritilgan oynalar), har minoraga `clone()` + `repeat.set(5|4, 18..22)`; 3 minora + **LED tojlar**; mall podiymi + **shisha atrium** + kirish + soyabon; konsol plita; Nest One pog'onalari + LED tasmalar + spire; ellips **hovuz** + 16 daraxt (InstancedMesh) + **«TASHKENT CITY»** yozuvi.
+- **Toshkent teleminorasi** — «donutlar» o'rniga linza (saucer) kuzatuv zali: pastki konus + shisha baraban (28 mullion) + yuqori konus + balkon panjarasi + koʻk LED halqa; boʻyin konusi, ploshadka + kirish soyaboni.
+- **`mergeGeos` — UV qo'shildi** (`withUV`: barcha geometriyalarda `uv` bo'lsa atribut saqlanadi) — butun loyihaga ta'sir: matoli materiallar merged qismlarda ham to'g'ri renderlanadi (Humo tomi, Tashkent City minoralari shu sabab ko'rindi).
+- **Hotel Uzbekistan** — portal oldiga tosh ayvon (`hPlaza` 46×1.2×13).
+- DISTRICTS / `.bin` ×12 / `roads.bin` / `api/*` / `vercel.json` / `CAMPUS` / DISTRICTS landmarks — **IDENTIK** (253 328 bino; ringlar bayt-bayt bir xil; zip'dagi inline meta 89 KB lazy-loading shakli, biznikidek base64 emas — bizniki saqlandi).
+- Portda ataylab saqlandi: Finance-interior gate (`main || finance`), emoji o'rniga SVG sayr tugmalari; author'ning stale «v0.2 Digital Twin» headeri v0.11 headeri bilan almashtirildi; release notes'ga v0.11 bo'limi (§11) qo'shildi (author zip'ida yo'q edi).
+- **`.github/workflows/deploy.yml` OLIB TASHLANDI** — foydalanuvchi qarori (2026-11-28): deploy faqat Vercel git integration orqali (`main`'ga merge → avtomatik production); buzuq `prj_Ocbm…` projectId'li workflow kerak emas.
+- Brand «DIGITAL TWIN v0.11»; `index.html` **1 105 KB**; `package.json` 0.11.0; DISTRICTS landmark rx o'zgarishisiz (95/80/105/78).
+- Smoke: **111 tekshiruv PASS** (yangi: `buildHumoArena`/`buildTashkentCity`/`arenaRoofTex`/`towerGlassTex`/`withUV` cheklari; brand v0.11).
+- Author'da qolgan kamchiliklar (keyingi bosqichga): TDIU korpus fasadlari, Chorsu ichiga SAYR kolliziya, Hotel tomidagi haze "oq dog'lar", Magic City gondolalari, protsedural palitra, ~690 draw call.
+- Drive: v0.11 hujjati «KAMPUS v0.11 — deploy hisoboti va yo'riqnoma» (id `16ZlQApyMOx95PLkNtj_pw3WqHSZNbNSUQ3LWGZOr-3w`); zip id `1vUeVtqzaCYd2Oy0ScMwje7xoqhn1CGfa`.
+- PR #11 → main; deploy: push→main avtomatik (Vercel git integration)
 
 ---
 
@@ -627,6 +643,7 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 | 1 | Overpass 406 | `overpass-api.de` UA/blogan | `maps.mail.ru` mirror |
 | 2 | Tuman so'rovi 504 | bitta ulkan so'rov | 0.02° bo'laklarga bo'lish |
 | 3 | `area()` 0 natija | mirror area generatsiya qilmaydi | **umuman ishlatmang** — bbox + o'z poligon filtri |
+| 4a | GH Actions production deploy buzuq | `.github/workflows/deploy.yml` ichida noto'g'ri `projectId` (`prj_Ocbm…`) hardcode, secrets yo'qligi | workflow **butunlay olib tashlandi**; deploy faqat Vercel git integration (`main` → avtomatik) |
 | 4 | Moiré "zebra" | yaqin parallel tekisliklar + chuqurlik | `logarithmicDepthBuffer` + qatlamlarni ajratish + kengroq ribbon |
 | 5 | Moliya kampusi bo'sh ko'rinadi | `flyTo` to'liq bo'lmagan parametrlar | 4 ta parametr birga + masofa > 400 da snap |
 | 6 | Shahar bo'sh/uchib turadi | fog noto'g'ri masshtabda | `fog` `cam.r` ga bog'landi |
@@ -710,6 +727,10 @@ Yangi token faqat Vercel *Environment Variables*da (`TELEGRAM_BOT_TOKEN`), repod
 ---
 
 ## 11. Deploy — Vercel
+
+> **v0.11 (2026-11-28) dan boshlab:** repodagi `.github/workflows/deploy.yml` **yoʻq** (foydalanuvchi qarori) —
+> deploy faqat Vercel git integratsiyasi orqali: `main`'ga merge → avtomatik production.
+> Workflow'ga hardcode `projectId` (masalan `prj_Ocbm…`) hech qachon yozilmasligi kerak.
 
 ### 11.1 Environment variables
 

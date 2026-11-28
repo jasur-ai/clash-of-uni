@@ -1,4 +1,4 @@
-# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.10)
+# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.11)
 
 Bu papkada **tayyor Mini App** bor: `index.html` (≈1.0 MB — three.js + 3D kampus +
 o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
@@ -6,12 +6,13 @@ o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
 Jami **253 328 ta haqiqiy OSM binosi** (12 tumanning hammasi haqiqiy relation chegaralari).
 Server shart emas; bot uchun `api/` papkasidagi 2 ta serverless funksiya bor.
 
-> **v0.10 da nima yangi:** v0.9 (realistik personaj/mashina/mototsikl, yo'llar — trotuar+asfalt+chiziqlar)
-> ustiga **rasmiy ro'yxat** bajarildi: **Hotel Uzbekistan** (yoy fasad R 86/100 m, 46 m, tomda yozuv),
-> **Magic City** (donjon + 4 minora, charxpalak, MAGIC CITY arki), **Ice City** (barrel gumbaz),
-> **Chorsu ichki ko'rinishi** (18 rasta, muqarnas gumbaz, chiroqlar) — `rx` radiuslari yangilandi
-> (hotel_uz 105, magic_city 95, ice_city 80). SAYR rejimi saqlandi (253 328 haqiqiy bino, 12 tuman).
-> Finance kampusida ham ichki ko'rinish. Batafsil: `../tsue3d/KAMPUS-v0.7-yangilanish.md` (9–10 bo'limlar).
+> **v0.11 da nima yangi:** v0.10 (Hotel Uzbekistan, Magic City, Ice City, Chorsu ichki ko'rinishi) ustiga
+> **landmarklar sayqali**: **Humo Arena** (ellips baraban 44 piers + lathe tom + ko'k LED halqa + «HUMO ARENA» yozuvi),
+> **Tashkent City** (3 shisha minora — `towerGlassTex`, mall atrium, Nest One LED tasmalar, ellips hovuz, «TASHKENT CITY»),
+> **teleminora** linza (saucer) kuzatuv zaliga; **`mergeGeos` UV tuzatishi** (matoli materiallar
+> merged geometriyada ham to'g'ri); **Hotel Uzbekistan** old ayvoni. Deploy: `.github/workflows/deploy.yml`
+> OLIB TASHLANDI — production `main`'ga merge orqali Vercel git integratsiyasida. SAYR rejimi va 253 328 bino saqlandi.
+> Finance kampusida ham ichki ko'rinish. Batafsil: `../tsue3d/KAMPUS-v0.7-yangilanish.md` (9–11 bo'limlar).
 
 ---
 
