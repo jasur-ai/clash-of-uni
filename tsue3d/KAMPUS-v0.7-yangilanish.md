@@ -304,3 +304,199 @@ tsue3d/shots/v8-05-interyer.png        interyer (kirish)
 tsue3d/shots/v8-06-interyer-yurish.png interyer (yurish)
 tsue3d/shots/v8-sayr-taqqoslash.jpg    4 rejim — 2×2
 ```
+
+---
+
+## 9. v0.9 — odam, mashina, mototsikl va yo'llar qayta ishlandi
+
+Foydalanuvchi izohi: *"odamga o'xshasin, bu nima to'rtburchak kalla… mashinani professional qil… yo'llarni to'g'irla"*.
+Uch yo'nalishda ham qayta ishlash bajarildi.
+
+### 9.1 Personaj — endi haqiqiy odam
+
+Eski model 12 ta to'rtburchak qutidan iborat edi (kalla ham quti). Yangi model
+**kapsula va shar** geometriyalaridan qurilgan, bo'g'inli skelet bilan:
+
+| Qism | Tuzilishi |
+|---|---|
+| Bosh | ellipsoid kalla (22×18 segment), jag', burun + uchi, 2 quloq, ko'z oq/iris, qosh, lab |
+| Soch | 2 ta sferik qalpoq (tepa + ensa) + peshona va chakka bo'laklari |
+| Tana | kapsula ko'krak, yelka kamari, yoqa (torus), belbog', tos |
+| Qo'l | yelka shari → yelka kapsulasi → **tirsak bo'g'imi** → bilak + kaft |
+| Oyoq | son kapsulasi → **tizza bo'g'imi** → boldir + oyoq (poyabzal, tagcharm, poshna) |
+| Bo'yin | silindr, 11 sm — bosh endi yelkaga yopishib turmaydi |
+
+Balandligi **1.78 m**, nisbatlar odamnikiga mos (bosh ≈ 1/7.5, oyoq ≈ 54 %).
+
+**Animatsiya** (`sayrPose`): qadam fazasi tezlikka bog'liq (yurish 7 rad/s, yugurish 11),
+son va tizza qarshi fazada, tizza faqat orqaga bukiladi, qo'l tirsagi ham bukiladi,
+tos vertikal tebranadi, ko'krak qadam ritmida buriladi, yugurganda tana oldinga engashadi.
+To'xtaganda amplituda silliq 0 ga tushadi (tik holat). Mototsiklda — `sayrPoseSit`
+(tizza oldinga, qo'l rulda, tana engashgan).
+
+### 9.2 Mashina — yon profil bo'yicha extrude
+
+Eski mashina 6 ta qutidan yig'ilgan edi. Yangi kuzov **haqiqiy siluet** bo'yicha:
+
+- yon profil `THREE.Shape` + **g'ildirak ravoqlari** (`absarc`) → `ExtrudeGeometry` (bevel 0.10);
+- alohida shisha kabina (o'z profili, 1.50 m kenglik), tom paneli + trim;
+- 4 ta g'ildirak: shina r 0.35, **5 ta spitsali disk**, xrom stupitsa, ikkala tomonda ravoq gardishi;
+- old: fara, burilish chirog'i, xrom panjara (5 ta tasma), bamper, davlat raqami;
+- orqa: stop, bamper, raqam, egzoz trubkasi;
+- yon: ko'zgu (oyna bilan), eshik tutqichlari (2), eshik chok chizig'i, havo kirishi;
+- antenna;
+- **g'ildiraklar aylanadi** (tezlikka qarab), oldingi g'ildiraklar burilishda buraladi.
+
+### 9.3 Mototsikl — 20+ detal
+
+Shina + 5 spitsali disk, tormoz diski ko'rinishi, dvigatel bloki va sovutish qanotchalari,
+rama, bak (kapsula) + qopqoq, o'rindiq + orqa tayanch, old vilka (2 ta), uchlik, rul +
+rezina tutqich + tormoz richagi, fara (korpus + linza), old/orqa qanot, stop, raqam,
+egzoz trubkasi + muffler, orqa osma, oyoq qo'ygichlar. G'ildiraklar ham aylanadi.
+
+### 9.4 Yo'llar — asfalt, trotuar, chiziqlar
+
+Eski yo'l — bir tekis och kulrang lenta, hech qanday belgi yo'q edi. Endi har yo'l
+**to'rt qatlamda** quriladi (`buildDistrictRoads`, kampus yo'llari ham):
+
+1. **trotuar/obochina** — yo'ldan 4.2 m keng, och kulrang (0x9fa4a6);
+2. **asfalt** — to'q kulrang + `TEX.asphalt` shovqin teksturasi, **UV bo'yicha** cho'zilib boradi;
+3. **chekka chiziqlar** — har tomondan 0.24 m oq, uzluksiz;
+4. **punktir o'rta chiziq** — 1–3 toifa yo'llarda, 5 m shtrix / 7 m oraliq (3-toifada ingichka).
+
+`ribbon()` funksiyasi qayta yozildi: **UV koordinatalari** (tekstura to'g'ri yotadi),
+**lateral siljish** (`offsetPts`) va `dashGeos()` — poliliniya bo'ylab shtrixlar.
+Qatlamlar balandligi bo'yicha ajratilgan (0.08 / 0.14 / 0.175) — z-fighting yo'q.
+Kampusda: asfalt yo'llar + trotuar + chekka chiziqlar, piyoda yo'lakchalari och kulrang.
+
+Bundan tashqari sayr rejimida kampus yorliqlari (katta "TDIU" plansheti) yashiriladi.
+
+### 9.5 Yo'l-yo'lakay topilgan xatolar
+
+1. **Soch yuzni to'sib turardi** — `SphereGeometry` da `phiStart` oralig'i noto'g'ri edi
+   (old/ensa yarmi almashib ketgan); endi yuz ochiq, soch faqat tepa va ensada.
+2. **`s.customProgramCacheKey is not a function`** — oyoq tagcharmi o'zgaruvchisi
+   `sole` materialini soya qilib, meshni material sifatida bergan edi; nomi ajratildi.
+3. Sayr kamerasi uchun `near 0.3` / `fov 58` — oldingi bosqichda qilingan, saqlandi.
+4. Yo'l chiziqlari `MeshBasicMaterial` da — quyosh nuridan qat'i nazar ko'rinadi.
+
+### 9.6 O'lchov
+
+| Ko'rsatkich | Qiymat |
+|---|---|
+| `index.html` | **1098 KB** (1052 edi) |
+| Tuman `.bin` | 12 ta, 4.87 MB |
+| Personaj | ~45 mesh (bo'g'inlar guruhlarda) |
+| Mashina | ~70 mesh, kuzov 1 extrude + 4 g'ildirak guruhi |
+| Mototsikl | ~40 mesh |
+| Sahifa xatolari | **0** |
+| Draw call (sayr, shahar) | ~150 (transport ko'rinmaganda), ~490 (hammasi ko'ringanda) |
+
+### 9.7 Fayllar
+
+```
+tsue3d/src/game.v2.js   buildPerson/sayrPose/sayrPoseSit, buildCarMesh, buildMotoMesh,
+                        ribbon/offsetPts/dashGeos, MAT (asfalt/trotuar/chiziq), buildDistrictRoads
+tsue3d/shots/v9-yuz-4.png         bosh 4 tomondan
+tsue3d/shots/v9-tana-3.png        tana: old / orqa / yon
+tsue3d/shots/v9-car-3.png         mashina: 3/4, yon, old
+tsue3d/shots/v9-moto-2.png        mototsikl: yon, 3/4
+tsue3d/shots/v9-21-yurish-yon.png qadam o'rtasida (yon)
+tsue3d/shots/v9-29-shahar-yollar.png  yo'llar aerofotoda
+tsue3d/shots/v9-sayr-yangi.jpg    4 rejim — 2×2
+```
+
+---
+
+## 10. v0.10 — "Belgilangan ro'yxat" (landmark punchlist)
+
+Repo tomonidagi hisobotda ochiq qolgan bandlar yopildi: **Hotel Uzbekistan modeli**,
+**Magic City va Ice City qayta ishlanishi**, **Chorsu ichki ko'rinishi**. Versiya yorlig'i
+`DIGITAL TWIN v0.10`.
+
+### 10.1 Hotel Uzbekistan — yangi model
+
+Ilgari faqat nuqta + `rx 55` (bo'sh joy) bor edi. Endi haqiqiy bino geometriyasi:
+
+| Qism | Parametr |
+|---|---|
+| Asosiy yoy (fasad) | radius `R 86`, burchak `TH 1.16 rad` (~100 m yoy), balandlik `H 46` |
+| Quyosh to'sqich qirralar | 44 ta InstancedMesh (vertikal fin), `R+0.7` |
+| Qavatlararo tasmalar | 15 ta InstancedMesh halqa, `R+0.85`, qadam ~3.2 m |
+| Yuqori qavat | shisha lenta 3.6 m + **pushti tasma 1.5 m** |
+| Tom | halqa (RingGeometry `R−26 … R+1`), parapet, rooftop slab |
+| Tilla yozuv | `CylinderGeometry(R+1.9, …, 5.4, …, −0.42, 0.84)` — "HOTEL UZBEKISTAN" yoy bo'ylab |
+| Poydevor | tosh silindr `POD 9.5`, 48 vertikal qirra, markaziy portal 26×11×5 + arka (Torus) |
+| Yon qanotlar | 30×13×26, fasad oynasi teksturasi bilan, `±47` da |
+
+Muhim: `RingGeometry` aylanish burchagi tuzatildi — ring `−π/2 − TH/2` dan boshlanadi
+(aks holda tom halqasi yoyning teskari tomoniga chiqib ketardi). Shuningdek `hotel_uz`
+uchun `rx` **55 → 105** (bino 152×186 m, eski radius protsedural binolarni kesmagan edi).
+
+`LM_FLY.hotel_uz = { r: 260, theta: 0.15, phi: 0.52 }`.
+
+### 10.2 Magic City — qayta ishlangan
+
+* **Qasr**: markaziy donjon (r 12.6, h 20) + 4 minora, tishli hoshiya (16), 3 qator
+  deraza (10×3), tilla suyanch halqalar, konus tomlar + tilla shamdon, darvoza (arka + soyabon),
+  5 bayroq.
+* **Charxpalak**: 2 halqa (torus r 21, z ±1.7), 16 spitsa, tilla o'q, **16 gondola statik**
+  (charxpalak aylanadi, gondolalar tik qoladi), 4 oyoqli A-rama, platforma, stansiya binosi.
+* **Park**: maysa (r 80), ploshadka (r 36), 3 yo'lak, 14 fonara (2 draw call InstancedMesh),
+  4 pavilyon, kirish arki + "MAGIC CITY" yozuvi.
+* Barcha statik qismlar material bo'yicha `mergeGeos` bilan birlashtirildi.
+* `rx` 60 → **95** (park radiusi 80 m; eski radiusda protsedural binolar maysaga tushardi).
+
+### 10.3 Ice City — qayta ishlangan
+
+* **Qovurg'ali barrel gumbaz**: `CylinderGeometry(23, 23, 72, 30, 1, true, 0, π)` →
+  `rotateZ(π/2)` → `scale(1, 0.66, 1)`; 15 ta torus qovurg'a; ikkita yopiq yarim doira
+  uch devor.
+* Muz-ko'k LED chiziqlar (tom cheti + fasad), shisha fasad lentasi + mullionlar,
+  soyabon + 2 ustun, old maydon (104×30), 3 bayroq.
+* "ICE CITY" yozuvi oq tasmaga o'rnatildi (ilgari gumbaz chetiga tegib turardi).
+* `rx` 60 → **80**.
+
+### 10.4 Chorsu — ichki ko'rinish
+
+Endi gumbaz ichi modellashtirilgan (ilgari devor/ship ko'rinmasdi):
+
+* **Ichki gumbaz**: `LatheGeometry` profili (16 nuqta, R 37.2, H 12.4, 40 bo'g'in),
+  muqarnas naqshi — `chorsuInnerTex()` (konsentrik arkalar + tepada 12 nurli yulduz).
+* Pol (r 33.6) + 4 konsentrik halqa; ichki ayvon halqasi (r 31) va panjara (r 27.5).
+* **18 rasta**: peshtaxta + rangli ayvon + 3 tadan mol (InstancedMesh, `setColorAt`)
+  va ayvon ustunlari; devorda 16 ta tokcha; 20 ta osilgan chiroq + 1 PointLight.
+* Markaziy ustun ingichkalashtirildi (r 1.5/1.9, h 9), favvora r 7.
+
+Muhim topilma: gumbaz ichi ko'rinmasligining sababi — baraban ustidagi `band`
+silindri **yopiq qopqoqli** edi va butun zalni to'sib turardi. `openEnded = true`
++ `DoubleSide`. Xuddi shunday halqa tomi ham diskdan **halqaga** (RingGeometry) aylantirildi.
+
+### 10.5 Ko'rsatkichlar (v0.10)
+
+| Ko'rsatkich | Qiymat |
+|---|---|
+| `index.html` | **1 119 120 B** (v0.9: 1 097 917 B) |
+| Tuman `.bin` | 12 ta, 4.87 MB |
+| Landmarklar | 7 ta (hotel_uz yangi) |
+| Sahifa xatolari | **0** |
+| Draw call | ~245 (Chorsu ichi), ~690 (zich tuman + Ice City) |
+
+### 10.6 Fayllar
+
+```
+tsue3d/src/game.v2.js       hotelFacadeTex/hotelSignTex/buildHotelUz, buildMagicCity (rework),
+                            buildIceCity (rework), chorsuInnerTex + buildChorsu ichki qismi
+tsue3d/gen/districts.json   hotel_uz rx 105, magic_city rx 95, ice_city rx 80
+tsue3d/shots/v10-board.jpg  Hotel / Magic City / Ice City / Chorsu ichi — 2×2
+tsue3d/shots/v10-hotel.png  fasad, old tomondan
+tsue3d/shots/v10-magic.png  qasr + charxpalak
+tsue3d/shots/v10-ice.png    qovurg'ali gumbaz
+tsue3d/shots/v10-chorsu.png ichki zal (gumbaz naqshi, rastalar)
+```
+
+### 10.7 Ochiq qolgan bandlar
+
+* `.github/workflows/deploy.yml` — noto'g'ri `prj_Ocbm…` projectId (repo tomonida o'chirish).
+* Finance "Xonalar" siyosati — o'zgartirilmadi (v0.7.2 qarori bo'yicha).
+* Google Doc hujjati — shu bo'lim bilan yangilandi.

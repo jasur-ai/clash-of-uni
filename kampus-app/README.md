@@ -1,4 +1,4 @@
-# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.8)
+# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.10)
 
 Bu papkada **tayyor Mini App** bor: `index.html` (≈1.0 MB — three.js + 3D kampus +
 o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
@@ -6,11 +6,12 @@ o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
 Jami **253 328 ta haqiqiy OSM binosi** (12 tumanning hammasi haqiqiy relation chegaralari).
 Server shart emas; bot uchun `api/` papkasidagi 2 ta serverless funksiya bor.
 
-> **v0.8 da nima yangi:** v0.7.2 (foto-asosli landmarklar, 253 328 haqiqiy bino — 12 tuman
-> haqiqiy OSM relation chegaralari) + **SAYR rejimi**: GTA-uslubidagi sayr — personaj (joystik / WASD),
-> mashina (max 27 m/s) va mototsikl (max 33 m/s), **yurib kiriladigan interyer** (E — eng yaqin bino;
-> 38×30 m foye, 4.4 m baland, kollayderli ustun/peshtaxta/skameykalar). Finance kampusida ham ichki
-> ko'rinish (TDIU + Finance). Batafsil: `../tsue3d/KAMPUS-v0.7-yangilanish.md` (8-bo'lim).
+> **v0.10 da nima yangi:** v0.9 (realistik personaj/mashina/mototsikl, yo'llar — trotuar+asfalt+chiziqlar)
+> ustiga **rasmiy ro'yxat** bajarildi: **Hotel Uzbekistan** (yoy fasad R 86/100 m, 46 m, tomda yozuv),
+> **Magic City** (donjon + 4 minora, charxpalak, MAGIC CITY arki), **Ice City** (barrel gumbaz),
+> **Chorsu ichki ko'rinishi** (18 rasta, muqarnas gumbaz, chiroqlar) — `rx` radiuslari yangilandi
+> (hotel_uz 105, magic_city 95, ice_city 80). SAYR rejimi saqlandi (253 328 haqiqiy bino, 12 tuman).
+> Finance kampusida ham ichki ko'rinish. Batafsil: `../tsue3d/KAMPUS-v0.7-yangilanish.md` (9–10 bo'limlar).
 
 ---
 

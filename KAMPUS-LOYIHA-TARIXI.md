@@ -8,7 +8,7 @@
 > Vercel'ga deploy qilish uchun. Fayl o'z-o'zini to'liq ta'minlaydi — boshqa hech qanday
 > hujjat o'qish shart emas.
 >
-> **Sana:** 2026-11-28 (v0.8 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
+> **Sana:** 2026-11-28 (v0.10 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
 
 ---
 
@@ -580,7 +580,7 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 
 ---
 
-### v0.8 — SAYR: personaj, mashina, mototsikl va yurib kiriladigan interyer ← **joriy** (Drive: `kampus-v0.8-sayr-2026-11-28.zip`)
+### v0.8 — SAYR: personaj, mashina, mototsikl va yurib kiriladigan interyer (Drive: `kampus-v0.8-sayr-2026-11-28.zip`)
 - **GTA-uslubidagi sayr rejimi** (author zip'dan porte qilindi, `tsue3d/KAMPUS-v0.7-yangilanish.md` 8-bo'lim):
   - **Personaj**: ≈1.8 m, 15 primitiv, qo'l-oyoq tebranadi; 3.6 m/s (`Shift` — 7.4); joystik (chap past) yoki `WASD`/strelkalar; kamera yelka ortida, `fov 58`;
   - **Mashina** (qizil sedan, 4.35 m, yon oyna/ko'zgular/panjara/fara/stop, max **27 m/s**, E — o'tirish/tushish) va **mototsikl** (2.4 m karkas, max **33 m/s**); mashina/mototsikl tugmalarida sayr UI'da SVG ikonkalar (emoji yo'q — repo konvensiyasi);
@@ -593,7 +593,30 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - `KAMPUS-v0.7-yangilanish.md` ga **8-bo'lim** qo'shildi (author), hujjat repoda.
 - Build deterministik: `render(ours, v08-game)` diff faqat ataylab olingan 3 farq (Finance gate ×2, header).
 - Smoke: **98 tekshiruv PASS** (yangi: `SAYR`/`sayrStart`/`sayrUpdate`/`sayrInteract`/`window.TREES` inline game'da, `data-v="sayr"` nav, `sayrJoy` DOM, LM_FLY chorsu/tv_tower).
-- PR #9 → main; deploy: push→main avtomatik (Vercel git integration) yoki connector `create_deployment` (repoId 1474049287)
+- PR #9 → main (`c512267`); deploy: push→main avtomatik (Vercel git integration) → clash-of-uni.vercel.app (`dpl_8yiqsiRiXwju1nDtqrmaJe7Gbit8`, READY/PROMOTED)
+
+---
+
+### v0.9 — odam, mashina, mototsikl va yo'llar qayta ishlandi (alohida porte qilinmagan — v0.9 ishi v0.10 zip va release notes ichida keldi)
+- **Personaj** — 12 qutidan → kapsula/shar skelet: ellipsoid kalla (ko'z, qosh, lab, jag'), soch qalpoqlar, bo'yin 11 sm, **tirsak/tizza bo'g'imlari**, kapsula ko'krak/yelka/tos, poyabzal; balandlik 1.78 m; `sayrPose` animatsiya (qadam fazasi tezlikka bog'liq, tizza faqat orqaga, mototsiklda `sayrPoseSit`).
+- **Mashina** — yon profil `THREE.Shape` + g'ildirak ravoqlari (`absarc`) → `ExtrudeGeometry` (bevel 0.10), shisha kabina, 4 g'ildirak (5 spitsali disk, aylanadi), fara/burulish/panjara/bamper/raqam, stop, egzoz, ko'zgu, tutqich, antenna.
+- **Mototsikl** — 20+ detal (dvigatel, sovutish qanotchalari, bak, vilka, rul+tormoz, fara, egzoz), g'ildiraklar aylanadi.
+- **Yo'llar** — 4 qatlam: trotuar (0.08) + asfalt (UV, `TEX.asphalt`, 0.14) + chekka chiziqlar + punktir o'rta chiziq (1–3 toifa, 0.175); `ribbon()` UV va `offsetPts` qayta yozildi; `dashGeos()` shtrixlar; sayr rejimida TDIU plansheti yashiriladi.
+- Topilgan xatolar: soch yuzni to'sishi (`phiStart`), `sole` material shadow → `customProgramCacheKey`, chiziqlar MeshBasicMaterial.
+- O'lchov (author): `index.html` ~1 096 KB, Xatolar 0, Sayr ishlaydi.
+
+### v0.10 — «Belgilangan ro'yxat» (landmark punchlist) ← **joriy** (Drive: `kampus-v0.10-landmarklar.zip`)
+- **Hotel Uzbekistan** — YANGI model: yoy fasad R 86/100 m, 46 m, 44 vertikal quyosh to'sqich + 15 qavat tasmasi (InstancedMesh), shisha yuqori qavat + pushti tasma, 9.5 m tosh poydevor (48 qirra), 26×11 markaziy portal + arka, tomda yoy bo'ylab **"HOTEL UZBEKISTAN"** oltin yozuv, yon qanotlar; RingGeometry burchagi teskari chiqishi tuzatildi; **`rx` 55 → 105** (bino 152×186 m).
+- **Magic City** — qayta ishlandi: donjon + 4 minora + tishli hoshiya + 30 deraza, tilla suyanchlar; charxpalak to'g'rilandi (2 halqa, 16 spitsa, 16 statik gondola, A-rama, stansiya); maysa 80 m, ploshadka, yo'laklar, 14 fonara, «MAGIC CITY» arki; **`rx` 60 → 95**.
+- **Ice City** — qayta ishlandi: qovurg'ali barrel gumbaz (15 torus, yopiq uchlar), muz-ko'k LED chiziqlar, shisha fasad + soyabon, old maydon, oq tasmaga «ICE CITY» yozuvi; **`rx` 60 → 80**.
+- **Chorsu** — ICHKI KO'RINISHI: muqarnas naqshli ichki gumbaz (canvas tekstura), pol + 4 halqa, ichki ayvon, **18 rasta** (peshtaxta + rangli ayvon + mol + ustunlar), 16 tokcha, 20 chiroq; baraban ustidagi yopiq qopqoqli `band` silindri butun zalni to'sib turgan edi → `openEnded` + halqa tomi.
+- `KAMPUS-v0.7-yangilanish.md` ga **9 va 10-bo'limlar** qo'shildi (author), hujjat repoda. Drive'da yangi hujjat: «KAMPUS-LOYIHA-TARIXI — nima qilingani va qanday (v0.10)» (id `1VlMqYTBoeXdinyq2VQ6CdfiG053IzG7cAsE7XuiSZxg`).
+- Portda ataylab saqlandi: Finance-interior gate (`hasInterior = main || finance`), emoji o'rniga SVG sayr tugmalari, stale «protsedural model» hint olinmadi; author v0.10'da `tsue3d/src/game.v2.js` ni alohida bermagan — `index.html` ichidan ajratildi va diff'lab olindi.
+- DISTRICTS: magic_city `rx: 95`, ice_city `rx: 80`, hotel_uz `rx: 105`; `.bin` ×12 / `roads.bin` / `api/*` / `vercel.json` / `CAMPUS` — IDENTIK (253 328 bino).
+- Brand «DIGITAL TWIN v0.10»; `index.html` **1 094 KB**; `package.json` 0.10.0.
+- Smoke: **103 tekshiruv PASS** (yangi: `buildHotelUz`/`buildMagicCity`/`buildIceCity`/`muqarnas`, magic_city/ice_city rx cheklari; landmarks rx yangilandi).
+- Author zip'ida ALSO kiradi: `kampus-app/.github/workflows/deploy.yml` (sirlari-secrets-asosli OLD naqsh — repodagi `prj_Ocbm…` muammosi bilan bog'liq emas), `.vercelignore`, `bot-setup.sh`, `deploy.sh`, v0.3 README — **olinmadi**.
+- PR #10 → main; deploy: push→main avtomatik (Vercel git integration)
 
 ---
 
