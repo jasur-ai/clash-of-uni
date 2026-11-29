@@ -732,3 +732,54 @@ Audit yakuniy holati: PR'lar #1–#13 merged (0 ochiq); CI 2/2 yashil (15 s); ta
 10. Draw calls 226 / 735k uchburchak — LOD/instancing bilan ~140/400k.
 11. index.html (1.17 MB) repoda — drift-check CI'ga qo'shildi (14.4).
 12. 10/12 tuman protsedural — `fetch_all_districts.py` internetli mashinada kerak.
+
+---
+
+## 15. v0.15 — «Strelkalar, piyoda chiroqlari, soya»
+
+Author: lokal commit `85db009` · Drive: `kampus-v0.15.zip` (id `1fbOeviDmIFzVOkOmBibkyfYhgRM2jZc_`, 3 071 060 B) ·
+Hujjat: «KAMPUS-v0.15-HISOBOT» (id `1s7-ucAFyjzU-F9xAz3nN_2oYTInihf-oSyFV485kboU`).
+Author's izoh: v0.15 jonli saytda YO'Q (deploy ularning sessiyasida bajarilmagan) — repoga port qilinib chiqarildi.
+
+### 15.1 Yo'lakay yo'nalish strelkalari
+
+Har bir kesishmada **2 yo'nalish × 2 bo'lak**, to'xtash chizig'idan **10.5 m oldin**, ±1.9 m lane'larda (1.9/-1.9 panellari); `laneArrows` — bitta merge mesh, **1 draw call**. Geometriya: tekislik + uchburchak uchi (ShapeGeometry).
+
+### 15.2 Piyoda svetoforlari (76 ta)
+
+Zebra uchlarida ustun (2.4 m) + korpus (0.34×0.72) + 2 lampa (qizil/yashil, r 0.105), InstancedMesh (`window.PED_N = 76`). Fazasi mashina fazasidan hisoblanadi: `nowP = floor(t) % 11`, **`nowP ≥ 6` → piyodaga yashil**; `TRAFFIC.pedLamps/pedN`.
+
+### 15.3 Kontakt-soya (202 kampus binosi)
+
+Quyosh yo'nalishi bo'yicha siljitilgan qavariq siluet (convex hull, monotone-chain algoritmi), 2 qatlam — ichki 0.26 / tashqi 0.12 alfa, y 0.425/0.415; 2 ta merge mesh, **2 draw call**. `window.GROUND_SHADOWS = 202`. Tuman binolari (253 328) qo'shilmagan (LOD masalasi). footprint span > 200 m yoki < 1 m bo'lganlar tashlangan.
+
+### 15.4 Halol tushuntirish: real vaqt soyasi ishlamadi
+
+`renderer.shadowMap` (PCFSoft, 1536², quyoshni kamera bilan kuzatadigan `shadowFollow()`) kodi yozildi, lekin soya KO'RINMADI. Tekshiruvlar: shadow map va frustum to'g'ri (323 call / 796k uch); minimal test sahna ishlaydi (WebGL aybdor emas); asosiy sahnaga yangi kub ham soyasiz → **dvigatel yorug'ligi vertex-ranglarda "pishirilgan"** (MeshLambertMaterial 2415), real vaqt yorug'ligi ta'sir qilmaydi. `logarithmicDepthBuffer` o'chirish asfalt z-fight berdi → qaytarildi. **Qaror**: `DYNAMIC_SHADOWS = false` bayrog'i ostida saqlanadi; o'rniga statik siluet soyasi. v0.16 rejasi: Lambert-only + AO bake (kun/kech rejimi).
+
+### 15.5 Nuqsonlar va portda tuzatilgani
+
+- **Yuqori** — v0.15 jonli emas edi → ushbu port bilan chiqarildi (PR #15).
+- **O'rta (BIZ TUZATDIK)** — transport svetoforida qizil va yashil birga ko'rinardi: `cOff` 0x3a0d08/0x3a2a06/0x08351a (rangli dim) → **0x1a1a1a** (neutral qora) — hisobot §3 yechimi. Iltimos skrinshot bilan tekshiring: o'chiq lampa endi to'liq qorong'i.
+- **O'rta** — piyoda korpusi sodda (belgisi/hisoblagichi yo'q) → v0.16 (yuruvchi odam silueti + 9→0 hisoblagich).
+- **Past** — soya qirrasi qattiq; soya faqat kampus binolarida.
+
+### 15.6 Author verifikatsiyasi (Playwright, 1180×740)
+
+calls **243** · tris 760 700 · JS xatolar **0** · saqlangan: 345 yamoq, 19 kesishma, 102 belgi, 220 zebra, 102 svetofor ko'zi, 192 eshik, yo'lda daraxt 0 · build **1 182 636 B** · commit `85db009`.
+
+### 15.7 GitHub auditi (author tomonidan)
+
+- Sayt v0.14 da ekanligi tasdiqlangan (`curl` → 200 / 1 175 966 B / `DIGITAL TWIN v0.14`); `outsetPts`/`roadPatch` mavjud.
+- `data/*.bin` immutable cache OK; main `3f0ff1a`.
+- Qoldiq 403 (Actions run o'chirish huquqi yo'q) — oldingi bosqichda tasdiqlangan.
+- "kampus-tdiu" ikkinchi Vercel loyihasi — bizning topilmamiz (o'tgan sessiya): har PR'da preview deploy yiqiladi (`STATIC_BUILD_NO_OUT_DIR`, rootDirectory o'rnatilmagan). `clash-of-uni` (production) ta'sir qilmaydi. Hal: (a) `kampus-tdiu` rootDirectory = `kampus-app`, yoki (b) o'chirish/uzish — **foydalanuvchi qarori kutilmoqda**.
+
+### 15.8 v0.16 uchun ustuvor reja (author'dan)
+
+1. GLB modellari (odam / mashina / moto — GLTFLoader + InstancedMesh, 3 LOD).
+2. Yorug'likni real vaqtga o'tkazish (Lambert-only + AO bake → haqiqiy soya, kun/kech).
+3. Svetofor lampalarini to'g'ri o'chirish (qilingan, 15.5) + piyoda belgisi/hisoblagichi.
+4. Tuman binolariga eshik, belgi, zebra.
+5. Interyerlar: xona darajasidagi planirovka.
+6. Yo'l harakati fazalarini bo'laklarga bog'lash.

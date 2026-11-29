@@ -1,4 +1,4 @@
-# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.14)
+# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.15)
 
 Bu papkada **tayyor Mini App** bor: `index.html` (≈1.0 MB — three.js + 3D kampus +
 o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
@@ -6,7 +6,12 @@ o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
 Jami **253 328 ta haqiqiy OSM binosi** (12 tumanning hammasi haqiqiy relation chegaralari).
 Server shart emas; bot uchun `api/` papkasidagi 2 ta serverless funksiya bor.
 
-> **v0.14 da nima yangi:** v0.13 ustiga "tugallangan bino" ko'rinishi:
+> **v0.15 da nima yangi:** v0.14 ustiga:
+> **yo'lakay yo'nalish strelkalari** (har kesishmada 2×2 bo'lak, to'xtash chizig'idan 10.5 m oldin, `laneArrows` — 1 draw call) · **76 piyoda svetofori** (zebra uchlarida, `PED_N`; fazasi mashina fazasiga bog'liq: `nowP ≥ 6` → piyodaga yashil) · **202 kampus binosiga kontakt-soya** (convex-hull siluet, 2 qatlam, 2 draw call; `GROUND_SHADOWS`).
+> Real vaqt PCFSoft soyasi **ishlamadi** (yorug'lik vertex-ranglarda pishirilgan) — `DYNAMIC_SHADOWS = false` bayrog'i ostida saqlanadi.
+> Bizning portda hisobot §3 (O'rta) nuqsoni tuzatildi: transport svetoforida o'chiq lampalar neutral qorong'i (0x1a1a1a) — qizil bilan yashil birga ko'rinmaydi.
+>
+> **v0.14 da:** v0.13 ustiga "tugallangan bino" ko'rinishi:
 > **202 kampus binosida** **sokol** (0.12 m chiqqan, h×0.22 baland, to'q) + **karniz** (0.20 m, h×0.10, och) + **tom qopqog'i** (0.32 m chiqqan, 0.22 m qalin) — `extrudeInto(..., detail = true)`; tuman binolari (253 328) ataylab yengil qoldirildi.
 > Kampus hududi rangi 0.13 → **0.055** shaffoflik (maysa turkuaz emas).
 > **Yo'llar**: har bir haqiqiy kesishmada asfalt "yamoq" (doira, r = w/2+2.2) → **19**; har bir yo'l uchiga yumaloq qopqoq → **326**; jami **345** geometriya — bitta merged mesh (`roadPatch`) = **1 draw call**.
