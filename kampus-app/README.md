@@ -1,4 +1,4 @@
-# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.15)
+# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.21)
 
 Bu papkada **tayyor Mini App** bor: `index.html` (≈1.0 MB — three.js + 3D kampus +
 o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
@@ -6,7 +6,15 @@ o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
 Jami **253 328 ta haqiqiy OSM binosi** (12 tumanning hammasi haqiqiy relation chegaralari).
 Server shart emas; bot uchun `api/` papkasidagi 2 ta serverless funksiya bor.
 
-> **v0.15 da nima yangi:** v0.14 ustiga:
+> **v0.21 da nima yangi:** v0.15 ustiga (v0.16–v0.20 avtor tomonida qilindi, repoga to'g'ridan-to'g'ri port qilinmadi — v0.21 yig'indi holat porte qilindi):
+> **Kenney "Blocky Characters" Character K** avatar (`assets/avatar.glb`, 131 KB, **CC0**, ko'zoynak+mo'ylov, 1.80 m; idle/walk/sprint/sit/drive) ·
+> **256 px fasad teksturasi** + derazalar tunda yonadi (~58 %, emissive glow) · **blob-soya** avatar/transport ostida ·
+> real-vaqt soyasi o'chiq, **siluet soya** ishlatiladi (sahna masshtabida to'g'ri) · HUD telefon qatlami (4 tugma, ajratilgan) ·
+> `__DN_HOLD` debug bayrog'i (test uchun tun vaqti qotiriladi) · joystik/minimap joyi to'g'rilandi.
+> GLTFLoader inline; `window.AVATAR_DATA_URI = null` (deploy) — standalone build'da avatar base64 sifatida inline.
+> `data/tdiu-cad.json` repoda YO'Q (test artefakt: Lab-1/Lab-2/Kiosk — haqiqiy TDIU CAD kelganda `tools/glb_ingest.py` bilan yaratiladi).
+>
+> **v0.15 da:** v0.14 ustiga:
 > **yo'lakay yo'nalish strelkalari** (har kesishmada 2×2 bo'lak, to'xtash chizig'idan 10.5 m oldin, `laneArrows` — 1 draw call) · **76 piyoda svetofori** (zebra uchlarida, `PED_N`; fazasi mashina fazasiga bog'liq: `nowP ≥ 6` → piyodaga yashil) · **202 kampus binosiga kontakt-soya** (convex-hull siluet, 2 qatlam, 2 draw call; `GROUND_SHADOWS`).
 > Real vaqt PCFSoft soyasi **ishlamadi** (yorug'lik vertex-ranglarda pishirilgan) — `DYNAMIC_SHADOWS = false` bayrog'i ostida saqlanadi.
 > Bizning portda hisobot §3 (O'rta) nuqsoni tuzatildi: transport svetoforida o'chiq lampalar neutral qorong'i (0x1a1a1a) — qizil bilan yashil birga ko'rinmaydi.
@@ -117,7 +125,7 @@ https://<loyiha>.vercel.app/api/setup?key=<SETUP_KEY>&url=https://<loyiha>.verce
 
 ### 2.4 Bot nima qiladi
 `/api/telegram.js` — `/start`, `/help` va boshqa xabarlarga javob beradi, ichida
-**"🏛 KAMPUSni ochish"** `web_app` tugmasi bor. Foydalanuvchi ismi bilan salomlashadi.
+**"KAMPUSni ochish"** `web_app` tugmasi bor. Foydalanuvchi ismi bilan salomlashadi.
 
 ---
 

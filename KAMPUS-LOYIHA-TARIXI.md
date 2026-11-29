@@ -8,7 +8,7 @@
 > Vercel'ga deploy qilish uchun. Fayl o'z-o'zini to'liq ta'minlaydi — boshqa hech qanday
 > hujjat o'qish shart emas.
 >
-> **Sana:** 2026-11-29 (v0.15 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
+> **Sana:** 2026-11-29 (v0.15 + v0.21 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
 
 ---
 
@@ -685,7 +685,7 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Drive: v0.14 zip id `1GGmY9W4BQGcisMzTqbg4PSXxIgzyYMJY` · hujjat «KAMPUS v0.14 — hisobot, audit va yo'riqnoma» (id `1ONLjolnkrGDjfTh5FMmV-4Pc4ZPaD70x_-en92gPVnU`).
 - PR #14 → main (`3f0ff1a`); deploy: push→main avtomatik → `dpl_4JCvqnkYDHSXsdkfBnN7YEZrEUrt` READY/PROMOTED; jonli brand «DIGITAL TWIN v0.14» (200 OK). Tag `v0.14`.
 
-### v0.15 — «Strelkalar, piyoda chiroqlari, soya» ← **joriy** (Drive: `kampus-v0.15.zip`)
+### v0.15 — «Strelkalar, piyoda chiroqlari, soya» (Drive: `kampus-v0.15.zip`)
 - **Yo'nalish strelkalari**: har bir kesishmada 2 yo'nalish × 2 bo'lak — to'xtash chizig'idan **10.5 m oldin**, ±1.9 m lane'larda; `laneArrows` — bitta merge mesh, **1 draw call**.
 - **76 piyoda svetofori** (`window.PED_N = 76`): zebra uchlarida ustun + korpus + 2 lampa (qizil/yashil), InstancedMesh; fazasi mashina fazasidan hisoblanadi (**nowP ≥ 6 → piyodaga yashil**), `TRAFFIC.pedLamps/pedN`.
 - **202 kampus binosiga kontakt-soya** (`window.GROUND_SHADOWS = 202`): quyosh yo'nalishi bo'yicha siljitilgan qavariq siluet (convex hull, monotone chain), 2 qatlam — ichki 0.26 / tashqi 0.12 alfa, 2 ta merge mesh (**2 draw call**).
@@ -695,7 +695,26 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Portda ataylab saqlandi: Finance-interior gate, SVG ikonkalar; stale headeri v0.15 ga almashtirildi; `.bin`/api/vercel.json IDENTIK.
 - Brand «DIGITAL TWIN v0.15»; `package.json` **0.15.0**; `index.html` **1 185 752 B** (bizning build; standing patches); smoke **152+ PASS** (yeni: `laneArrows`, `PED_N`, `pedLamps`, `GROUND_SHADOWS`, `DYNAMIC_SHADOWS`).
 - Drive: v0.15 zip id `1fbOeviDmIFzVOkOmBibkyfYhgRM2jZc_` · hisobot «KAMPUS-v0.15-HISOBOT» (id `1s7-ucAFyjzU-F9xAz3nN_2oYTInihf-oSyFV485kboU`).
-- PR #15 → main; deploy: push→main avtomatik (Vercel git integration); tag `v0.15`
+- PR #15 → main (`6a4cfda`); deploy: push→main avtomatik → `dpl_1Hn5QUDwm3yyxaVncbFvQHExcb3k` READY/PROMOTED; jonli brand «DIGITAL TWIN v0.15» (200 OK). Tag `v0.15`.
+
+### v0.16–v0.20 — avtor tomonida qilindi, repoga port qilinmadi
+Drive'da zip'lari bor (`kampus-v0.16.zip` — 3.08 MB, `kampus-v0.17.zip` — 0.49 MB, `kampus-v0.18.zip` — 1.28 MB); v0.19/v0.20 zip'lari yo'q. Hisobotlar ko'rsatadi: zoomAt (kursor-zoom), min-qavat (kampus 3/tuman 2), LANES=181 ko'cha, avtoturargoh 140+, yer rangi 0x8f9278, HUD mobil qatlam (v0.20), joystik/minimap fiks, kun/tun panellar, 5 fasad uslubi, daraxtlar ~805, tungi yoritish, Sayr zoomi, Character C → Character K almashtirish ishlari. Biz ularni alohida porte qilmaganmiz — v0.21 yig'indi holat porte qilindi. Agar kerak bo'lsa v0.16–v0.18 diff'lari ham alohida PR bilan chiqarish mumkin, lekin yo'l yo'q.
+
+### v0.21 — «Kenney avatar, tungi dunyo» ← **joriy** (Drive: `KAMPUS-TDIU-v0.21.zip`)
+- **Avatar almashtirildi**: avvalgi "Character C" (qisqa soch) → **Kenney "Blocky Characters" Character K** (ko'zoynak, mo'ylov, soqol, jigarrang soch, qizil-jigarrang kurtka, 1.80 m); animatsiyalar idle/walk/sprint/sit/drive (0.16 s fade); `assets/avatar.glb` **131 KB**, **CC0 1.0**. 18 personaj yonma-yon render qilib tanlangan (shots/v21-chars*.png).
+- GLTFLoader inline (`__LOADER__`); `window.AVATAR_DATA_URI = null` (deploy — tashqi `assets/avatar.glb`), standalone build'da avatar base64 inline (`tsue-campus-v3.html`, 8.1 MB).
+- **256 px fasad teksturasi** + anizotropiya 8 (deraza romlari tiniq) · **6 ta oyna-glow maskasi**: tunda derazalar iliq yonadi, ~58 % tasodifiy variant yonmaydi (shahar "jonli"); kunduzgi emissive 0.
+- **Blob-soya** (radial gradient, 1.5 m) avatar va transport ostida; **real-vaqt quyosh soyasi o'chirildi** (900 m shadow-kamera shtrix/xira berardi) — siluet soya qoladi.
+- HUD: spidometr chipi o'ng yuqoriga ko'chirildi; telefon qatlami (v0.20) saqlanadi (4 tugma, ajratilgan; d-pad joyi to'g'rilandi); `__DN_HOLD` debug bayrog'i (tun vaqti qotiriladi).
+- **12-tuman claim qayta tiklandi** (template'da "Chilonzor va Yunusobod... protsedural model" qaytgan edi) — standing constraint.
+- vercel.json: **`/assets/(.*)` → `Cache-Control: public, max-age=604800`** (author taklifi, 7 kun).
+- Author verifikatsiyasi (Playwright): tris 760k→~1.19M, JS xato 0, 0 xato, indeks 1 361 229 B, `DIGITAL TWIN v0.21`; Sayr'da avatar yuklandi.
+- **Repoga olinMADI**: `data/tdiu-cad.json` (test artefakt — Lab-1/Lab-2/Kiosk synthetic, `/tmp/test-tdiu.glb` dan) — haqiqiy TDIU CAD kelganda `glb_ingest.py` bilan yaratish kerak · `bitta-fayl/…(8.3 MB)` — oflayn demo, Drive'da qoldi · `manba/` ( GLTFLoader/three) repoda bor · `tsue3d/shots/` skrinshotlar (Drive'da).
+- Portda ataylab saqlandi: Finance-interior gate; SVG ikonkalar (sayr + kun/tun chipi emoji almashtirildi SVG ikonkalarga); stale headeri v0.21 ga almashtirildi; `data/*.bin`/api/vercel.json formati IDENTIK (vercel.json faqat `/assets` bloki qo'shildi).
+- Brand «DIGITAL TWIN v0.21»; `package.json` **0.21.0**; `index.html` **1 365 742 B** (bizning build; 12-tuman claim + Finance gate + SVG'lar) · smoke **162 PASS** (yangi: `AVATAR_URL`, `loadCADURL`, `GLTFLoader`, avatar.glb fayl-tekshiruvi) · port-check ALL OK.
+- Drive: v0.21 zip id `1BvN9OIyI8fmeBsDXShZSzoV7mmijmarC` (13 363 865 B) · hisobot «KAMPUS v0.21 — HISOBOT» (id `1i-UcqvBmuUS_jCqDxFAKAMFRS99jNfwrrVvMVBrR7RY`) · tahlil «eski v0.15 vs yangi v0.21» (id `1E5QBpKJXNiAbbQ5BT4Rkxgh9tu77gS11kbH2HZQBSms`) · kadrlar (id `1z1iddwzBcXFQvG8gq3roVquEYH5zvTxP`).
+- **Ochiq savol (foydalanuvchi qarori): yer rangi** — v0.16 dan `0x8f9278` (sarg'ish-qo'ng'ir); eski yashilga qaytarish mumkin (bir qator). Stadion tomi ham qo'ng'irga o'zgargan.
+- PR #16 → main; deploy: push→main avtomatik (Vercel git integration); tag `v0.21`
 
 ---
 

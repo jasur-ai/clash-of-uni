@@ -783,3 +783,56 @@ calls **243** · tris 760 700 · JS xatolar **0** · saqlangan: 345 yamoq, 19 ke
 4. Tuman binolariga eshik, belgi, zebra.
 5. Interyerlar: xona darajasidagi planirovka.
 6. Yo'l harakati fazalarini bo'laklarga bog'lash.
+
+---
+
+## 16. v0.21 — «Kenney avatar, tungi dunyo» (v0.16–v0.20 bilan yig'indi)
+
+Author: lokal commit `845f1de` · Drive: `KAMPUS-TDIU-v0.21.zip` (id `1BvN9OIyI8fmeBsDXShZSzoV7mmijmarC`, 13 363 865 B, 40 fayl) ·
+Hujjatlar: «KAMPUS v0.21 — HISOBOT» (id `1i-UcqvBmuUS_jCqDxFAKAMFRS99jNfwrrVvMVBrR7RY`) · «TAHLIL — eski v0.15 vs yangi v0.21» (id `1E5QBpKJXNiAbbQ5BT4Rkxgh9tu77gS11kbH2HZQBSms`) · taqqoslash kadrlari (id `1z1iddwzBcXFQvG8gq3roVquEYH5zvTxP`).
+Eslatma: v0.16–v0.20 avtor tomonida qilindi, repoga porte qilinmadi (Drive'da v0.16/17/18 zip'lari bor); v0.21 yig'indi holat birinchi marta repoga tizimli porte qilinmoqda.
+
+### 16.1 Avatar ("Nega kal?")
+
+Avvalgi "Character C" (qisqa sochli) o'rniga: **Kenney "Blocky Characters" — Character K** (ko'zoynak, mo'ylov, soqol, jigarrang soch, qizil-jigarrang kurtka, ko'k jinsi, 1.80 m, STURODAR). Animatsiyalar: idle, walk, sprint, sit, drive (0.16 s fade). `assets/avatar.glb` — **131 KB**, tekstura ichida, **CC0 1.0** (attribution talab qilinmaydi). Oyoq yerga aniq (har klip uchun siljish o'lchangan). 18 personaj yonma-yon render qilib tanlangan.
+
+### 16.2 Nimalar o'zgardi (author hisobotidan)
+
+1. Fasad teksturasi 128² → **256²** + anizotropiya 8 — deraza romlari tiniq.
+2. Tunda binolar qorong'i edi → **emissive oyna maskalari** (6 ta): derazalar iliq yonadi, ~58 % tasodifiy variant o'chiq — shahar "jonli".
+3. Kunduz emissive "dog'" qoldirardi → kunduzgi emissive **0**.
+4. Figura yerdan uzilardi → **blob-soya** (radial gradient, 1.5 m) avatar va transport ostida.
+5. Spidometr chipi figurani to'sardi → o'ng yuqoriga ko'chirildi (desktop 156 px, mobil 112 px).
+6. Real quyosh soyasi shtrix/xira (900 m shadow-camera) → o'chirildi, **siluet soya** qoladi.
+7. Tungi osmon juda qorong'i → hemi 0.95, ambient 0.48.
+8. Kun/tun har daqiqada testni buzardi → `__DN_HOLD` debug bayrog'i.
+9. Telefon HUD qatlami (v0.20): 4 tugma, ajratilgan; joystik/minimap o'rni to'g'rilandi.
+
+### 16.3 Author o'lchovlari
+
+HTML 1.33 → 1.35 MB (tahlilda 1 361 229 B keltirilgan) · avatar 126 → 131 KB · daraxtlar 368 → **372** (yo'lda 0) · JS xatolar **0** · draw calls ~262 · tris ~1 194 664 · mobil (390×844) OK · soat kun/tun UTC+5.
+
+### 16.4 Repo integratsiyasida qilinganlar
+
+- GLTFLoader `tsue3d/vendor/GLTFLoader.js` (avr o'rnagida inline); `__LOADER__`/`__AVATAR__` placeholder'lar build'ga qo'shildi; standalone (tsue-campus-v3.html, 8.1 MB) uchun avatar base64 inline; deploy build'da `AVATAR_DATA_URI = null` → tashqi `assets/avatar.glb`.
+- **12-tuman claim qayta tiklandi** (author template'da eski "protsedural model" matni qaytgan edi) — standing constraint.
+- **Finance-interior gate** re-patch (author reverti); sayr + kun/tun chipi ikonkalari inline SVG; emoji scan toza.
+- vercel.json: `/assets/(.*)` → `Cache-Control: public, max-age=604800` (7 kun).
+- **Olinmadi**: `data/tdiu-cad.json` (test artefakt), `bitta-fayl/…` (8.3 MB oflayn demo — Drive'da).
+- Smoke 162 (yangilari: `AVATAR_URL`, `loadCADURL`, `GLTFLoader`, avatar.glb mavjudligi, eski brand v0.15/v0.14 yo'qligi); port-check ALL OK.
+
+### 16.5 Ochiq masala — foydalanuvchi qarori
+
+**Yer rangi**: v0.16 dan `0x8f9278` (sarg'ish-qo'ng'ir Toshkent changi) — eski yashilroq rangga qaytarishmi? Bir qator o'zgarish. **Stadion tomi** qo'ng'ir rangda (eski: kulrang). Ikkalasi ham did masalasi.
+
+### 16.6 v0.21'dan qolgan kamchiliklar (author'ning ochiq ro'yxati)
+
+1. Tunda umumiy yorug'lik past (ko'cha chiroqlari real nuqtali emas — faqat emissive; 60 FPS cheklovi).
+2. Real quyosh soyasi o'chiq (siluet ishlatiladi).
+3. Avtoturargoh chiziqlari ba'zi joyda maysazor ustiga tushadi (OSM xatosi).
+4. Sayr rejimida bino ichiga kirish faqat "rolli binolar"da.
+5. Ovoz yo'q; duel oddiy; fakultetlar jamoaviy rejimi yo'q.
+6. OSM 2026-11; ba'zi yangi binolar yo'q.
+7. 12–18 s yuklanish (12 tuman .bin ketma-ket) — birinchi ochilish sezilarli.
+8. Telefonda daraxtlarning ~32 % ekilmaydi.
+9. Interyerlar namunaviy; haqiqiy GLB-CAD (Lab) hali ulanmagan — `tools/glb_ingest.py` tayyor, fayl kutilmoqda.
