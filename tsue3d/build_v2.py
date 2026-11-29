@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KAMPUS v0.14 — build: lazy-loading deploy + standalone debug fayl.
+"""KAMPUS v0.15 — build: lazy-loading deploy + standalone debug fayl.
 
 Ikkita natija:
 

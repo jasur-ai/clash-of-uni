@@ -8,7 +8,7 @@
 > Vercel'ga deploy qilish uchun. Fayl o'z-o'zini to'liq ta'minlaydi — boshqa hech qanday
 > hujjat o'qish shart emas.
 >
-> **Sana:** 2026-11-28 (v0.14 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
+> **Sana:** 2026-11-29 (v0.15 gacha yangilandi) · **Til:** o'zbek · **Loyiha papkasi:** `tsue3d/` (manba) + `kampus-app/` (deploy)
 
 ---
 
@@ -665,7 +665,7 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Drive: v0.13 zip id `1UPMQuDd9DRjbHGO-VyL3MKgIKrM7Lp9c` · hujjat «KAMPUS v0.13 — hisobot, audit va yo'riqnoma» (id `1BkBYeZF-xR0Kw6C74iIijSuYZ2BuetJQHERwbFteeHk`).
 - PR #13 → main (`86b699e`); deploy: push→main avtomatik → `dpl_AKnMcZHJdps2YLGoVd76rfU3NSKz` READY/PROMOTED; jonli brand «DIGITAL TWIN v0.13» (200 OK). Tag `v0.13`.
 
-### v0.14 — «Tugallangan binolar va yo'l yamoqlari» ← **joriy** (Drive: `kampus-v0.14-bino-yol-tugallangan.zip`)
+### v0.14 — «Tugallangan binolar va yo'l yamoqlari» (Drive: `kampus-v0.14-bino-yol-tugallangan.zip`)
 - **"Kesilgan quti" binolar tugatildi** (`extrudeInto(..., detail = true)`, faqat **202 kampus binosi**; 253 328 tuman binosi ataylab og'irlashtirilmadi — LOD masalasi):
   - **Sokol (plinth)**: 0.12 m tashqariga, h×0.22 baland (≤1.0 m), rang ×0.52 (to'q) — bino yerga o'rnashadi;
   - **Karniz**: 0.20 m tashqariga, h×0.10 baland (≤0.55 m), rang ×1.14 (och) — yuqori qavat aniq tugaydi;
@@ -683,7 +683,19 @@ keyingi sprintning 1-raqamli vazifasi (`initData` HMAC).
 - Portda ataylab saqlandi: Finance-interior gate, SVG ikonkalar; stale headeri v0.14 ga almashtirildi; `.bin`/api/vercel.json IDENTIK.
 - Brand «DIGITAL TWIN v0.14»; `package.json` **0.14.0**; `index.html` **1 175 966 B** (bizning build; standing patches tufayli author'ning 1 173 242 B'sidan ~2.7 KB katta); smoke **149 PASS**.
 - Drive: v0.14 zip id `1GGmY9W4BQGcisMzTqbg4PSXxIgzyYMJY` · hujjat «KAMPUS v0.14 — hisobot, audit va yo'riqnoma» (id `1ONLjolnkrGDjfTh5FMmV-4Pc4ZPaD70x_-en92gPVnU`).
-- PR #14 → main; deploy: push→main avtomatik (Vercel git integration); tag `v0.14`
+- PR #14 → main (`3f0ff1a`); deploy: push→main avtomatik → `dpl_4JCvqnkYDHSXsdkfBnN7YEZrEUrt` READY/PROMOTED; jonli brand «DIGITAL TWIN v0.14» (200 OK). Tag `v0.14`.
+
+### v0.15 — «Strelkalar, piyoda chiroqlari, soya» ← **joriy** (Drive: `kampus-v0.15.zip`)
+- **Yo'nalish strelkalari**: har bir kesishmada 2 yo'nalish × 2 bo'lak — to'xtash chizig'idan **10.5 m oldin**, ±1.9 m lane'larda; `laneArrows` — bitta merge mesh, **1 draw call**.
+- **76 piyoda svetofori** (`window.PED_N = 76`): zebra uchlarida ustun + korpus + 2 lampa (qizil/yashil), InstancedMesh; fazasi mashina fazasidan hisoblanadi (**nowP ≥ 6 → piyodaga yashil**), `TRAFFIC.pedLamps/pedN`.
+- **202 kampus binosiga kontakt-soya** (`window.GROUND_SHADOWS = 202`): quyosh yo'nalishi bo'yicha siljitilgan qavariq siluet (convex hull, monotone chain), 2 qatlam — ichki 0.26 / tashqi 0.12 alfa, 2 ta merge mesh (**2 draw call**).
+- **Real vaqt PCFSoft soyasi ISHLAMADI** (honest note): dvigatel yorug'ligi vertex-ranglarda pishirilgan (MeshLambertMaterial 2415), soya xaritasi yaratiladi lekin ta'sir qilmaydi; `logarithmicDepthBuffer` o'chirish asfalt z-fight berdi. Yechim: `DYNAMIC_SHADOWS = false` bayrog'i ostida saqlanadi (bir qator bilan yoqiladi); o'rniga statik siluet soyasi qilingan. v0.16 rejasi: Lambert-only + AO bake.
+- **Svetofor "qizil va yashil birga yonadi" tuzatildi** (bizning portda): `cOff` 0x3a0d08... → **0x1a1a1a** (neutral qorong'i) — hisobot §3 (O'rta) yechimi.
+- Author verifikatsiyasi (Playwright): calls **243** · tris 760 700 · JS xatolar **0** · saved: 345 yamoq, 19 kesishma, 102 belgi, 220 zebra, 192 eshik, daraxtlar yo'lda 0 · build **1 182 636 B** · commit `85db009`.
+- Portda ataylab saqlandi: Finance-interior gate, SVG ikonkalar; stale headeri v0.15 ga almashtirildi; `.bin`/api/vercel.json IDENTIK.
+- Brand «DIGITAL TWIN v0.15»; `package.json` **0.15.0**; `index.html` **1 185 752 B** (bizning build; standing patches); smoke **152+ PASS** (yeni: `laneArrows`, `PED_N`, `pedLamps`, `GROUND_SHADOWS`, `DYNAMIC_SHADOWS`).
+- Drive: v0.15 zip id `1fbOeviDmIFzVOkOmBibkyfYhgRM2jZc_` · hisobot «KAMPUS-v0.15-HISOBOT» (id `1s7-ucAFyjzU-F9xAz3nN_2oYTInihf-oSyFV485kboU`).
+- PR #15 → main; deploy: push→main avtomatik (Vercel git integration); tag `v0.15`
 
 ---
 
