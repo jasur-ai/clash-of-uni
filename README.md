@@ -5,7 +5,7 @@ interaktiv 3D "digital twin" o'yini: Clash of Clans uslubida hudud egallash, upg
 QR check-in, duel, mavsum va fakultet urushlari. **Butun Toshkent** — 12 tuman, hammasi **real OpenStreetMap**
 (12 tumanning hammasi haqiqiy OSM relation chegaralari) — jami **253 328 ta haqiqiy bino** + 8 844 ta haqiqiy ko'cha + 64 ta maskanning 3D modellari (universitetlar, litseylar,
 maktablar, bog'chalar, ovqatlanish, xiyobonlar), TDIU binolarining ichki ko'rinishi
-(xonalar). v0.13 — **lazy-loading** + foto-asosli landmarklar + **SAYR rejimi**: `index.html` ≈1.19 MB
+(xonalar). v0.13 — **lazy-loading** + foto-asosli landmarklar + **SAYR rejimi**: `index.html` ≈1.30 MB
 (three.js + o'yin mantiqi ichida), tuman geometriyalari `kampus-app/data/*.bin` (13 fayl, 5.1 MB) —
 kamera yaqinlashganda yuklanadi. Landmark modellar: **Chorsu bozori (tashqi + ichki ko'rinish, 18 rasta),
 Toshkent teleminorasi (375 m, linza kuzatuv zali), Nest One (266 m), akademik litsey darvozasi,
@@ -21,15 +21,16 @@ yol/bino ustidan olib tashlandi, **haqiqiy kesishmalar** (segment kesishuvi → 
 **102 yo'l belgisi** (tezlik/piyoda/bolalar/yo'l bering/TDIU yo'nalish) + zebra va to'xtash chiziqlari,
 svetoforlar kozirok va orqa panel bilan.
 **v0.14 — 202 kampus binosida sokol + karniz + tom qopqog'i ("tugallangan bino"), 345 ta asfalt yamoq** (19 chorraha + 326 yo'l uchi — 1 draw call).
-**v0.15 — yo'lakay strelkalar, 76 piyoda svetofori, 202 binoga kontakt-soya** (real vaqt soyasi DYNAMIC_SHADOWS bayrog'i ostida KAPALI — pishirilgan yorug'lik sabab ishlamaydi).
-**v0.15 — jonli:**
+**v0.15 — yo'lakay strelkalar, 76 piyoda svetofori, 202 binoga kontakt-soya**. v0.16–v0.20 avtor tomonida qilindi (repoga yo'q).
+**v0.21 — Kenney "Blocky Characters" Character K avatar (koʻzoynak, moʻylov, 1.80 m; idle/walk/sprint/sit/drive; CC0), tunda yonadigan derazalar, mobil HUD qatlami, kun/tun Toshkent vaqtiga bog'liq.**
+**v0.21 — jonli:**
 https://clash-of-uni.vercel.app/
 
 ## Repo tuzilishi
 
 | Yo'l | Nima |
 |---|---|
-| `kampus-app/` | **Deploy qilinadigan tayyor app** — `index.html` (≈1.15 MB, hamma narsa ichida), `api/` (Vercel serverless: Telegram bot webhook), `vercel.json` |
+| `kampus-app/` | **Deploy qilinadigan tayyor app** — `index.html` (≈1.30 MB, hamma narsa ichida), `assets/avatar.glb` (131 KB, CC0), `data/` (12 tuman + yo'llar), `api/` (Vercel serverless: Telegram bot webhook), `vercel.json` |
 | `tsue3d/` | Manba kod va hujjatlar — OSM fetch/build skriptlari (Python), `src/`, `vendor/`, `build/` (districts.json/roads.json/campuses.json), `smoke.py`, oldingi versiyalar (v2, v3, game) |
 | `.github/workflows/ci.yml` | **CI (faqat tekshiruv)**: sintaksis, build, **drift-check** (repodagi index.html source bilan `git diff` — mos kelmasa fail), port-check, smoke, brand/hajm chegarasi — PR hamda main'da. Deploy bu yerda EMAS |
 | `scripts/port-check.sh` | Har portdan keyingi 3 regressiya avtomatik tekshiruvi: brand (package.json'dan), Finance gate, v0.2 header qoldig'i |
@@ -58,7 +59,7 @@ Brauzerda: <http://localhost:5173>
 ```bash
 python3 tsue3d/build_v2.py    # -> kampus-app/ (index.html + data/*.bin) + tsue-campus-v3.html
 sh scripts/port-check.sh       # 3 ta takrorlanuvchi regressiya (brand, Finance gate, header)
-python3 tsue3d/smoke.py       # 152+ tekshiruv (bin walk, HTTP, CSP, header'lar, v0.15 cheklari)
+python3 tsue3d/smoke.py       # 162 tekshiruv (bin walk, HTTP, CSP, header'lar, v0.21 cheklari)
 ```
 
 ## Vercel'ga deploy

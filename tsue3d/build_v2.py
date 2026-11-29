@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KAMPUS v0.15 — build: lazy-loading deploy + standalone debug fayl.
+"""KAMPUS v0.21 — build: lazy-loading deploy + standalone debug fayl (GLTFLoader + avatar bilan).
 
 Ikkita natija:
 
@@ -73,8 +73,17 @@ roads_ptr = {'count': roads['count'], 'file': 'data/roads.bin', 'bytes': len(roa
 
 tpl = read('src', 'index.v2.template.html')
 three = read('vendor', 'three.min.js').replace('</script>', '<\\/script>')
+loader = read('vendor', 'GLTFLoader.js').replace('</script>', '<\\/script>')
 css = read('src', 'style.v2.css')
 game = read('src', 'game.v2.js').replace('</script>', '<\\/script>')
+# avatar: deploy'da 'assets/avatar.glb' tashqi fayl sifatida; standalone'da base64 inline
+avatar_js = "window.AVATAR_DATA_URI = null;"
+if os.path.exists(os.path.join(ROOT, 'assets', 'avatar.glb')):
+    with open(os.path.join(ROOT, 'assets', 'avatar.glb'), 'rb') as f:
+        avatar_b64 = base64.b64encode(f.read()).decode()
+    avatar_js = "window.AVATAR_DATA_URI = 'data:model/gltf-binary;base64," + avatar_b64 + "';"
+avatar_deploy_js = "window.AVATAR_DATA_URI = null;"
+
 campus = json.dumps(json.loads(read('build', 'campuses.json')), separators=(',', ':'), ensure_ascii=False)
 
 meta_json = json.dumps(dist_meta, separators=(',', ':'), ensure_ascii=False)
@@ -82,9 +91,11 @@ roads_ptr_json = json.dumps(roads_ptr, separators=(',', ':'), ensure_ascii=False
 full_json = json.dumps(districts, separators=(',', ':'), ensure_ascii=False)
 roads_full_json = json.dumps(roads, separators=(',', ':'), ensure_ascii=False)
 
-def render(dist_json, roads_json):
+def render(dist_json, roads_json, avatar):
     return (tpl.replace('__CSS__', css)
                .replace('__THREE__', three)
+               .replace('__LOADER__', loader)
+               .replace('__AVATAR__', avatar)
                .replace('__DATA__', campus)
                .replace('__DISTRICTS__', dist_json)
                .replace('__ROADS__', roads_json)
@@ -110,12 +121,12 @@ if os.path.isdir(deploy):
         f.write(roads_raw)
     out = os.path.join(deploy, 'index.html')
     with open(out, 'w', encoding='utf-8') as f:
-        f.write(render(meta_json, roads_ptr_json))
+        f.write(render(meta_json, roads_ptr_json, avatar_deploy_js))
     print('OK ->', out, round(os.path.getsize(out) / 1024), 'KB')
     print('OK -> kampus-app/data/d_*.bin (12 tuman) + roads.bin')
 
 # --- tsue-campus-v3.html (standalone, hammasi inline) ------------------------
 out = os.path.join(ROOT, 'tsue-campus-v3.html')
 with open(out, 'w', encoding='utf-8') as f:
-    f.write(render(full_json, roads_full_json))
+    f.write(render(full_json, roads_full_json, avatar_js))
 print('OK ->', out, round(os.path.getsize(out) / 1024), 'KB')

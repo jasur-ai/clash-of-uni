@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KAMPUS v0.15 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
+"""KAMPUS v0.21 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
 
 Ishlatish:  python3 tsue3d/smoke.py
 Chiqish kodi: 0 = SMOKE PASS, 1 = xato.
@@ -40,9 +40,9 @@ if not html:
     sys.exit(1)
 
 print('== 1) index.html asosiy ==')
-check('DIGITAL TWIN v0.15' in html, 'brand «DIGITAL TWIN v0.15»')
+check('DIGITAL TWIN v0.21' in html, 'brand «DIGITAL TWIN v0.21»')
 check('<title>KAMPUS · TDIU — Toshkent 3D digital twin</title>' in html, 'title')
-check('DIGITAL TWIN v0.14</span>' not in html and 'DIGITAL TWIN v0.7' not in html and 'DIGITAL TWIN v0.11' not in html and 'DIGITAL TWIN v0.12</span>' not in html and 'DIGITAL TWIN v0.13</span>' not in html, 'eski brand yoʻq')
+check('DIGITAL TWIN v0.15</span>' not in html and 'DIGITAL TWIN v0.14</span>' not in html and 'DIGITAL TWIN v0.7' not in html and 'DIGITAL TWIN v0.11' not in html and 'DIGITAL TWIN v0.12</span>' not in html and 'DIGITAL TWIN v0.13</span>' not in html, 'eski brand yoʻq')
 
 EMOJI = re.compile('['
     '\U0001F300-\U0001FAFF'   # symbols & pictographs, emoticons, etc.
@@ -83,7 +83,8 @@ for frag in ['buildChorsu', 'buildTVTower', 'AKADEMIK LITSEYI', 'LMARR', 'hasInt
              'FLOOR_H', 'SNAP_FIXED', 'segIntersect', 'computeCrossings', 'CROSSINGS', 'trimRuns',
              'buildSigns', 'buildSignTextures', 'SIGN',
              'outsetPts', 'ROAD_PATCHES', 'roadPatch',
-             'laneArrows', 'PED_N', 'pedLamps', 'GROUND_SHADOWS', 'DYNAMIC_SHADOWS']:
+             'laneArrows', 'PED_N', 'pedLamps', 'GROUND_SHADOWS', 'DYNAMIC_SHADOWS',
+             'AVATAR_URL', 'loadCADURL', 'GLTFLoader']:
     check(frag in html, f'game: {frag}')
 check("b.campus === 'main'\n    ?" not in html, 'Finance-interior gate olib tashlangan (qaror)')
 check(html.count("b.campus === 'main'") >= 2, 'ichki koʻrinish gate main+finance')
@@ -98,6 +99,8 @@ check(html.count("detail === true") >= 2 or html.count("'classic', true)") + htm
 check(html.count('GROUND_SHADOWS') >= 1, 'GROUND_SHADOWS (v0.15 kontakt-soya) mavjud')
 check(html.count('pedLamps') >= 1, 'pedLamps (v0.15 piyoda chiroqlari) mavjud')
 check(html.count('laneArrows') >= 1, 'laneArrows (v0.15 yoʻlakay strelkalar) mavjud')
+check(os.path.exists('kampus-app/assets/avatar.glb'), 'assets/avatar.glb mavjud (131 KB CC0)')
+check(os.path.exists('tsue3d/vendor/GLTFLoader.js'), 'GLTFLoader vendor mavjud')
 check('data-v="sayr"' in html, 'nav: Sayr tugmasi')
 check('sayrJoy' in html, 'sayr: joystik DOM')
 check('chorsu:        { r: 220' in html, 'LM_FLY chorsu')
@@ -182,7 +185,7 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/{path}', timeout=10) as r:
             return r.status, r.read()
     st, body = get('index.html')
-    check(st == 200 and b'DIGITAL TWIN v0.15' in body, 'index.html 200 + brand')
+    check(st == 200 and b'DIGITAL TWIN v0.21' in body, 'index.html 200 + brand')
     st, _ = get('data/roads.bin')
     check(st == 200, 'data/roads.bin 200')
     for k in dist['districts']:
