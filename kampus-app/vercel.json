@@ -53,5 +53,12 @@
       "memory": 256,
       "maxDuration": 10
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/toshkent3d",
+      "destination": "/toshkent3d/viewer",
+      "permanent": true
+    }
+  ]
 }
