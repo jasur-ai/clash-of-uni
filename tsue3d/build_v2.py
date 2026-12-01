@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KAMPUS v0.21 — build: lazy-loading deploy + standalone debug fayl (GLTFLoader + avatar bilan).
+"""KAMPUS v0.22 — build: lazy-loading deploy + standalone debug fayl (GLTFLoader + avatar bilan).
 
 Ikkita natija:
 

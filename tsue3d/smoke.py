@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KAMPUS v0.21 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
+"""KAMPUS v0.22 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
 
 Ishlatish:  python3 tsue3d/smoke.py
 Chiqish kodi: 0 = SMOKE PASS, 1 = xato.
@@ -40,7 +40,7 @@ if not html:
     sys.exit(1)
 
 print('== 1) index.html asosiy ==')
-check('DIGITAL TWIN v0.21' in html, 'brand «DIGITAL TWIN v0.21»')
+check('DIGITAL TWIN v0.22' in html, 'brand «DIGITAL TWIN v0.22»')
 check('<title>KAMPUS · TDIU — Toshkent 3D digital twin</title>' in html, 'title')
 check('DIGITAL TWIN v0.15</span>' not in html and 'DIGITAL TWIN v0.14</span>' not in html and 'DIGITAL TWIN v0.7' not in html and 'DIGITAL TWIN v0.11' not in html and 'DIGITAL TWIN v0.12</span>' not in html and 'DIGITAL TWIN v0.13</span>' not in html, 'eski brand yoʻq')
 
@@ -185,7 +185,7 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/{path}', timeout=10) as r:
             return r.status, r.read()
     st, body = get('index.html')
-    check(st == 200 and b'DIGITAL TWIN v0.21' in body, 'index.html 200 + brand')
+    check(st == 200 and b'DIGITAL TWIN v0.22' in body, 'index.html 200 + brand')
     st, _ = get('data/roads.bin')
     check(st == 200, 'data/roads.bin 200')
     for k in dist['districts']:
