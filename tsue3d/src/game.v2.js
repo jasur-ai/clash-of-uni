@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.27 "SHAHAR CHIROQLARI + YO'L TOZALIGI"
+   KAMPUS: TDIU — v0.28 "FASLLAR + REALIZM"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -28,6 +28,10 @@
      gumbazi + gulli naqshli gumbaz teksturasi; TDIU bosh binosi — soyabon bronza-shampan
      metall, yozuvlar to'g'ridan-to'g'ri yuzaga (shaffof fon); Nest One — vertikal
      oq qovurg'ali yorug' plita (nestLightTexF)
+   • v0.28 (realizm): FASLLAR — qishda qor yog'adi, tom/yer oq, daraxtlar yalang'och;
+     kursor sezgirligi 2x pasaytirildi; mashina/moto velosiped-ruli (tezlikka qarab);
+     shahar chiroqlari chiziqli qatorda, chorrahada YO'Q; parklar+OSM ustunlari yoritilgan;
+     tuman tomlarida antenna/suv baki/ventilyatsiya (mayda binolargacha)
    • v0.27 (yo'l tozaligi): butun shahar bo'ylab ko'cha chiroqlari (roads.bin bo'ylab) · furniture
      endi hamma yo'l koridorini yashilmaydi — skameyka/buta/kiosk yo'lga tushmaydi ·
      tunda asfalt salqin-neytral (jigarrang emas)
@@ -332,10 +336,14 @@ function applyDayNight(hourOverride) {
   if (window.AMB) window.AMB.intensity = 0.08 + 0.40 * night;
   sun.color.setHex(night > 0.5 ? 0x9fb4d8 : dusk > 0.4 ? 0xffd0a0 : 0xfff3da);
   fill.intensity = 0.55 * (1 - night) + 0.06 * night;
-  scene.fog.color.setRGB(
-    (0.66 * (1 - night) + 0.05 * night),
-    (0.75 * (1 - night) + 0.07 * night),
-    (0.80 * (1 - night) + 0.12 * night));
+  /* qishda sovuq-oq tuman, kuzda sarg'ish-oltin — havo qatlami faslni bilsin */
+  let fr = (0.66 * (1 - night) + 0.05 * night);
+  let fg = (0.75 * (1 - night) + 0.07 * night);
+  let fb = (0.80 * (1 - night) + 0.12 * night);
+  const _ss = window.SEASON;
+  if (_ss === 'qish') { fr = fr * 0.6 + 0.40; fg = fg * 0.6 + 0.42; fb = fb * 0.6 + 0.47; }
+  else if (_ss === 'kuz') { fr = fr * 0.82 + 0.17; fg = fg * 0.84 + 0.13; fb = fb * 0.88 + 0.06; }
+  scene.fog.color.setRGB(fr, fg, fb);
   /* binolarning tunda iliq "shahar yorug'ligi" — devor materiallari emissive */
   try {
     for (const k of Object.keys(wallMat)) {
@@ -376,15 +384,111 @@ function applyDayNight(hourOverride) {
   _dnVeil.style.backdropFilter = night > 0.4 ? 'saturate(.72) brightness(.88)' : 'none';
   const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
   _dnClock.innerHTML = `<span>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span>` +
-    `<span style="opacity:.65">Toshkent</span><span>${night > 0.7 ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>' : dusk > 0.35 ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 9V2M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l1 1M16 6l-1 1"/></svg>' : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'} ${DAYNIGHT.phase}</span>`;
+    `<span style="opacity:.65">Toshkent</span><span style="color:#9fd8ff;opacity:.95">${SEASON_LABEL[window.SEASON] || ''}</span><span>${night > 0.7 ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>' : dusk > 0.35 ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 9V2M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l1 1M16 6l-1 1"/></svg>' : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'} ${DAYNIGHT.phase}</span>`;
   window.DAYNIGHT = DAYNIGHT;
 }
 window.setDayNight = h => { window.__DN_HOLD = true; applyDayNight(h); };
 applyDayNight();
 setTimeout(() => applyDayNight(DAYNIGHT.hour), 2000);   // sahna qurilgach emissive qo'llanadi
+setTimeout(applySeasonTints, 2100);   // sahna qurilgach fasliy tonlar
 setInterval(() => { if (!window.__DN_HOLD) applyDayNight(); }, 60000);   // testda vaqt qotiriladi
 
-/* ---------------------------------------------------------------- teksturalar */
+/* ================================================================
+   v0.28 — FASLLAR: bahor / yoz / kuz / qish (Toshkent iqlimi)
+   Qish (noyabr–fevral): qor yog'adi, yer/tom oq, daraxtlar sarg'ish-kulrang.
+   Kuz: sariq-jigarrang tonlar. Bahor/yoz — oddiy ko'rinish.
+   `window.setSeason('qish')` bilan qo'lda sinash mumkin.
+   ================================================================ */
+const SEASON = (() => {
+  const m = new Date().getMonth() + 1;
+  if (m === 11 || m === 12 || m === 1 || m === 2) return 'qish';
+  if (m >= 3 && m <= 5) return 'bahor';
+  if (m >= 6 && m <= 8) return 'yoz';
+  return 'kuz';
+})();
+const SEASON_LABEL = { qish: 'Qish', bahor: 'Bahor', yoz: 'Yoz', kuz: 'Kuz' };
+window.SEASON = SEASON; window.SEASON_LABEL = SEASON_LABEL;
+
+/* qor zarrachalari — faqat qishda; kamera atrofida 240×70×240 m quti */
+const SNOW_N = IS_MOBILE ? 500 : 950;
+const snowGeo = new THREE.BufferGeometry();
+const _snowPos = new Float32Array(SNOW_N * 3);
+const _snowVel = new Float32Array(SNOW_N);
+for (let i = 0; i < SNOW_N; i++) {
+  _snowPos[i * 3] = (Math.random() - 0.5) * 240;
+  _snowPos[i * 3 + 1] = Math.random() * 70;
+  _snowPos[i * 3 + 2] = (Math.random() - 0.5) * 240;
+  _snowVel[i] = 1.15 + Math.random() * 1.35;
+}
+snowGeo.setAttribute('position', new THREE.BufferAttribute(_snowPos, 3));
+const _snowCv = document.createElement('canvas'); _snowCv.width = _snowCv.height = 32;
+const _sg = _snowCv.getContext('2d');
+const _srg = _sg.createRadialGradient(16, 16, 1, 16, 16, 15);
+_srg.addColorStop(0, 'rgba(255,255,255,1)'); _srg.addColorStop(0.6, 'rgba(255,255,255,0.85)'); _srg.addColorStop(1, 'rgba(255,255,255,0)');
+_sg.fillStyle = _srg; _sg.fillRect(0, 0, 32, 32);
+const snowMat = new THREE.PointsMaterial({ size: 0.42, map: new THREE.CanvasTexture(_snowCv), transparent: true,
+  depthWrite: false, opacity: 0.95, color: 0xffffff });
+const snowPts = new THREE.Points(snowGeo, snowMat);
+snowPts.frustumCulled = false;
+scene.add(snowPts);
+window.SNOW = snowPts;
+
+function updateSnow(dt) {
+  if (!window.SEASON || window.SEASON !== 'qish') { snowPts.visible = false; return; }
+  snowPts.visible = true;
+  const cx = camera.position.x, cz = camera.position.z;
+  const arr = snowGeo.attributes.position.array;
+  const wx = Math.sin(performance.now() * 0.0004) * 0.9 + 0.6;
+  for (let i = 0; i < SNOW_N; i++) {
+    let y = arr[i * 3 + 1] - _snowVel[i] * dt;
+    let x = arr[i * 3] + wx * dt;
+    let z = arr[i * 3 + 2];
+    if (y < 0.2) { y = 62 + Math.random() * 8; x = cx + (Math.random() - 0.5) * 230; z = cz + (Math.random() - 0.5) * 230; }
+    /* kamera atrofida quti saqlansin — chiqib ketganini qarama-qarshi tomonga ko'chiramiz */
+    if (x - cx > 120) x -= 240; else if (x - cx < -120) x += 240;
+    if (z - cz > 120) z -= 240; else if (z - cz < -120) z += 240;
+    arr[i * 3] = x; arr[i * 3 + 1] = y; arr[i * 3 + 2] = z;
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+}
+
+/* fasliy tonlash — sahnada mavjud materiallarni sezgir o'zgartiradi */
+function applySeasonTints() {
+  const s = window.SEASON;
+  /* yer va yo'llar atrofidagi yashil maydonlar */
+  if (flatMat.grass)   flatMat.grass.color.setHex(s === 'qish' ? 0xb9c4b6 : s === 'kuz' ? 0x8f8f55 : 0x74a06d);
+  if (flatMat.pitch)   flatMat.pitch.color.setHex(s === 'qish' ? 0xc2ccc0 : 0x74a06a);
+  if (flatMat.ground)  flatMat.ground.color.setHex(s === 'qish' ? 0xaeb2a4 : 0x8f9278);
+  if (flatMat.pavement) flatMat.pavement.color.setHex(s === 'qish' ? 0xb9bcbc : 0x9b9d94);
+  /* beton yer tekisligi — qorda oq */
+  if (typeof ground !== 'undefined' && ground.material) ground.material.color.setHex(s === 'qish' ? 0xd9dfe6 : 0xbfbdb2);
+  /* tomlar — qor qatlami */
+  if (typeof roofMaterial !== 'undefined') roofMaterial.color.setHex(s === 'qish' ? 0xd7dee5 : 0xffffff);
+  if (typeof cityRoofMat !== 'undefined') cityRoofMat.color.setHex(s === 'qish' ? 0xd7dee5 : 0xffffff);
+  /* daraxt tojlari — qishda sarg'ish-kulrang (yalang'och daraxt ta'siri), kuzda tilla */
+  if (window.EXTRA_TREE_SET && window.EXTRA_TREE_SET.meshes) {
+    const m = window.EXTRA_TREE_SET.meshes;
+    if (m[1]) m[1].material.color.setHex(s === 'qish' ? 0x6b5c49 : s === 'kuz' ? 0xa5762e : 0x3e7443);
+    if (m[2]) m[2].material.color.setHex(s === 'qish' ? 0x584c3e : s === 'kuz' ? 0x8f5f24 : 0x527f3f);
+  }
+  if (window.P_CROWN_MESH) window.P_CROWN_MESH.material.color.setHex(s === 'qish' ? 0xbfa990 : s === 'kuz' ? 0xd9a94e : 0xffffff);
+  /* tuman zamini — qorda sizib yotgan qor aralash
+     (ilgari har tuman o'z 0x67706e materialini saqlardi) */
+  if (window.DISTRICT_GROUND_MATS) for (const m of window.DISTRICT_GROUND_MATS) m.color.setHex(s === 'qish' ? 0x9fa8a0 : 0x67706e);
+  if (window.P_CROWN2_MESH) window.P_CROWN2_MESH.material.color.setHex(s === 'qish' ? 0xa8907a : s === 'kuz' ? 0xb98436 : 0xffffff);
+}
+window.applySeasonTints = applySeasonTints;
+window.setSeason = function (name) {
+  if (!SEASON_LABEL[name]) return;
+  window.SEASON = name; SEASON_CURRENT_SET(name);
+};
+/* SEASON o'zgarishini markazlashtirish — applySeasonTints + UI */
+function SEASON_CURRENT_SET(name) {
+  applySeasonTints();
+  try { if (typeof applyDayNight === 'function') applyDayNight(DAYNIGHT.hour); } catch (e) {}
+}
+
+/* ---------------------------------------------------------------- teksturalar *//* ---------------------------------------------------------------- teksturalar */
 function noiseCanvas(size, base, amp, extra) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   const c = cv.getContext('2d');
@@ -1981,6 +2085,8 @@ function buildOneDistrict(key) {
     const gm = new THREE.Mesh(gGeom, new THREE.MeshLambertMaterial({ color: 0x67706e }));
     gm.position.y = -0.25;
     world.add(gm); group.meshes.push(gm);
+    if (!window.DISTRICT_GROUND_MATS) window.DISTRICT_GROUND_MATS = [];
+    window.DISTRICT_GROUND_MATS.push(gm.material);   // v0.28 — qishda qor rangi
 
     const pts = d.ring.map(([x, z]) => new THREE.Vector3(x, 0.15, z));
     const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),
@@ -2015,13 +2121,14 @@ function buildOneDistrict(key) {
   const STYLES = ['panel', 'classic', 'glass'];
   const farRoof = new Builder(), farTall = new Builder();
   const LMARR = (window.DISTRICTS && window.DISTRICTS.landmarks) || [];
+  const skipSet = new Set();
   for (const b of blds) {
     let skip = false;
     for (const cc of campCenters) if (Math.hypot(b.cx - cc[0], b.cz - cc[1]) < 430) skip = true;
     if (!skip) for (const lm of LMARR) {
       if (Math.hypot(b.cx - lm.x, b.cz - lm.z) < (lm.rx || 60)) { skip = true; break; }
     }
-    if (skip) continue;
+    if (skip) { skipSet.add(b); continue; }
     const DS = DIST_STYLE[key] || DIST_STYLE._default;
     if (b.h < 7.2) b.h = 7.2 + fract(Math.sin(b.cx * 7.1 + b.cz * 3.3) * 9142.7) * 3.4;  // v0.16 — 2 qavatdan past emas
     const hsh = fract(Math.sin(b.cx * 12.9898 + b.cz * 78.233) * 43758.5453);
@@ -2064,6 +2171,51 @@ function buildOneDistrict(key) {
     }
     c.infos.push({ w0, w1: c.sb.idx.length / 3, r0, r1: c.rb.idx.length / 3, b: bIdx });
     if (b.h >= 14) extrudeInto(farTall, farTall, b.pts, b.h, 0, col, 'panel');
+  }
+
+  /* v0.28 — HAMMA bino tomida detal: antenna / suv baki / ventilyatsiya.
+     Baland (>=15 m) binolarda antenna yoki bak, past binolarda kondisioner
+     bloklari — har tumanda ~900 gacha, bitta merge mesh = 1 draw call. */
+  const roofProps = new Builder();
+  const _pv = (g, hex) => {
+    const n = g.attributes.position.count;
+    const col = new Float32Array(n * 3);
+    const cc = new THREE.Color(hex);
+    for (let i = 0; i < n; i++) { col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    appendGeom(roofProps, g);
+    g.dispose();
+  };
+  const _pbox = (x, y, z, sx, sy, sz, hex) => { const g = new THREE.BoxGeometry(sx, sy, sz); g.translate(x, y, z); _pv(g, hex); };
+  const _pcyl = (x, y, z, r, h, hex, seg) => { const g = new THREE.CylinderGeometry(r, r, h, seg || 6); g.translate(x, y, z); _pv(g, hex); };
+  let propCount = 0;
+  for (const b of blds) {
+    if (propCount >= 900) break;
+    if (skipSet.has(b)) continue;
+    if (b.h < 6.5) continue;
+    const h1 = fract(Math.sin(b.cx * 12.9898 + b.cz * 78.233) * 43758.5453);
+    const h2 = fract(Math.sin(b.cx * 39.3468 + b.cz * 11.135) * 24634.6345);
+    if (h2 > 0.80 && b.h >= 15) {
+      const ah = 3.2 + h1 * 5.2;
+      _pcyl(b.cx + (h2 - 0.9) * 15, b.h + ah / 2, b.cz + (h1 - 0.5) * 13, 0.17, ah, 0x6f767e, 5);
+      _pbox(b.cx + (h2 - 0.9) * 15, b.h + ah + 0.18, b.cz + (h1 - 0.5) * 13, 0.34, 0.36, 0.34, 0xc23a2e);
+      propCount += 2;
+    } else if (h1 > 0.74 && b.h >= 9) {
+      _pcyl(b.cx + (h1 - 0.8) * 17, b.h + 1.35, b.cz + (h2 - 0.5) * 15, 1.45 + h2 * 0.85, 2.7, 0x8b8f96, 7);
+      _pbox(b.cx + (h1 - 0.8) * 17, b.h + 2.85, b.cz + (h2 - 0.5) * 15, 3.3, 0.32, 3.3, 0x777c83);
+      propCount += 2;
+    } else if (h2 < 0.155) {
+      _pbox(b.cx + (h1 - 0.5) * 9, b.h + 0.42, b.cz + (h2 * 30 - 2.3), 1.45, 0.84, 1.05, 0x9aa0a6);
+      _pbox(b.cx + (h1 - 0.32) * 9, b.h + 0.36, b.cz + (h2 * 22 - 1.7), 1.05, 0.72, 0.85, 0x848a91);
+      propCount += 2;
+    }
+  }
+  if (roofProps.idx.length) {
+    const pg = builderToGeometry(roofProps);
+    const pm = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    pm.name = 'roofProps';
+    world.add(pm); group.meshes.push(pm);
+    window.ROOF_PROPS_N = (window.ROOF_PROPS_N || 0) + propCount;
   }
 
   for (const cell of cells.values()) {
@@ -2253,41 +2405,108 @@ window.refitFurnitureNearRoads = function () {
   const tot = cutT + cutL + cutB + cutN + cutKiosk + cutBush + cutSign;
   if (tot) console.log('yo\'l koridoridan tozalandi — daraxt:', cutT, 'chiroq:', cutL, 'skameyka:', cutB, 'savat:', cutN, 'kiosk:', cutKiosk, 'buta:', cutBush, 'belgi:', cutSign);
 };
-/* v0.27 — SHAHAR KO'CHA CHIROQLARI: roads.bin bo'ylab avtomatik qator.
-   Kampusda alohida (quyosh paneli bilan) chiroq bor; endi shahar magistrallari
-   ham tunda yoritiladi: har yo'l bo'ylab 48–180 m qadam, navbatma-navbat taraf.
+/* v0.28 — SHAHAR KO'CHA CHIROQLARI: tartibli qator, chorrahada yo'q, maydonlar yoritilgan.
+   Ilgarigi versiya: poles chorraha/parallel yo'l ustida qolardi ("tartibsiz, o'rtada").
+   Endi:
+   1) Har yo'l uchun chiziqli qator — qat'iy offset (w/2 + 1.75 m), qat'iy qadam,
+      navbatma-navbat taraf, butun poliliniya bo'ylab yagona faza bilan.
+   2) Chorraha/ parallel yo'l zonasi — bitta global segment-tarmoq orqali har bir
+      nomzod nuqta tekshiriladi; boshqa har qanday yo'l koridoriga (w/2 + 0.45)
+      tushsa — chiroq qo'yilmaydi.
+   3) Parklar va park-POI maydonlari ham yoritiladi (ilgari faqat ko'chalar).
+   4) OSM highway=street_lamp nuqtalari (ilgari alohida, "tartibsiz" nuqtalar) endi
+      shu tizimga birlashtirildi — ular haqiqiy ustun joylari.
    Draw call: 4 (pole / head / glow / pool) — hammasi instanced. */
 function buildCityLights(roadList) {
   if (!roadList || !roadList.length) return;
   if (window.CITY_LIGHT_N) return;   // bir marta
-  const SPACING = { 1: 48, 2: 52, 3: 80, 4: 120, 5: 180 };
-  const SPACING_M = { 1: 56, 2: 64, 3: 104, 4: 170, 5: 240 };
+  const SPACING = { 1: 48, 2: 52, 3: 80, 4: 120, 5: 150 };
+  const SPACING_M = { 1: 56, 2: 64, 3: 100, 4: 165, 5: 210 };
   const table = IS_MOBILE ? SPACING_M : SPACING;
-  const spots = [];   // [x, z, cls]
-  for (const rd of roadList) {
-    const spacing = table[rd.cls] || 180;
-    if (spacing > 400) continue;
+
+  /* 1) global segment-tarmoq — "boshqa yo'l yaqinmi?" so'rovi uchun */
+  const CELL = 48, GRID = new Map();
+  function gridInsert(seg) {
+    const i0 = Math.floor(Math.min(seg[0], seg[2]) / CELL), i1 = Math.floor(Math.max(seg[0], seg[2]) / CELL);
+    const j0 = Math.floor(Math.min(seg[1], seg[3]) / CELL), j1 = Math.floor(Math.max(seg[1], seg[3]) / CELL);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const k = i + ',' + j;
+      let arr = GRID.get(k); if (!arr) { arr = []; GRID.set(k, arr); }
+      arr.push(seg);
+    }
+  }
+  roadList.forEach((rd, ri) => {
+    const pts = rd.pts || []; const hw = (rd.w || 8) / 2 + 0.45;
+    for (let i = 1; i < pts.length; i++) gridInsert([pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], hw, ri]);
+  });
+  function otherRoadNear(x, z, host) {
+    const i = Math.floor(x / CELL), j = Math.floor(z / CELL);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const arr = GRID.get((i + a) + ',' + (j + b)); if (!arr) continue;
+      for (const sg of arr) {
+        if (sg[5] === host) continue;
+        const dx = sg[2] - sg[0], dz = sg[3] - sg[1], L = dx * dx + dz * dz || 1e-6;
+        const t = Math.max(0, Math.min(1, ((x - sg[0]) * dx + (z - sg[1]) * dz) / L));
+        if (Math.hypot(x - (sg[0] + t * dx), z - (sg[1] + t * dz)) < sg[4]) return true;
+      }
+    }
+    return false;
+  }
+
+  /* 2) nomzod nuqtalar */
+  const spots = [];   // [x, z, cls]  cls: 1..5 yo'l, 6 = maydon/park/OSM ustun (poolsiz)
+  for (let ri = 0; ri < roadList.length; ri++) {
+    const rd = roadList[ri];
+    const spacing = table[rd.cls] || 150;
     const pts = rd.pts || []; if (pts.length < 2) continue;
     const w = rd.w || 8;
-    const off = w / 2 + 1.35;
-    let acc = spacing * 0.55, side = 1;
+    const off = w / 2 + 1.75;
+    let acc = spacing * 0.5, side = 1;
     for (let i = 1; i < pts.length; i++) {
-      let sx = pts[i - 1][0], sz = pts[i - 1][1];
+      const sx = pts[i - 1][0], sz = pts[i - 1][1];
       const ex = pts[i][0], ez = pts[i][1];
       const segL = Math.hypot(ex - sx, ez - sz);
       if (segL < 1) continue;
       const dx = (ex - sx) / segL, dz = (ez - sz) / segL;
-      const nx = dz, nz = -dx;   // o'ng normal
+      const nx = dz, nz = -dx;
       let t = acc;
       while (t < segL) {
         const x = sx + dx * t + nx * off * side, z = sz + dz * t + nz * off * side;
         side = -side;
-        if (!treeInBuilding(x, z, 0.4)) spots.push([x, z, rd.cls || 5]);
+        if (!otherRoadNear(x, z, ri) && !treeInBuilding(x, z, 0.4)) spots.push([x, z, rd.cls || 5]);
         t += spacing;
       }
-      acc = t - segL;   // keyingi segmentga qoldiq masofa (0 ≤ acc < spacing)
+      acc = t - segL;
     }
   }
+  /* parklar — ellipse ichida 4–6 ta ustun (yo'l koridorisiz joylarda) */
+  const parks = (window.DISTRICTS && Array.isArray(window.DISTRICTS.parks)) ? window.DISTRICTS.parks : [];
+  for (const p of parks) {
+    if (!p || !p.rx || p.rx < 12) continue;
+    const K = p.rx > 55 ? 6 : 4;
+    for (let k = 0; k < K; k++) {
+      const a = (k / K) * Math.PI * 2 + (p.rot || 0);
+      const x = p.x + Math.cos(a) * p.rx * 0.68, z = p.z + Math.sin(a) * (p.rz || p.rx) * 0.68;
+      if (otherRoadNear(x, z, -1)) continue;
+      if (treeInBuilding(x, z, 0.4)) continue;
+      spots.push([x, z, 6]);
+    }
+  }
+  /* park-POI maydonlari — 3 ta ustun */
+  const parkPois = (window.DISTRICTS && Array.isArray(window.DISTRICTS.pois))
+    ? window.DISTRICTS.pois.filter(q => q.cat === 'park') : [];
+  for (const q of parkPois) {
+    for (const a of [0.6, 2.5, 4.4]) {
+      const x = q.x + Math.cos(a) * 13, z = q.z + Math.sin(a) * 13;
+      if (otherRoadNear(x, z, -1)) continue;
+      if (treeInBuilding(x, z, 0.4)) continue;
+      spots.push([x, z, 6]);
+    }
+  }
+  /* OSM highway=street_lamp — haqiqiy ustun joylari (poolsiz, o'z joyida) */
+  const osm = window.__OSM_LAMP_SPOTS || [];
+  for (const [x, z] of osm) spots.push([x, z, 6]);
+
   if (!spots.length) return;
   const N = spots.length;
   const dark = new THREE.MeshLambertMaterial({ color: 0x363c44 });
@@ -2310,7 +2529,7 @@ function buildCityLights(roadList) {
   pole.frustumCulled = head.frustumCulled = false;
   world.add(pole, head);
 
-  /* glow — additive points (kampusdagi kabi) */
+  /* glow — additive points */
   const gv = new THREE.BufferGeometry();
   gv.setAttribute('position', new THREE.BufferAttribute(glowPos, 3));
   const gc = document.createElement('canvas'); gc.width = gc.height = 64;
@@ -2327,7 +2546,7 @@ function buildCityLights(roadList) {
   glow.frustumCulled = false; glow.renderOrder = 2;
   scene.add(glow);
 
-  /* yorug'lik dog'lari — faqat katta yo'llarda, yerda iliq ellips */
+  /* yorug'lik dog'lari — faqat 15 m+ yo'llarda */
   let pool = null;
   if (poolIdx.length) {
     const pc = document.createElement('canvas'); pc.width = pc.height = 64;
@@ -2358,9 +2577,8 @@ function buildCityLights(roadList) {
   window.CITY_HEAD_MAT = headMat;
   window.CITY_GLOW_MAT = glowMat;
   window.CITY_LIGHT_N = N;
-  /* keyingi applyDayNight chaqirig'ida yonsin */
   try { if (typeof applyDayNight === 'function') setTimeout(() => applyDayNight(DAYNIGHT.hour), 2500); } catch (e) {}
-  console.log('shahar chiroqlari:', N);
+  console.log('shahar chiroqlari:', N, '- yol qatorlari + parklar + OSM ustunlar');
 }
 
 async function buildDistrictRoads() {
@@ -3694,25 +3912,14 @@ if (Array.isArray(EXTRAS2.avenues) && EXTRAS2.avenues.length) {
   }
 }
 
-/* koʻcha chiroqlari — v0.22: har ikkinchisi qoldiriladi (84 m qadam;
-   ilgari har joyda ~42 m da 1529 dona — haddan tashqari zich edi) va
-   yo'l yoqasida, binoga tegib turmaganlari saqlanadi; tuman yo'llari
-   yuklangach yo'l ustida qolganlari yashiriladi (refit). */
+/* koʻcha chiroqlari — v0.28: OSM ustunlari (highway=street_lamp) endi alohida
+   instanced to'plam emas — buildCityLights() ularni yagona tizimga qo'shadi
+   (ilgari ular "tartibsiz" alohida nuqtalar bo'lib qolardi, kunduz ham iliq yonardi). */
 if (Array.isArray(EXTRAS2.lamps) && EXTRAS2.lamps.length) {
   const L = [];
   for (let i = 0; i < EXTRAS2.lamps.length; i += 2) L.push(EXTRAS2.lamps[i]);
-  const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.27, 5.6, 5), new THREE.MeshLambertMaterial({ color: 0x363d46 }), L.length);
-  const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.44, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffe3a1 }), L.length);
-  const d = new THREE.Object3D();
-  for (let i = 0; i < L.length; i++) {
-    d.position.set(L[i][0], 2.8, L[i][1]); d.scale.setScalar(1); d.rotation.set(0, 0, 0); d.updateMatrix();
-    pole.setMatrixAt(i, d.matrix);
-    d.position.y = 5.75; d.updateMatrix();
-    head.setMatrixAt(i, d.matrix);
-  }
-  pole.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = true;
-  world.add(pole, head);
-  window.EXTRA_LAMP_SET = { meshes: [pole, head], data: L.map(p => [p[0], p[1]]) };
+  window.__OSM_LAMP_SPOTS = L.map(p => [p[0], p[1]]);
+  window.EXTRA_LAMP_SET = null;
 }
 
 /* avtomobillar (instanced, har frame yangilanadi) */
@@ -4358,7 +4565,7 @@ function edgeDist(x, z, pts) {           // poligon chetigacha eng qisqa masofa
   /* v0.17 — uch qatlamli toj (3 xil yashil) — bir draw call, 3 barobar ko'proq detal */
   const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
     new THREE.MeshLambertMaterial({ color: 0xffffff }), N * 3);
-  const CROWN_COLS = [new THREE.Color(0x2f6a34), new THREE.Color(0x3d7c3c), new THREE.Color(0x519447)];
+  window.P_CROWN_MESH = crown;   // v0.28 — fasliy tonlash uchun
   let cn = 0;
   const d = new THREE.Object3D();
   const placed = [];                       // [x,z,r]
@@ -4650,8 +4857,9 @@ canvas.addEventListener('pointermove', e => {
   drag.x = e.clientX; drag.y = e.clientY;
   moved += Math.abs(dx) + Math.abs(dy);
   if (drag.pan) { mapPan(dx, dy); return; }
-  cam.theta -= dx * 0.006;
-  cam.phi = Math.min(1.34, Math.max(0.3, cam.phi - dy * 0.004));
+  /* v0.28 — sezgirlik 2 barobar pasaytirildi (ilgari 0.006/0.004 — juda sakradi) */
+  cam.theta -= dx * 0.0029;
+  cam.phi = Math.min(1.34, Math.max(0.3, cam.phi - dy * 0.00195));
 });
 canvas.addEventListener('pointerup', e => {
   if (drag && e.pointerId === drag.id) {
@@ -5414,6 +5622,7 @@ function drawHud() {
 let last = performance.now();
 function tick(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
+  updateSnow(dt);
   const rate = { bilim: 0, mablag: 0, energiya: 0 };
   for (const b of ALL_B) {
     if (!b.role || !b.roleData.res) continue;
@@ -5639,18 +5848,28 @@ const LM_FLY = {
   magic_city:    { r: 260, theta: 0.9,   phi: 0.55 },
   ice_city:      { r: 170, theta: -0.8,  phi: 0.52 },
 };
-/* universitetlar — kamerani universitetga uchirish */
-(function buildUniGrid() {
-  const uniGrid = document.getElementById('uni-grid');
-  const list = (window.DISTRICTS && window.DISTRICTS.pois || []).filter(p => p.cat === 'university');
-  if (!uniGrid || !list.length) return;
-  for (const poi of list) {
+/* v0.28 — barcha 64 OSM nuqta, toifa bo'yicha guruhlangan (ilgari faqat
+   universitetlar ko'rinardi — "butun Toshkentda 7 ta joymi?" degan savolga
+   javob: yo'q — 64 nuqta + 7 landmark + 253 328 bino). */
+(function buildPoiGrid() {
+  const host = document.getElementById('poi-groups');
+  const list = (window.DISTRICTS && window.DISTRICTS.pois) || [];
+  if (!host || !list.length) return;
+  const ORDER = ['university', 'educenter', 'lyceum', 'school', 'kindergarten', 'food', 'park', 'spot'];
+  const CAT_UZ = {
+    university: 'Universitetlar', educenter: 'O’quv markazlari', lyceum: 'Akademik litseylar',
+    school: 'Maktablar', kindergarten: 'Bog’chalar', food: 'Ovqatlanish joylari',
+    park: 'Bog’lar va xiyobonlar', spot: 'Diqqatga sazovor joylar'
+  };
+  const groups = {};
+  for (const poi of list) { (groups[poi.cat] = groups[poi.cat] || []).push(poi); }
+  const mkBtn = (poi) => {
     const btn = document.createElement('button');
     btn.className = 'lm-card';
     const b = document.createElement('b');
-    b.textContent = poi.name.length > 36 ? poi.name.slice(0, 35) + '…' : poi.name;
+    b.textContent = poi.name.length > 38 ? poi.name.slice(0, 37) + '…' : poi.name;
     const span = document.createElement('span');
-    span.textContent = 'Kampus binolariga yaqinlashish';
+    span.textContent = poi.info ? (poi.info.length > 44 ? poi.info.slice(0, 43) + '…' : poi.info) : (poi.catName || 'nuqta');
     btn.appendChild(b); btn.appendChild(span);
     btn.addEventListener('click', () => {
       window.__poiFly(poi.id);
@@ -5660,7 +5879,19 @@ const LM_FLY = {
       if (nb) nb.classList.add('on');
       toast(poi.name);
     });
-    uniGrid.appendChild(btn);
+    return btn;
+  };
+  for (const cat of ORDER) {
+    const arr = groups[cat];
+    if (!arr || !arr.length) continue;
+    const sect = document.createElement('div');
+    sect.className = 'campus-sect poi-sect';
+    sect.textContent = (CAT_UZ[cat] || cat) + ' — ' + arr.length;
+    host.appendChild(sect);
+    const grid = document.createElement('div');
+    grid.className = 'lm-grid';
+    for (const poi of arr) grid.appendChild(mkBtn(poi));
+    host.appendChild(grid);
   }
 })();
 document.querySelectorAll('.lm-card').forEach(btn => {
@@ -7776,7 +8007,19 @@ function sayrUpdate(dt) {
     } else {
       SAYR.vel -= Math.sign(SAYR.vel) * Math.min(Math.abs(SAYR.vel - wantV), A_DN * dt);
     }
-    SAYR.yaw += turn * (SAYR.mode === 'car' ? 1.35 : 1.9) * dt * Math.min(1, Math.abs(SAYR.vel) / 8 + 0.25);
+    /* v0.28 — velosiped ruli: rul burchagi silliq o'zgaradi, burilish radiusi
+       tezlikdan oshadi (yuqori tezlikda rul "og'irlashadi"), teskari yurishda
+       rul teskari ishlaydi, to'xtaganda rul o'girmaydi. */
+    SAYR.steer = SAYR.steer || 0;
+    const WB = SAYR.mode === 'car' ? 2.75 : 1.5;
+    const STEER_MAX = SAYR.mode === 'car' ? 0.58 : 0.70;
+    const vAbs = Math.abs(SAYR.vel);
+    const steerEff = STEER_MAX / (1 + Math.pow(vAbs / 26, 2));
+    const steerTarget = turn * steerEff;
+    const dSteer = steerTarget - SAYR.steer;
+    const steerRate = 3.4 + 2.0 * (1 - Math.min(1, vAbs / 30));   // to'xtaganda tezroq rul
+    SAYR.steer += Math.sign(dSteer) * Math.min(Math.abs(dSteer), steerRate * dt);
+    if (vAbs > 0.6) SAYR.yaw += (SAYR.vel / WB) * Math.tan(SAYR.steer) * dt;
     const vx = Math.sin(SAYR.yaw) * SAYR.vel * dt;
     const vz = Math.cos(SAYR.yaw) * SAYR.vel * dt;
     const before = SAYR.pos.clone();
@@ -7791,7 +8034,7 @@ function sayrUpdate(dt) {
         for (let i = 0; i < v.userData.wheels.length; i++) {
           const w = v.userData.wheels[i];
           w.rotation.z -= spin;
-          if (SAYR.mode === 'car') w.rotation.y = -turn * 0.42;   // oldingi g'ildiraklar
+          if (SAYR.mode === 'car') w.rotation.y = -SAYR.steer;    // oldingi g'ildiraklar — haqiqiy rul
         }
       }
       if (SAYR.mode === 'moto') {

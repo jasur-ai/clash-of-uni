@@ -1039,4 +1039,14 @@ Foydalanuvchi shikoyati: faqat kampusda chiroq bor; tunda asfalt jigarrang; skam
 - **Tunda asfalt salqin-neytral** — `MAT.asphalt.emissive` (0.075, 0.092, 0.118)k (ilgari iliq qahva (0.16, 0.15, 0.13)k), curb ham salqinlandi.
 - Smoke 181/181 (+4); port-check OK; build 1387 KB.
 
+**v0.28 (fasllar + realizm — 2026-12-01):**
+Foydalanuvchi shikoyati: kursor sezgirligi yuqori; chiroqlar chorrahada/o'rtada va tartibsiz; "faqat kampus emas, butun shahar"; Toshkentda faqat 7 joymi; mayda binolargacha ko'rib chiqish kerak; fasllar (qish, qor, sovuq); mashina/moto ruli juda buriladi.
+- **Fasllar tizimi** — oy bo'yicha avtomatik (noyabr–fevral = QISH, chunki "hozir qish"); `window.setSeason()` QA-hook. Qishda: **qor zarrachalari** (950/500 mobil, kamera atrofida quti), yer/tom/tuman zamini oq (0xd9dfe6 / roof / cityRoofMat / district ground 0x9fa8a0), yashil maydonlar sarg'ish-kulrang, daraxt tojlari yalang'och-jigarrang (instanced color×material multiply), **sovuq-oq tuman**; kuzda sarg'ish-oltin tonlar. dnclock badge'da fasl nomi ko'rinadi.
+- **Kursor sezgirligi 2× pasaytirildi** — orbit theta 0.006→0.0029, phi 0.004→0.00195.
+- **Velosiped ruli modeli (mashina/moto)** — rul silliq yig'iladi (3.4→5.4 rad/s), maks burchak tezlik↑ pasayadi (÷(1+(v/26)²)), yaw = v/L·tan(δ), orqaga yurishda rul teskari, 0.6 m/s dan pastda rul o'girmaydi, oldingi g'ildiraklar haqiqiy rul burchagida.
+- **Shahar chiroqlari qayta qurildi** — chiziqli qator (w/2+1.75 m offset, yagona faza, navbatma-navbat taraf); **chorraha/parallel yo'l zonasi global segment-tarmoq orqali har bir nomzodda tekshiriladi** (boshqa yo'l w/2+0.45 ichida bo'lsa — chiroq qo'yilmaydi) → endi yo'l o'rtasida/chorrahada yo'q; **parklar (20) + park-POI maydonlari (22) + OSM ustunlari (764)** yagona tizimga birlashtirildi (ilgari faqat ko'chalar). OSM ustunlari endi alohida "tartibsiz nuqtalar" emas — haqiqiy joyida, kunduz kulrang, tunda iliq.
+- **Hammasi mayda binolargacha tomlarida detal** — har tuman lazy-load'ida ~900 gacha deduplikasiya qilingan, bitta merge mesh (1 draw call): baland binolarda **antenna + qizil uch** (h2>0.80), o'rta binolarda **suv baki + qopqoq** (h1>0.74), past binolarda **ventilyatsiya/kondisioner juftligi** (h2<0.155) — deterministik hash, 253 328 binoning har biri tomiga qarashga muhtoj emas, lekin har tuman tomlarida hayot bor.
+- **POI yuzaga chiqarildi** — "Xarita" panelida ilgari faqat 11 universitet ko'rinardi; endi **barcha 64 OSM nuqta, 8 toifaga bo'lib** (Universitetlar 11, O'quv markazlari 4, Litseylar 6, Maktablar 6, Bog'chalar 6, Ovqatlanish 6, Bog'lar 22, Diqqatga sazovor 3), har biri `window.__poiFly` bilan kamerani uchadi. Savolga javob: 7 landmark + 64 nuqta + 253 328 bino.
+- Smoke 186/186 (+9); port-check OK; build 1400 KB.
+
 **Hujjat tugadi.** Savol bo'lsa — shu faylni yangi chatga bering va "davom etamiz" deb yozing.

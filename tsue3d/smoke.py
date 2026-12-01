@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KAMPUS v0.27 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
+"""KAMPUS v0.28 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
 
 Ishlatish:  python3 tsue3d/smoke.py
 Chiqish kodi: 0 = SMOKE PASS, 1 = xato.
@@ -40,7 +40,7 @@ if not html:
     sys.exit(1)
 
 print('== 1) index.html asosiy ==')
-check('DIGITAL TWIN v0.27' in html, 'brand «DIGITAL TWIN v0.27»')
+check('DIGITAL TWIN v0.28' in html, 'brand «DIGITAL TWIN v0.28»')
 check('<title>KAMPUS · TDIU — Toshkent 3D digital twin</title>' in html, 'title')
 check('DIGITAL TWIN v0.15</span>' not in html and 'DIGITAL TWIN v0.14</span>' not in html and 'DIGITAL TWIN v0.7' not in html and 'DIGITAL TWIN v0.11' not in html and 'DIGITAL TWIN v0.12</span>' not in html and 'DIGITAL TWIN v0.13</span>' not in html, 'eski brand yoʻq')
 
@@ -60,7 +60,7 @@ REQUIRED_IDS = ['hud', 'quiz', 'duel', 'season', 'campus', 'checkin', 'toast',
                 'r-mablag', 'r-bilim', 'r-nufuz', 'r-energy', 'hq-lvl',
                 'fac-name', 'campus-name', 'queue', 'q-name', 'q-time', 'q-bar',
                 'q-text', 'q-opts', 'd-text', 'd-opts', 'd-hp-p', 'd-hp-o',
-                'season-list', 'uni-grid', 'checkin-code', 'checkin-go',
+                'season-list', 'poi-groups', 'checkin-code', 'checkin-go',
                 'snd-toggle', 'tour-card', 'tour-name', 'tour-fact', 'tour-meta',
                 'tour-step', 'tour-dots', 'tour-next', 'tour-prev', 'tour-close', 'tour-kicker']
 missing = [i for i in REQUIRED_IDS if f'id="{i}"' not in html]
@@ -116,6 +116,11 @@ check('buildCityLights' in html, "v0.27: shahar ko'cha chiroqlari")
 check('CITY_LIGHT_N' in html and 'CITY_GLOW_MAT' in html, 'v0.27: CITY_* matlar')
 check('BENCH_SET' in html and 'BUSH_SET' in html and 'KIOSK_SET' in html, 'v0.27: furniture setlari')
 check('__CAMPUS_ROAD_NEAR' in html, "v0.27: kampus yo'l koridori")
+check('buildPoiGrid' in html and 'poi-groups' in html, 'v0.28: barcha 64 POI guruhlangan')
+check('buildCityLights' in html and 'otherRoadNear' in html, 'v0.28: chorrahasiz chiroq qatorlari')
+check('updateSnow' in html and 'SEASON' in html, 'v0.28: fasllar + qor')
+check('P_CROWN_MESH' in html and 'roofProps' in html, 'v0.28: tom detali (antenna/bak/vent)')
+check('SAYR.steer' in html, 'v0.28: velosiped ruli modeli')
 
 print('== 2) inline JSON bloklari ==')
 campus = inline_json('window.CAMPUS = ')
@@ -196,7 +201,7 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/{path}', timeout=10) as r:
             return r.status, r.read()
     st, body = get('index.html')
-    check(st == 200 and b'DIGITAL TWIN v0.27' in body, 'index.html 200 + brand')
+    check(st == 200 and b'DIGITAL TWIN v0.28' in body, 'index.html 200 + brand')
     st, _ = get('data/roads.bin')
     check(st == 200, 'data/roads.bin 200')
     for k in dist['districts']:
@@ -216,7 +221,7 @@ sw_path = os.path.join(APP, 'sw.js')
 check(os.path.exists(sw_path), 'sw.js mavjud')
 if os.path.exists(sw_path):
     sw = open(sw_path, encoding='utf-8').read()
-    check('kampus-v0.27.0' in sw, 'sw.js: cache versiyasi v0.27.0')
+    check('kampus-v0.28.0' in sw, 'sw.js: cache versiyasi v0.28.0')
     check('/data/' in sw, 'sw.js: immutable data cache')
 for icon in ['assets/icon-192.png', 'assets/icon-512.png', 'assets/apple-touch-icon.png']:
     p = os.path.join(APP, icon)

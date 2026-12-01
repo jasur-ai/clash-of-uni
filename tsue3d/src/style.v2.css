@@ -376,3 +376,12 @@ h1 { font-size: 0; margin: 0; }
 .tour-actions { display: flex; gap: 8px; }
 .tour-actions .btn { padding: 8px 14px; font-size: 12px; }
 .tour-actions .btn.ghost { background: rgba(255,255,255,.07); color: #c8d6f2; border: 1px solid rgba(255,255,255,.12); }
+
+/* v0.28 — POI guruhlari (barcha 64 nuqta) */
+#campus { overflow-y: auto; }
+.poi-sect {
+  margin: 14px 2px 6px; font-size: 10px; color: #7f93b8; letter-spacing: .13em;
+  text-transform: uppercase; font-weight: 800;
+  border-bottom: 1px solid rgba(120,160,230,.14); padding-bottom: 4px;
+}
+.poi-sect:first-child { margin-top: 4px; }
