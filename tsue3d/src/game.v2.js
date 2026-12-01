@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.21 "KENNEY AVATAR · TUNGI DUNYO"
+   KAMPUS: TDIU — v0.22 "KENNEY AVATAR · TUNGI DUNYO"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -14,7 +14,7 @@
    • v0.16–v0.20 (autor tomonida, repoga port qilinmadi): zoomAt kursor-zoom, min-qavat (kampus 3/tuman 2),
      kichik ko'chalar (LANES) + avtoturargohlar, yer rangi 0x8f9278, HUD mobil qatlam (v0.20), joystik fiks,
      tun yoritish, 5 fasad uslubi, daraxtlar 805, Sayr zoomi, o'rta yoshli figura
-   • v0.21: Kenney "Blocky Characters" Character K (ko'zoynak, mo'ylov, 1.80 m) assets/avatar.glb (131 KB,
+   • v0.22: Kenney "Blocky Characters" Character K (ko'zoynak, mo'ylov, 1.80 m) assets/avatar.glb (131 KB,
      CC0) — idle/walk/sprint/sit/drive; 256 px fasad teksturasi; derazalar tunda yonadi
      (~58 %, emissive glow maskalari); blob-soya avatar/transport ostida; real-vaqt soyasi o'chiq (siluet ishlatiladi);
      __DN_HOLD debug bayrog'i; HUD telefon qatlam (4 tugma, ajratilgan)
@@ -378,7 +378,7 @@ function noiseCanvas(size, base, amp, extra) {
 
 /* fasad: 3 xil uslub. Bitta boʻlak = 1 oyna moduli (3.0 x 3.4 m) */
 function facadeTexture(style) {
-  const S = 256;                      // v0.21 — 128 -> 256: yaqindan ham tiniq
+  const S = 256;                      // v0.22 — 128 -> 256: yaqindan ham tiniq
   const cv = document.createElement('canvas'); cv.width = cv.height = S;
   const c = cv.getContext('2d');
   const wall = style === 'glass' ? '#dfe6ec' : style === 'classic' ? '#f2ece1' : '#e9e7e2';
@@ -1178,7 +1178,7 @@ window.loadCADURL = async function (url, opts) {
   return n;
 };
 
-/* v0.21 — tungi oyna yorug'ligi: fasad teksturasidan oyna maskasi yasaladi
+/* v0.22 — tungi oyna yorug'ligi: fasad teksturasidan oyna maskasi yasaladi
    (qorong'i piksellar = oyna -> iliq emissive) */
 function glowFromImage(img, thresh) {
   const S = img.width || 256;
@@ -1193,7 +1193,7 @@ function glowFromImage(img, thresh) {
     const v = isGlass ? 255 : 0;
     px[i] = v; px[i + 1] = Math.round(v * 0.93); px[i + 2] = Math.round(v * 0.74); px[i + 3] = 255;
   }
-  /* v0.21 — hamma oyna bir xil yonmasin: 8x8 katakda tasodifiy qorong'i xonalar */
+  /* v0.22 — hamma oyna bir xil yonmasin: 8x8 katakda tasodifiy qorong'i xonalar */
   const CELL = S / 8;
   for (let cy = 0; cy < 8; cy++) for (let cx0 = 0; cx0 < 8; cx0++) {
     if (Math.random() > 0.42) continue;
@@ -2089,14 +2089,78 @@ const OVERVIEW = (() => {
     minZ = Math.min(minZ, bb[1]); maxZ = Math.max(maxZ, bb[3]);
   }
   if (minX > maxX) { minX = -900; maxX = 3800; minZ = -2600; maxZ = 900; }
+  /* v0.22 — umumiy ko'rinish ham chegara ichida: shahar 30 km bo'ylab,
+     lekin 15000 m dan uzoqroq — tuman va landmarklar ekran tashqarisida qoladi */
   return {
     tx: (minX + maxX) / 2, tz: (minZ + maxZ) / 2,
-    r: Math.max(maxX - minX, maxZ - minZ) * 0.95,
+    r: Math.min(15000, Math.max(maxX - minX, maxZ - minZ) * 0.95),
   };
 })();
 
 
 /* ---------------------------------------------------------------- tuman koʻchalari */
+/* v0.22 — umumiy "yo'l koridori" filtri: nuqta tuman yo'liga
+   (w/2 + margin) dan yaqinroq bo'lsa true qaytaradi. Segment to'ri +
+   nuqta–segment masofa. Barcha furniture (daraxt/chiroq/skameyka) shu
+   orqali arterial yo'llardan tozalanadi. */
+function __segGridNearFactory(roadList, marginFn) {
+  const segs = [];
+  for (const rd of roadList) {
+    const pts = rd.pts || [];
+    const hw = (rd.w || 8) / 2 + (marginFn ? marginFn(rd) : 0);
+    for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], hw]);
+  }
+  if (!segs.length) return () => false;
+  const C = 48, GRID = new Map();
+  for (const sg of segs) {
+    const i0 = Math.floor(Math.min(sg[0], sg[2]) / C), i1 = Math.floor(Math.max(sg[0], sg[2]) / C);
+    const j0 = Math.floor(Math.min(sg[1], sg[3]) / C), j1 = Math.floor(Math.max(sg[1], sg[3]) / C);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const k = i + ',' + j;
+      if (!GRID.has(k)) GRID.set(k, []);
+      GRID.get(k).push(sg);
+    }
+  }
+  return (x, z) => {
+    const i = Math.floor(x / C), j = Math.floor(z / C);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const arr = GRID.get((i + a) + ',' + (j + b)); if (!arr) continue;
+      for (const sg of arr) {
+        const dx = sg[2] - sg[0], dz = sg[3] - sg[1], L = dx * dx + dz * dz || 1e-6;
+        const t = Math.max(0, Math.min(1, ((x - sg[0]) * dx + (z - sg[1]) * dz) / L));
+        if (Math.hypot(x - (sg[0] + t * dx), z - (sg[1] + t * dz)) < sg[4]) return true;
+      }
+    }
+    return false;
+  };
+}
+window.__segGridNearFactory = __segGridNearFactory;
+/* tuman yo'llari yuklangach: yo'l usti/koridoridagi daraxt va chiroqni yashir */
+window.refitFurnitureNearRoads = function () {
+  const roads = window.ALL_CITY_ROADS;
+  if (!roads || !roads.length) return;
+  const nearTree = __segGridNearFactory(roads, () => 2.1);
+  const nearLamp = __segGridNearFactory(roads, rd => ((rd.cls || 5) <= 3 ? 1.2 : 0.6));
+  let cutT = 0, cutL = 0;
+  const zeroOut = (set, near, padless) => {
+    if (!set || !set.meshes || !set.data) return 0;
+    let cut = 0;
+    const m0 = new THREE.Matrix4(); m0.makeScale(0, 0, 0);
+    for (let i = 0; i < set.data.length; i++) {
+      if (near(set.data[i][0], set.data[i][1])) {
+        for (const im of set.meshes) im.setMatrixAt(i, m0);
+        cut++;
+      }
+    }
+    if (cut) for (const im of set.meshes) im.instanceMatrix.needsUpdate = true;
+    return cut;
+  };
+  cutT = zeroOut(window.EXTRA_TREE_SET, nearTree);
+  cutL = zeroOut(window.EXTRA_LAMP_SET, nearLamp);
+  window.EXTRA_TREES_CUT_ROADS = cutT;
+  window.EXTRA_LAMPS_CUT_ROADS = cutL;
+  if (cutT || cutL) console.log('yo\'l koridoridan tozalandi — daraxt:', cutT, 'chiroq:', cutL);
+};
 async function buildDistrictRoads() {
   const R = window.DISTRICT_ROADS;
   if (!R) return;
@@ -2128,7 +2192,7 @@ async function buildDistrictRoads() {
       pts.push([px, pz]);
     }
     const w = WIDTH[cls] || 8;
-    roadList.push({ pts, w });
+    roadList.push({ pts, w, cls });
     curb.push(ribbon(pts, w + 4.2));                                  // trotuar
     road.push(ribbon(pts, w));                                        // asfalt
     const e = w / 2 - 0.7;
@@ -2155,6 +2219,11 @@ async function buildDistrictRoads() {
     if (window.TREE_N !== undefined) window.TREE_N = (window.__TREE_DATA || []).length;
     console.log('yo\'l ustidagi daraxtlar olib tashlandi:', cut);
   }
+  /* v0.22 — tuman yo'llari (roads.bin) ochilgandan keyin furniture tozalanadi:
+     daraxt koridor = w/2 + 2.1 m (trotuar ustida ham qolmaydi),
+     chiroq = arterialda w/2 + 1.2 m, lokal yo'llarda w/2 + 0.6 m. */
+  window.ALL_CITY_ROADS = roadList;
+  if (window.refitFurnitureNearRoads) window.refitFurnitureNearRoads();
 }
 buildDistrictRoads();
 
@@ -2174,7 +2243,12 @@ if (EXTRA && Array.isArray(EXTRA.parks)) {
   }
 }
 
-/* protsedural tumanlardagi daraxtlar (instanced) */
+/* protsedural tumanlardagi daraxtlar (instanced) — v0.22:
+   tuman yo'llari (roads.bin) asenkron yuklanadi, shuning uchun daraxtlar
+   avval chiziladi, keyin window.refitFurnitureNearRoads() chaqirilganda
+   yo'l ustida qolganlari nol-masshtab bilan yashiriladi. */
+const EXTRA_TREE_SET = { meshes: null, data: null };
+window.EXTRA_TREE_SET = EXTRA_TREE_SET;
 if (EXTRA && Array.isArray(EXTRA.trees) && EXTRA.trees.length) {
   const T = EXTRA.trees;
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.52, 3.6, 5), new THREE.MeshLambertMaterial({ color: 0x4a3826 }), T.length);
@@ -2191,6 +2265,8 @@ if (EXTRA && Array.isArray(EXTRA.trees) && EXTRA.trees.length) {
   }
   trunk.instanceMatrix.needsUpdate = crown.instanceMatrix.needsUpdate = crown2.instanceMatrix.needsUpdate = true;
   world.add(trunk, crown, crown2);
+  EXTRA_TREE_SET.meshes = [trunk, crown, crown2];
+  EXTRA_TREE_SET.data = T.map(p => [p[0], p[1]]);
 }
 
 /* landmark modellari */
@@ -2234,7 +2310,7 @@ if (EXTRA && Array.isArray(EXTRA.landmarks)) {
     else if (lm.id === 'ice_city') buildIceCity(g);
     lamGroup.add(g);
     const sp = makeLandmarkLabel(lm.name, lm.sub);
-    const ly = lm.id === 'tv_tower' ? lm.h * 0.62 : lm.id === 'tashkent_city' ? lm.h * 0.62 + 30 : lm.h + 24;
+    const ly = lm.id === 'tv_tower' ? lm.h * 0.62 : lm.id === 'tashkent_city' ? lm.h + 26 : lm.h + 24;
     sp.position.set(0, ly, 0);
     sp.userData.world = { x: lm.x, y: ly, z: lm.z };
     g.add(sp);
@@ -2475,9 +2551,9 @@ function buildChorsu(g) {
   const band = new THREE.Mesh(new THREE.CylinderGeometry(34.6, 34.6, 1.4, 16, 1, true), new THREE.MeshPhongMaterial({ color: 0x168e9e, emissive: 0x062a30, side: THREE.DoubleSide }));
   band.position.y = 12.6; g.add(band);
 
-  /* 3) gumbaz — yassi, ko'k-kulrang */
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(38, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), azure);
-  dome.scale.y = 0.34; dome.position.y = 13.2; g.add(dome);
+  /* 3) gumbaz — ~80 m diametr, ~30 m balandlik (Grokipedia/visittashkent.uz, 2026) */
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(40, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), azure);
+  dome.scale.y = 0.42; dome.position.y = 13.2; g.add(dome);
 
   /* 4) tepa chiroq (lantern) */
   const lan = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 6.2, 5, 12), stone);
@@ -2798,11 +2874,14 @@ function buildTashkentCity(g) {
   put(box(18, 9.6, 6), glassDark, 34, 4.8, 41.6);       // kirish
   put(box(22, 1.0, 9), white, 34, 10.2, 43.4);          // soyabon
 
-  /* 2) minoralar (o'z tekstura repeat'i bilan) */
+  /* 2) minoralar — haqiqiy Tashkent City imoratlari (CTBUH / skyscrapercenter.com / Wikipedia, 2026-11):
+     • Zone 4 minorasi (ofis/turar): 200 m · 40 qavat
+     • Zone 3/6 minoralari: 34/33 qavat ≈ 118 m
+     • Hilton Tashkent mehmonxonasi: 21 qavat ≈ 81 m (2019, Lot 5) */
   const towers = [
-    [38, 168, 30, -26, 6, 5, 22],
-    [34, 138, 28, 30, -12, 5, 18],
-    [26, 96, 24, 8, 40, 4, 13],
+    [36, 186, 30, -26, 6, 5, 24],   // ~200 m — Zone 4
+    [34, 104, 28, 30, -12, 5, 17],  // ~118 m — Zone 3/6 (34 qavat)
+    [25, 67, 24, 8, 40, 4, 11],     // ~81 m  — Hilton (21 qavat)
   ];
   for (const [w, h, d, ox, oz, rx, ry] of towers) {
     const tex = baseGlassTex.clone();
@@ -2824,27 +2903,30 @@ function buildTashkentCity(g) {
   /* 3) konsol plita */
   put(box(30, 1.8, 16), trim, -2, 132, 6);
 
-  /* 4) Nest One — juft plita: old tomoni och, orqa tomoni qoramtir, to'q sariq chiziq */
-  const nestTexL = baseGlassTex.clone(); nestTexL.needsUpdate = true; nestTexL.repeat.set(5, 29);
-  const nestTexD = baseGlassTex.clone(); nestTexD.needsUpdate = true; nestTexD.repeat.set(4, 31);
+  /* 4) Nest One — eng baland bino (O'zbekiston): 266.5 m, 51 qavat, 2022–2023
+     (Wikipedia: Nest One; CTBUH; Özgüven mimarlik; SkyscraperCity).
+     Podiym 34 m → pastki plita (zinapoya) 201 m → yuqori plita tomi 231 m →
+     texnika qavati 242 m → 24 m antennali igna → cho'qqi ≈ 266.5 m. */
+  const nestTexL = baseGlassTex.clone(); nestTexL.needsUpdate = true; nestTexL.repeat.set(5, 24);
+  const nestTexD = baseGlassTex.clone(); nestTexD.needsUpdate = true; nestTexD.repeat.set(4, 28);
   const nestLight = new THREE.MeshPhongMaterial({ map: nestTexL, color: 0xb9c3c9, emissive: 0x0c171d, shininess: 50, specular: 0xd8e8ee });
   const nestDark = new THREE.MeshPhongMaterial({ map: nestTexD, color: 0x46545e, emissive: 0x050a0f, shininess: 30, specular: 0x93acb8 });
   const nestOrange = new THREE.MeshLambertMaterial({ color: 0xb45a27 });
   const nestWarm = new THREE.MeshLambertMaterial({ color: 0xd6d2c7 });
   /* pastki 4 qavatli atrium/podiym */
-  const nestPodium = new THREE.Mesh(box(48, 38, 31), nestWarm); nestPodium.position.set(66, 33, -34); g.add(nestPodium);
-  /* juft minoralar: markazdan chapda ochiq plita, o‘ngda qoramtir plita */
-  const lightSlab = new THREE.Mesh(box(20, 188, 24), nestLight); lightSlab.position.set(58.5, 146, -31); g.add(lightSlab);
-  const darkSlab = new THREE.Mesh(box(17, 202, 25), nestDark); darkSlab.position.set(74.5, 153, -37); g.add(darkSlab);
+  const nestPodium = new THREE.Mesh(box(48, 34, 31), nestWarm); nestPodium.position.set(66, 17, -34); g.add(nestPodium);
+  /* juft plitalar: chap tomoni och (201 m gacha), o'ng tomoni qoramtir (231 m gacha) */
+  const lightSlab = new THREE.Mesh(box(20, 167, 24), nestLight); lightSlab.position.set(58.5, 34 + 167 / 2, -31); g.add(lightSlab);
+  const darkSlab = new THREE.Mesh(box(17, 197, 25), nestDark); darkSlab.position.set(74.5, 34 + 197 / 2, -37); g.add(darkSlab);
   /* to'q sariq markaziy chiziq va gorizontal bog'lovchi kamar */
-  put(box(3.3, 178, 1.0), nestOrange, 65.2, 147, -18.85);
-  put(box(3.3, 178, 1.0), nestOrange, 65.2, 147, -49.15);
-  put(box(35.5, 7.5, 26.5), nestOrange, 66, 129, -34);
-  /* texnika qavati va igna */
-  put(box(27, 15, 22), nestDark, 66, 259, -34);
-  put(box(28.5, 2.1, 23.5), trim, 66, 267.5, -34);
-  put(box(29.0, 0.55, 24.0), led, 66, 268.9, -34);
-  put(new THREE.CylinderGeometry(0.45, 2.35, 21, 8), new THREE.MeshPhongMaterial({ color: 0xd9e0e3, emissive: 0x222b31 }), 66, 279, -34);
+  put(box(3.3, 197, 1.0), nestOrange, 65.2, 34 + 197 / 2, -18.85);
+  put(box(3.3, 197, 1.0), nestOrange, 65.2, 34 + 197 / 2, -49.15);
+  put(box(35.5, 7.5, 26.5), nestOrange, 66, 150, -34);
+  /* texnika qavati va 24 m antennali igna — cho'qqi 242 + 24 ≈ 266 m */
+  put(box(27, 11, 22), nestDark, 66, 236.5, -34);
+  put(box(28.5, 2.1, 23.5), trim, 66, 242.7, -34);
+  put(box(29.0, 0.55, 24.0), led, 66, 244.1, -34);
+  put(new THREE.CylinderGeometry(0.45, 2.35, 24, 8), new THREE.MeshPhongMaterial({ color: 0xd9e0e3, emissive: 0x222b31 }), 66, 254.5, -34);
 
   /* 5) maydon: hovuz + yo'lak + daraxtlar + fonara */
   put(box(120, 0.45, 70), new THREE.MeshLambertMaterial({ color: 0xc2c8ce }), 6, 0.22, 58);
@@ -3016,33 +3098,34 @@ function buildMagicCity(g) {
   put(cyl(36, 36, 0.5, 40), stone, -18, 0.32, -8);
   for (const [px, pz, pw, pd] of [[-18, 42, 9, 40], [-52, -8, 34, 9], [16, -8, 34, 9]]) put(box(pw, 0.42, pd), stone, px, 0.34, pz);
 
-  /* 2) qasr — markaziy donjon + 4 minorali */
+  /* 2) qasr — markaziy donjon + 4 minora (O'lchov: Magic City ertak qasri
+     minoralari 60 m gacha — Trip.com / holidify.com / STANTOURS, 2026) */
   const CX = -18, CZ = -8;
-  put(cyl(12.6, 13.4, 20, 16), cream, CX, 10.4, CZ);
-  put(cyl(9.0, 9.4, 7, 16), cream, CX, 23.9, CZ);
-  put(cyl(10.8, 10.8, 0.9, 16), gold, CX, 27.6, CZ);
-  put(new THREE.ConeGeometry(10.9, 15, 16), royal, CX, 35.5, CZ);
-  put(new THREE.ConeGeometry(1.5, 4.4, 8), gold, CX, 45.2, CZ);
+  put(cyl(12.6, 13.4, 26, 16), cream, CX, 13.0, CZ);              // donjon tanasi 0..26
+  put(cyl(9.0, 9.4, 8.5, 16), cream, CX, 30.25, CZ);              // yuqori bosqich 26..34.5
+  put(cyl(10.8, 10.8, 0.9, 16), gold, CX, 34.95, CZ);
+  put(new THREE.ConeGeometry(10.9, 19, 16), royal, CX, 44.4, CZ); // konus 34.9..53.8
+  put(new THREE.ConeGeometry(1.5, 6.0, 8), gold, CX, 56.8, CZ);   // cho'qqi 53.8..59.8 ≈ 60 m
   /* tishli hoshiya */
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
-    put(box(1.7, 1.7, 1.1), cream, CX + Math.sin(a) * 12.7, 20.4, CZ + Math.cos(a) * 12.7, 0, a, 0);
+    put(box(1.7, 1.7, 1.1), cream, CX + Math.sin(a) * 12.7, 26.4, CZ + Math.cos(a) * 12.7, 0, a, 0);
   }
   /* derazalar — 3 qator */
   for (let row = 0; row < 3; row++) for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.31;
-    const yy = 5.2 + row * 5.2, rr = 12.9;
-    put(box(1.5, 2.4, 0.5), glass, CX + Math.sin(a) * rr, yy, CZ + Math.cos(a) * rr, 0, a, 0);
+    const yy = 6.5 + row * 6.8, rr = 12.9;
+    put(box(1.5, 2.6, 0.5), glass, CX + Math.sin(a) * rr, yy, CZ + Math.cos(a) * rr, 0, a, 0);
   }
-  /* 4 minora */
+  /* 4 minora — donjondan pastroq, mutanosib */
   for (const [tx, tz] of [[13.6, 13.6], [-13.6, 13.6], [13.6, -13.6], [-13.6, -13.6]]) {
-    put(cyl(4.0, 4.4, 24, 12), cream, CX + tx, 12.4, CZ + tz);
-    put(cyl(4.9, 4.9, 0.8, 12), gold, CX + tx, 24.6, CZ + tz);
-    put(new THREE.ConeGeometry(5.2, 9, 12), royalD, CX + tx, 29.6, CZ + tz);
-    put(new THREE.ConeGeometry(0.9, 3.2, 8), gold, CX + tx, 35.6, CZ + tz);
+    put(cyl(4.0, 4.4, 27, 12), cream, CX + tx, 13.5, CZ + tz);
+    put(cyl(4.9, 4.9, 0.8, 12), gold, CX + tx, 27.4, CZ + tz);
+    put(new THREE.ConeGeometry(5.2, 10.5, 12), royalD, CX + tx, 33.1, CZ + tz);
+    put(new THREE.ConeGeometry(0.9, 3.6, 8), gold, CX + tx, 40.2, CZ + tz);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + 0.4;
-      put(box(1.05, 1.9, 0.4), glass, CX + tx + Math.sin(a) * 4.1, 16 + (i % 2) * 5, CZ + tz + Math.cos(a) * 4.1, 0, a, 0);
+      put(box(1.05, 2.0, 0.4), glass, CX + tx + Math.sin(a) * 4.1, 17.5 + (i % 2) * 5.5, CZ + tz + Math.cos(a) * 4.1, 0, a, 0);
     }
   }
   /* darvoza: markaziy va ikki yon kemerli kirishlar */
@@ -3231,9 +3314,13 @@ if (Array.isArray(EXTRAS2.avenues) && EXTRAS2.avenues.length) {
   }
 }
 
-/* koʻcha chiroqlari */
+/* koʻcha chiroqlari — v0.22: har ikkinchisi qoldiriladi (84 m qadam;
+   ilgari har joyda ~42 m da 1529 dona — haddan tashqari zich edi) va
+   yo'l yoqasida, binoga tegib turmaganlari saqlanadi; tuman yo'llari
+   yuklangach yo'l ustida qolganlari yashiriladi (refit). */
 if (Array.isArray(EXTRAS2.lamps) && EXTRAS2.lamps.length) {
-  const L = EXTRAS2.lamps;
+  const L = [];
+  for (let i = 0; i < EXTRAS2.lamps.length; i += 2) L.push(EXTRAS2.lamps[i]);
   const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.27, 5.6, 5), new THREE.MeshLambertMaterial({ color: 0x363d46 }), L.length);
   const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.44, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffe3a1 }), L.length);
   const d = new THREE.Object3D();
@@ -3245,6 +3332,7 @@ if (Array.isArray(EXTRAS2.lamps) && EXTRAS2.lamps.length) {
   }
   pole.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = true;
   world.add(pole, head);
+  window.EXTRA_LAMP_SET = { meshes: [pole, head], data: L.map(p => [p[0], p[1]]) };
 }
 
 /* avtomobillar (instanced, har frame yangilanadi) */
@@ -4147,6 +4235,11 @@ applyCam();
 
 let drag = null, moved = 0, pinch = null, panMode = false;
 const MAP_BOUND = 15000;
+/* v0.22 — qat'iy zoom chegarasi: ilgari 26 000 m gacha erkin uzoqlashish mumkin
+   edi va g'ildirak har turtishda ±10% sakrardi (Juda sezgir). Endi:
+   min 30 m (bir xona ichida), max 15 000 m (butun shahar ramkasi),
+   g'ildirak sezgirligi ±4.5% — sayqallangan, nazorat ostida. */
+const MAP_R_MIN = 30, MAP_R_MAX = 15000;
 
 /* xarita siljishi (pan) — Google Maps uslubi */
 function mapPan(dxPx, dyPx) {
@@ -4157,7 +4250,7 @@ function mapPan(dxPx, dyPx) {
   cam.tzT = Math.min(MAP_BOUND, Math.max(-MAP_BOUND, cam.tzT - rz * dxPx * sc + fz * dyPx * sc));
   cam.tx = cam.txT; cam.tz = cam.tzT;
 }
-function mapZoom(k) { cam.r = Math.min(26000, Math.max(45, cam.r * k)); }
+function mapZoom(k) { cam.r = Math.min(MAP_R_MAX, Math.max(MAP_R_MIN, cam.r * k)); }
 function mapReset() {
   cam.theta = -0.72; cam.phi = 0.90; cam.r = 900;
   cam.txT = cam.tzT = 0; cam.tx = cam.tz = 0;
@@ -4198,11 +4291,11 @@ function groundAt(px, py) {
 function zoomAt(px, py, k) {
   const p = groundAt(px, py);
   const r0 = camera.position.distanceTo(new THREE.Vector3(cam.tx, 0, cam.tz));
-  cam.r = Math.min(26000, Math.max(26, cam.r * k));
+  cam.r = Math.min(MAP_R_MAX, Math.max(MAP_R_MIN, cam.r * k));
   if (p) {
-    const near = cam.r < r0 ? 0.85 : 0.35;           // yaqinlashganda kursor nuqtasiga tortamiz
-    cam.txT += (p.x - cam.txT) * near * 0.55;
-    cam.tzT += (p.z - cam.tzT) * near * 0.55;
+    const near = cam.r < r0 ? 0.70 : 0.28;           // yaqinlashganda kursor nuqtasiga tortamiz (sekinroq)
+    cam.txT += (p.x - cam.txT) * near * 0.45;
+    cam.tzT += (p.z - cam.tzT) * near * 0.45;
     cam.tx = cam.txT; cam.tz = cam.tzT;
   }
 }
@@ -4210,10 +4303,12 @@ window.zoomAt = zoomAt;
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
   if (typeof SAYR === 'object' && SAYR.active) {     // Sayr rejimida — uchinchi shaxs kamerasi
-    SAYR.zoom = Math.min(7, Math.max(0.35, (SAYR.zoom || 1) * (1 + Math.sign(e.deltaY) * 0.12)));
+    /* v0.22 — ±8% (ilgari ±12%): sayr rejimida ham sezgi pasaytirildi */
+    SAYR.zoom = Math.min(7, Math.max(0.35, (SAYR.zoom || 1) * (1 + Math.sign(e.deltaY) * 0.08)));
     return;
   }
-  zoomAt(e.clientX, e.clientY, 1 + Math.sign(e.deltaY) * 0.10);
+  /* v0.22 — g'ildirak: ±4.5% (ilgari ±10%) — sahna asta va aniq yaqinlashadi */
+  zoomAt(e.clientX, e.clientY, 1 + Math.sign(e.deltaY) * 0.045);
 }, { passive: false });
 /* ikki barmoq: pinch zoom + surish bilan siljish */
 let pinchMid = null;
@@ -4237,8 +4332,8 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight') mapPan(-step, 0);
   else if (e.key === 'ArrowUp') mapPan(0, step);
   else if (e.key === 'ArrowDown') mapPan(0, -step);
-  else if (e.key === '+' || e.key === '=') mapZoom(0.86);
-  else if (e.key === '-' || e.key === '_') mapZoom(1.16);
+  else if (e.key === '+' || e.key === '=') mapZoom(0.93);
+  else if (e.key === '-' || e.key === '_') mapZoom(1.075);
   else if (e.key === 'r' || e.key === 'R') mapReset();
   else return;
   e.preventDefault();
@@ -4299,8 +4394,8 @@ window.addEventListener('keydown', e => {
   hold('mcDown', () => mapPan(0, -90));
   hold('mcLeft', () => mapPan(90, 0));
   hold('mcRight', () => mapPan(-90, 0));
-  hold('mcIn', () => mapZoom(0.88));
-  hold('mcOut', () => mapZoom(1.14));
+  hold('mcIn', () => mapZoom(0.94));
+  hold('mcOut', () => mapZoom(1.06));
   box.querySelector('#mcHome').onclick = () => { cam.txT = cam.tzT = 0; cam.tx = cam.tz = 0; };
   box.querySelector('#mcNorth').onclick = () => { cam.theta = 0; cam.phi = Math.min(1.28, cam.phi); };
 })();
@@ -4579,6 +4674,57 @@ function ensureInterior(b) {
     const n = Math.max(2, Math.floor(L / 5.6));
     const rw = L / n;
     const rooms = [];
+    /* v0.22 — xonaga mebel: turi bo'yicha (dollhouse ko'rinishda to'la ko'rinadi) */
+    const furnWood = [], furnDark = [];
+    const fy = y + 0.32;               // pol yuzasi
+    const addBox = (list, w2, h2, d2, a, off, yy) => {
+      const gBox = new THREE.BoxGeometry(axis === 'x' ? w2 : d2, h2, axis === 'x' ? d2 : w2);
+      const wx = axis === 'x' ? cx + a : cx + off;
+      const wz = axis === 'x' ? cz + off : cz + a;
+      gBox.translate(wx, (yy === undefined ? fy : y + yy) + h2 / 2, wz);
+      list.push(gBox);
+    };
+    const addCyl = (list, r, h2, a, off, yy) => {
+      const gC = new THREE.CylinderGeometry(r, r, h2, 10);
+      const wx = axis === 'x' ? cx + a : cx + off;
+      const wz = axis === 'x' ? cz + off : cz + a;
+      gC.translate(wx, (yy === undefined ? fy : y + yy) + h2 / 2, wz);
+      list.push(gC);
+    };
+    const addFurniture = (type, wdt2, dpt2, aOff) => {
+      const hw = wdt2 / 2 - 0.42, hd = dpt2 / 2 - 0.42;
+      if (type === 'hall') {
+        addBox(furnWood, 1.5, 0.74, 0.6, aOff, -hd, undefined);            // ustoz stoli
+        for (const ra of [-0.2, hd * 0.45]) for (const ca of [-wdt2 * 0.27, wdt2 * 0.27]) {
+          addBox(furnWood, 0.95, 0.72, 0.5, aOff + ca, ra, undefined);     // parta
+          addBox(furnDark, 0.4, 0.46, 0.4, aOff + ca, ra + 0.55, undefined); // stul
+        }
+      } else if (type === 'lab') {
+        addBox(furnWood, wdt2 * 0.68, 0.9, 0.55, aOff, -hd, undefined);    // ish stollari
+        addBox(furnWood, wdt2 * 0.68, 0.9, 0.55, aOff, hd, undefined);
+        addBox(furnDark, 0.4, 0.46, 0.4, aOff - wdt2 * 0.2, 0, undefined);
+        addBox(furnDark, 0.4, 0.46, 0.4, aOff + wdt2 * 0.2, 0, undefined);
+      } else if (type === 'lib') {
+        for (const sa of [-wdt2 * 0.28, 0, wdt2 * 0.28]) {
+          addBox(furnWood, wdt2 * 0.22, 1.85, 0.4, aOff + sa, hd, undefined);  // javon
+        }
+        addBox(furnDark, 0.8, 0.74, 0.8, aOff, -hd * 0.5, undefined);          // stol
+      } else if (type === 'office') {
+        addBox(furnWood, 1.5, 0.74, 0.7, aOff, -hd, undefined);
+        addBox(furnDark, 0.45, 0.48, 0.45, aOff, -hd + 0.75, undefined);
+        addBox(furnDark, 1.1, 1.35, 0.36, aOff + hw * 0.6, hd, undefined);     // shkaf
+      } else if (type === 'fin') {
+        addBox(furnWood, wdt2 * 0.62, 0.95, 0.6, aOff, -hd + 0.15, undefined); // kassa/bank stoli
+        addBox(furnDark, 0.42, 0.46, 0.42, aOff - wdt2 * 0.18, 0.2, undefined);
+        addBox(furnDark, 0.42, 0.46, 0.42, aOff + wdt2 * 0.18, 0.2, undefined);
+      } else if (type === 'sport') {
+        addBox(furnWood, wdt2 * 0.4, 0.44, 0.35, aOff - wdt2 * 0.22, 0, undefined);
+        addBox(furnWood, wdt2 * 0.4, 0.44, 0.35, aOff + wdt2 * 0.22, 0, undefined);
+      } else {
+        addCyl(furnWood, 0.52, 0.74, aOff, 0, undefined);                      // dumaloq stol
+        for (const ca of [-0.95, 0.95]) addBox(furnDark, 0.4, 0.46, 0.4, aOff + ca, 0.15, undefined);
+      }
+    };
     for (const side of [-1, 1]) {
       for (let i = 0; i < n; i++) {
         if (rng() < 0.07) continue;
@@ -4598,6 +4744,7 @@ function ensureInterior(b) {
         plane.userData.room = { name, type, floor: f + 1, w: Math.round(wdt * 10) / 10, d: Math.round(dpt * 10) / 10, area: Math.round(wdt * dpt) };
         g.add(plane);
         rooms.push(plane);
+        addFurniture(type, wdt, dpt, along);
       }
     }
     for (let i = 1; i < n; i++) {
@@ -4612,6 +4759,11 @@ function ensureInterior(b) {
         });
       }
     }
+    /* v0.22 — mebelni bitta-bitta emas, 2 meshga birlashtiramiz */
+    const fw = mergeGeos(furnWood);
+    if (fw) g.add(new THREE.Mesh(fw, new THREE.MeshLambertMaterial({ color: 0x8a6b45, emissive: 0x14100a })));
+    const fd = mergeGeos(furnDark);
+    if (fd) g.add(new THREE.Mesh(fd, new THREE.MeshLambertMaterial({ color: 0x3f4650, emissive: 0x0d0f13 })));
     for (const wg of wallGeos) {
       const wall = new THREE.Mesh(new THREE.BoxGeometry(wg.w, hh, wg.d), _whiteMat);
       wall.position.set(wg.x, wg.y + 0.3 + hw, wg.z);
@@ -5238,7 +5390,9 @@ function ensureInside(sp) {
   const LV = Math.max(1, Math.min(sp.b.levels || 3, 6));
   const hs = LV > 1 ? L - 3.8 : L - 0.25, he = LV > 1 ? L - 0.5 : L - 0.2;
   sp.hs = hs; sp.he = he; sp.lv = LV;
-  const solid = [], mid = [], dark = [], lights = [];
+  const solid = [], mid = [], dark = [], lights = [], accent = [], carpet = [];
+  /* v0.22 — eshik raqamlari: (u, sgn, floor) ro'yxati — keyin kanop teksturalar bilan yopiladi */
+  const doorPlates = [];
   const put = (list, u, p, y, su, sy, spd) => {
     const [x, z] = sp.world(u, p);
     const [a, b2, c] = sp.dims(su, sy, spd);
@@ -5254,9 +5408,21 @@ function ensureInside(sp) {
     put(solid, (hs + he) / 2, (1.0 + PX) / 2, y0 - 0.15, he - hs, 0.3, Math.max(0.2, PX - 1.0));
     /* koridor devorlari */
     for (const sgn of [-1, 1]) put(solid, L / 2, sgn * 1.06, y0 + 1.4, L - 0.4, 2.78, 0.16);
+    /* v0.22 — devor ostki paneli (wainscot): issiq oq, 60 sm balandlik */
+    for (const sgn of [-1, 1]) put(accent, L / 2, sgn * 0.985, y0 + 0.33, L - 0.4, 0.66, 0.045);
+    /* v0.22 — gilam yo'lakchasi (koridor markazida to'q ko'k tasma) */
+    put(carpet, L / 2, 0, y0 + 0.035, L - 1.2, 0.045, 1.35);
+    /* v0.22 — e'lonlar doskasi (koridor devorida) */
+    for (const sgn of [-1, 1]) put(dark, L * 0.32, sgn * 0.955, y0 + 1.52, 1.7, 1.05, 0.055);
+    /* v0.22 — yong'in olov o'chirgich (devor bo'ylab) */
+    for (const sgn of [-1, 1]) put(accent, L * 0.68, sgn * 0.955, y0 + 0.55, 0.22, 0.5, 0.14);
     /* xona eshiklari */
-    for (let u = 1.8; u < L - 4.4; u += 3.3) for (const sgn of [-1, 1])
+    let doorIdx = 0;
+    for (let u = 1.8; u < L - 4.4; u += 3.3) for (const sgn of [-1, 1]) {
       put(dark, u, sgn * 1.15, y0 + 1.06, 1.0, 2.12, 0.07);
+      doorIdx += 1;
+      if (f < 2) doorPlates.push({ u: u + 0.82, sgn, f, n: (f + 1) * 100 + doorIdx });
+    }
     /* shift chiroqlari */
     for (let u = 2.0; u < L - 3.9; u += 4.0) put(lights, u, 0, y0 + 2.63, 1.25, 0.07, 0.24);
     /* zinapoya */
@@ -5278,6 +5444,48 @@ function ensureInside(sp) {
   mk(mid, new THREE.MeshLambertMaterial({ color: 0xc3bfb2, emissive: 0x333331, side: THREE.DoubleSide }));
   mk(dark, new THREE.MeshLambertMaterial({ color: 0x36474f, emissive: 0x1b2429 }));
   mk(lights, new THREE.MeshBasicMaterial({ color: 0xf7f9ff }));
+  mk(accent, new THREE.MeshLambertMaterial({ color: 0xdcd7ca, emissive: 0x2c2a26 }));
+  mk(carpet, new THREE.MeshLambertMaterial({ color: 0x2e4a63, emissive: 0x0d1722 }));
+  /* v0.22 — eshik raqamlari (2 atlas tekstura: har son uchun alohida taxta) */
+  const plateCache = new Map();
+  const plateTex = (txt) => {
+    if (plateCache.has(txt)) return plateCache.get(txt);
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 44;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#24425a'; c.fillRect(0, 0, 128, 44);
+    c.strokeStyle = '#d9c26a'; c.lineWidth = 3; c.strokeRect(2, 2, 124, 40);
+    c.fillStyle = '#f2ead2'; c.font = '800 26px system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 64, 23);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    plateCache.set(txt, t);
+    return t;
+  };
+  for (const p of doorPlates) {
+    const t = plateTex(String(p.n));
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.22),
+      new THREE.MeshLambertMaterial({ map: t, emissive: 0x1a2530, side: THREE.DoubleSide }));
+    const [x, z] = sp.world(p.u, p.sgn * 0.955);
+    pm.position.set(x, p.f * 3.4 + 1.58, z);
+    pm.rotation.y = sp.axis === 'x' ? (p.sgn > 0 ? Math.PI : 0) : (p.sgn > 0 ? -Math.PI / 2 : Math.PI / 2);
+    g.add(pm);
+  }
+  /* v0.22 — CHIQISH / EXIT belgisi: zinapoya oxirida har qavatda */
+  if (LV > 1) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 80;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#0d5c2e'; c.fillRect(0, 0, 256, 80);
+    c.fillStyle = '#eaffef'; c.font = '800 30px system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CHIQISH · EXIT', 128, 42);
+    const et = new THREE.CanvasTexture(cv); et.colorSpace = THREE.SRGBColorSpace;
+    for (let f = 0; f < LV; f++) {
+      const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.47),
+        new THREE.MeshBasicMaterial({ map: et, side: THREE.DoubleSide }));
+      const [x, z] = sp.world(L - 2.1, 0);
+      sm.position.set(x, f * 3.4 + 2.42, z);
+      sm.rotation.y = sp.axis === 'x' ? (sp.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (sp.dir > 0 ? 0 : Math.PI);
+      g.add(sm);
+    }
+  }
   g.visible = false;
   world.add(g);
   const data = { group: g, sp, LV };
@@ -6356,7 +6564,7 @@ function buildPerson() {
   return g;
 }
 
-/* v0.21 — yumshoq "blob" soya: figura va transport yerdan uzilib turmasin */
+/* v0.22 — yumshoq "blob" soya: figura va transport yerdan uzilib turmasin */
 function blobShadow(w, d) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const c = cv.getContext('2d');
@@ -6886,7 +7094,7 @@ function sayrBuildUI() {
         font-size:11px; padding:6px 10px; max-width:78%; text-align:center; height:auto !important; }
       #sayrNavBox { display:none; }
     }
-    /* v0.21 — past bo'yli (landshaft) ekranlarda minimap va joystik ustma-ust tushmasin */
+    /* v0.22 — past bo'yli (landshaft) ekranlarda minimap va joystik ustma-ust tushmasin */
     @media (max-height: 660px) {
       #sayrNavBox { transform: scale(.78); transform-origin: top left; }
       #sayr .joy { width:104px; height:104px; bottom:64px; }
