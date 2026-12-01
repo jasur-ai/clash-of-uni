@@ -1032,4 +1032,11 @@ build/campuses.json             109 811 B   (202 bino, 356 yo'l, 64 maydon)
 - Smoke 177/177 (15 yangi v0.26 tekshiruvi); port-check OK; build 1380 KB.
 - Eslatma: v0.2 "Digital Twin" va 162-tekshiruv eskirgan, 177 hozirgi holat.
 
+**v0.27 (yo'l tozaligi — yoritish + furniture, 2026-12-01):**
+Foydalanuvchi shikoyati: faqat kampusda chiroq bor; tunda asfalt jigarrang; skameyka/daraxt/kioshalar yo'l ustida.
+- **Butun shahar ko'cha yoritilishi** — `buildCityLights(roadList)` roads.bin (8844 yo'l, 2342 km) bo'ylab avtomatik: cls1=48 m, cls2=52 m, cls3=80 m, cls4=120 m, cls5=180 m (mobil: ~1.3× siyrak); navbatma-navbat taraf, w/2+1.35 m chetda; bino ichida qo'yilmaydi (treeInBuilding 0.4). 4 ta instanced draw call (pole 5-qirrali ochiq silindr + head + AdditiveBlending Points glow + cls≤3 yo'llarda yerdagi iliq yorug'lik dog'lari, PlaneGeometry y=0.21). `window.CITY_LIGHT_N/GLOW_MAT/HEAD_MAT/POOL_MAT`; kunduz kulrang, tunda iliq, opacity DAYNIGHT ga bog'liq.
+- **Furniture endi yo'lga tushmaydi** — `__LANE_FREE` (bino+yo'l koridor): endi HAMMA kampus yo'llari (injectLanes injeksiya qilingan tor ko'chalar ham) 0.7 m koridori bilan hisobga olinadi — skameyka/savat/kiosk/buta boshqa yo'lga ham tushmaydi. Shahar yo'llari uchun `refitFurnitureNearRoads()` kengaytirildi: endi `BENCH_SET/BIN_SET/KIOSK_SET/BUSH_SET/KIOSK_SIGN_SET` ham `zeroOut` qilinadi (0.8 m koridor), jami 7 turdagi tozalash (daraxt, chiroq, skameyka, savat, kiosk, buta, belgi).
+- **Tunda asfalt salqin-neytral** — `MAT.asphalt.emissive` (0.075, 0.092, 0.118)k (ilgari iliq qahva (0.16, 0.15, 0.13)k), curb ham salqinlandi.
+- Smoke 181/181 (+4); port-check OK; build 1387 KB.
+
 **Hujjat tugadi.** Savol bo'lsa — shu faylni yangi chatga bering va "davom etamiz" deb yozing.
