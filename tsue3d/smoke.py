@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KAMPUS v0.25 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
+"""KAMPUS v0.26 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
 
 Ishlatish:  python3 tsue3d/smoke.py
 Chiqish kodi: 0 = SMOKE PASS, 1 = xato.
@@ -40,7 +40,7 @@ if not html:
     sys.exit(1)
 
 print('== 1) index.html asosiy ==')
-check('DIGITAL TWIN v0.25' in html, 'brand «DIGITAL TWIN v0.25»')
+check('DIGITAL TWIN v0.26' in html, 'brand «DIGITAL TWIN v0.26»')
 check('<title>KAMPUS · TDIU — Toshkent 3D digital twin</title>' in html, 'title')
 check('DIGITAL TWIN v0.15</span>' not in html and 'DIGITAL TWIN v0.14</span>' not in html and 'DIGITAL TWIN v0.7' not in html and 'DIGITAL TWIN v0.11' not in html and 'DIGITAL TWIN v0.12</span>' not in html and 'DIGITAL TWIN v0.13</span>' not in html, 'eski brand yoʻq')
 
@@ -60,7 +60,9 @@ REQUIRED_IDS = ['hud', 'quiz', 'duel', 'season', 'campus', 'checkin', 'toast',
                 'r-mablag', 'r-bilim', 'r-nufuz', 'r-energy', 'hq-lvl',
                 'fac-name', 'campus-name', 'queue', 'q-name', 'q-time', 'q-bar',
                 'q-text', 'q-opts', 'd-text', 'd-opts', 'd-hp-p', 'd-hp-o',
-                'season-list', 'uni-grid', 'checkin-code', 'checkin-go']
+                'season-list', 'uni-grid', 'checkin-code', 'checkin-go',
+                'snd-toggle', 'tour-card', 'tour-name', 'tour-fact', 'tour-meta',
+                'tour-step', 'tour-dots', 'tour-next', 'tour-prev', 'tour-close', 'tour-kicker']
 missing = [i for i in REQUIRED_IDS if f'id="{i}"' not in html]
 check(not missing, f'DOM id\'lar ({len(REQUIRED_IDS)} ta)' + (f' — YETISHMADI: {missing}' if missing else ''))
 
@@ -105,6 +107,11 @@ check('data-v="sayr"' in html, 'nav: Sayr tugmasi')
 check('sayrJoy' in html, 'sayr: joystik DOM')
 check('chorsu:        { r: 220' in html, 'LM_FLY chorsu')
 check('tv_tower:      { r: 760' in html, 'LM_FLY tv_tower')
+check('AudioFX' in html, 'v0.26: WebAudio synth ovoz')
+check('TOUR_STOPS' in html and 'startTour' in html, 'v0.26: sayyohat (audio-gid)')
+check('serviceWorker' in html and '/sw.js' in html, 'v0.26: SW registratsiyasi')
+check('data-v="tour"' in html, 'v0.26: nav Sayyohat tugmasi')
+check('manifest.webmanifest' in html, 'v0.26: manifest link')
 
 print('== 2) inline JSON bloklari ==')
 campus = inline_json('window.CAMPUS = ')
@@ -185,13 +192,31 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/{path}', timeout=10) as r:
             return r.status, r.read()
     st, body = get('index.html')
-    check(st == 200 and b'DIGITAL TWIN v0.25' in body, 'index.html 200 + brand')
+    check(st == 200 and b'DIGITAL TWIN v0.26' in body, 'index.html 200 + brand')
     st, _ = get('data/roads.bin')
     check(st == 200, 'data/roads.bin 200')
     for k in dist['districts']:
         st, body = get(f'data/d_{k}.bin')
         check(st == 200 and len(body) == dist['districts'][k]['bytes'], f'data/d_{k}.bin 200 + size')
     httpd.shutdown()
+
+print('== 4b) PWA (v0.26) ==')
+pwa_path = os.path.join(APP, 'manifest.webmanifest')
+check(os.path.exists(pwa_path), 'manifest.webmanifest mavjud')
+if os.path.exists(pwa_path):
+    mfest = json.load(open(pwa_path, encoding='utf-8'))
+    check(mfest.get('display') == 'standalone', 'manifest: standalone display')
+    check(mfest.get('theme_color') == '#0b1220', 'manifest: theme_color')
+    check(any(i.get('sizes') == '512x512' for i in mfest.get('icons', [])), 'manifest: 512x512 icon')
+sw_path = os.path.join(APP, 'sw.js')
+check(os.path.exists(sw_path), 'sw.js mavjud')
+if os.path.exists(sw_path):
+    sw = open(sw_path, encoding='utf-8').read()
+    check('kampus-v0.26.0' in sw, 'sw.js: cache versiyasi v0.26.0')
+    check('/data/' in sw, 'sw.js: immutable data cache')
+for icon in ['assets/icon-192.png', 'assets/icon-512.png', 'assets/apple-touch-icon.png']:
+    p = os.path.join(APP, icon)
+    check(os.path.exists(p) and os.path.getsize(p) > 1000, f'{icon} mavjud (>1 KB)')
 
 print('== 5) vercel.json + api/ ==')
 vj = json.load(open(os.path.join(APP, 'vercel.json'), encoding='utf-8'))
