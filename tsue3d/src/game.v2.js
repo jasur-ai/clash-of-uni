@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.23 "LANDMARKLARNI SAYQALLASH"
+   KAMPUS: TDIU — v0.24 "LANDMARKLARNI SAYQALLASH 2"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -24,6 +24,10 @@
      minoralar), Humo Arena past ellips gumbaz (~23 m) + old maydon, teleminora podi —
      ochiq krem + geksagonal cribbage (turkuaz/navy), TDIU bosh binosi — ko'k shisha +
      pushti-qahva qovurg'alar + to'q jigarrang yoysimon soyabon
+   • v0.24 (sayqallash, 2-bosqich): Chorsu — oq yoy ramkalar + 20 meridian qovurg'a
+     gumbazi + gulli naqshli gumbaz teksturasi; TDIU bosh binosi — soyabon bronza-shampan
+     metall, yozuvlar to'g'ridan-to'g'ri yuzaga (shaffof fon); Nest One — vertikal
+     oq qovurg'ali yorug' plita (nestLightTexF)
    ===================================================================== */
 'use strict';
 
@@ -692,8 +696,9 @@ function v7TextPlane(text, w, h, bg, fg, rotY) {
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
+  const transparent = /rgba?\([^)]*,\s*0(\.0+)?\s*\)$/.test(bg || '');
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-    new THREE.MeshLambertMaterial({ map: t, emissive: 0x3a3128 }));
+    new THREE.MeshLambertMaterial({ map: t, emissive: 0x3a3128, transparent, depthWrite: !transparent }));
   m.rotation.y = rotY;
   return m;
 }
@@ -798,23 +803,48 @@ function humoLogoTex() {
 
 /** Chorsu gumbazi — moviy mozaika va oq qovurg'alar */
 function chorsuDomeTex() {
+  /* Chorsu asosiy gumbazi (foto: new-east-archive / gazeta.uz, 2026):
+     firuza fon, oq qovurg'alar, katta gulli naqsh — krem aylanish + to'q ko'k romblar */
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
   const c = cv.getContext('2d');
   const g = c.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0, '#6dd3c9'); g.addColorStop(0.45, '#35a99f'); g.addColorStop(1, '#176f79');
+  g.addColorStop(0, '#5fc6bb'); g.addColorStop(0.4, '#2fa294'); g.addColorStop(0.85, '#1d7d84'); g.addColorStop(1, '#155e6c');
   c.fillStyle = g; c.fillRect(0, 0, 1024, 512);
-  for (let x = 0; x < 1024; x += 64) {                  // vertikal oq qovurg'alar
-    c.fillStyle = 'rgba(242,244,224,0.9)'; c.fillRect(x, 0, 8, 512);
-    c.fillStyle = 'rgba(15,75,84,0.52)'; c.fillRect(x + 8, 0, 5, 512);
+  /* vertikal qovurg'alar (tor, yorqin) */
+  for (let x = 0; x <= 1024; x += 64) {
+    c.fillStyle = 'rgba(246,244,228,0.95)'; c.fillRect(x - 3, 0, 7, 512);
+    c.fillStyle = 'rgba(12,64,76,0.65)'; c.fillRect(x + 4, 0, 4, 512);
   }
-  for (let y = 34; y < 512; y += 46) {                  // kichik mozaika qatorlari
-    for (let x = 0; x < 1024; x += 46) {
-      c.strokeStyle = (x + y) % 138 ? 'rgba(13,79,104,0.38)' : 'rgba(241,235,194,0.72)';
-      c.lineWidth = 2;
-      c.beginPath(); c.moveTo(x, y); c.lineTo(x + 23, y + 18); c.lineTo(x + 46, y); c.stroke();
+  /* katta gulli medalyonlar — har qovurg'a oralig'ida */
+  for (let k = 0; k < 16; k++) {
+    const x = k * 64 + 32, y = 300;
+    /* krem gulbarglar — 6 ta yoy */
+    c.strokeStyle = 'rgba(243,238,214,0.9)'; c.lineWidth = 6;
+    for (const [rx, ry] of [[26, 64], [46, 110]]) {
+      c.beginPath();
+      c.moveTo(x - rx, y);
+      c.quadraticCurveTo(x, y - ry, x + rx, y);
+      c.stroke();
     }
+    c.beginPath();
+    c.moveTo(x - 14, y + 66);
+    c.quadraticCurveTo(x, y + 96, x + 14, y + 66);
+    c.stroke();
+    /* to'q ko'k romb o'rtada */
+    c.fillStyle = 'rgba(22,48,88,0.9)';
+    c.beginPath();
+    c.moveTo(x, y - 30); c.lineTo(x + 15, y); c.lineTo(x, y + 30); c.lineTo(x - 15, y);
+    c.closePath(); c.fill();
+    c.fillStyle = 'rgba(243,238,214,0.75)';
+    c.beginPath(); c.arc(x, y, 5.5, 0, Math.PI * 2); c.fill();
   }
-  c.fillStyle = 'rgba(235,229,181,0.32)'; c.fillRect(0, 430, 1024, 28);
+  /* pastki chegara — firuza/navi lentta */
+  c.fillStyle = 'rgba(20,44,84,0.85)'; c.fillRect(0, 452, 1024, 60);
+  c.fillStyle = 'rgba(243,238,214,0.85)'; c.fillRect(0, 452, 1024, 5);
+  for (let x = 0; x < 1024; x += 64) {                  // cheksiz naqsh
+    c.fillStyle = 'rgba(243,238,214,0.9)';
+    c.beginPath(); c.moveTo(x + 32, 462); c.lineTo(x + 48, 482); c.lineTo(x + 32, 502); c.lineTo(x + 16, 482); c.closePath(); c.fill();
+  }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   return t;
@@ -908,7 +938,7 @@ function v7_tdiuMain(b, ctx) {
 
   /* soyabon: HAQIQIY rasm — yoysimon TO'Q JIGARRANG kirish fasadi */
   const cang = new THREE.Group();
-  const beige = new THREE.MeshPhongMaterial({ color: 0x6f4a33, emissive: 0x1c100a, shininess: 30, side: THREE.DoubleSide });
+  const beige = new THREE.MeshPhongMaterial({ color: 0x9a8054, emissive: 0x241a0e, shininess: 62, specular: 0xd8c49a, side: THREE.DoubleSide });
   const darkWood = new THREE.MeshLambertMaterial({ color: 0x241811, side: THREE.DoubleSide });
   const fascia = new THREE.Mesh(new THREE.CylinderGeometry(12.5, 12.5, 2.35, 48, 1, true, 0, Math.PI), beige);
   fascia.scale.set(1.18, 1, 0.46);
@@ -929,10 +959,10 @@ function v7_tdiuMain(b, ctx) {
 
   /* yozuvlar: chap UZ, o‘ng EN + markaziy TDIU roundeli */
   const rotY = Math.atan2(fx, fz);
-  const leftPlate = v7TextPlane('TOSHKENT DAVLAT IQTISODIYOT UNIVERSITETI', 11.4, 1.55, 'rgba(216,208,189,0.98)', '#514632', rotY - 0.23);
+  const leftPlate = v7TextPlane('TOSHKENT DAVLAT IQTISODIYOT UNIVERSITETI', 11.4, 1.55, 'rgba(154,128,84,0)', '#2e2013', rotY - 0.23);
   leftPlate.position.set(tx + ax * -8.7 + fx * (pz0 + 10.35), 9.05, tz + az * -8.7 + fz * (pz0 + 10.35));
   g.add(leftPlate);
-  const rightPlate = v7TextPlane('TASHKENT STATE UNIVERSITY OF ECONOMICS', 11.4, 1.55, 'rgba(216,208,189,0.98)', '#514632', rotY + 0.23);
+  const rightPlate = v7TextPlane('TASHKENT STATE UNIVERSITY OF ECONOMICS', 11.4, 1.55, 'rgba(154,128,84,0)', '#2e2013', rotY + 0.23);
   rightPlate.position.set(tx + ax * 8.7 + fx * (pz0 + 10.35), 9.05, tz + az * 8.7 + fz * (pz0 + 10.35));
   g.add(rightPlate);
   const badge = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 4.0),
@@ -2570,13 +2600,35 @@ function buildChorsu(g) {
   const drum = new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 12, 16, 1, true),
     new THREE.MeshLambertMaterial({ color: 0xe7ddc9, side: THREE.DoubleSide }));
   drum.position.y = 6; g.add(drum);
-  /* kemerli galereya: 16 ta tokcha */
+  /* kemerli galereya: 16 ta tokcha + OQ BETON KEMER RAMALARI (foto: gazeta.uz) */
+  const archGeos = [];
+  const archMat = new THREE.MeshLambertMaterial({ color: 0xf3efe2 });
   for (let i = 0; i < 16; i++) {
     const a = i / 16 * Math.PI * 2;
     const op = new THREE.Mesh(new THREE.BoxGeometry(4.2, 7, 0.8),
       new THREE.MeshLambertMaterial({ color: 0x5c5348 }));
     op.position.set(Math.sin(a) * 34.2, 6, Math.cos(a) * 34.2);
     op.rotation.y = a; g.add(op);
+    /* qalin oq yoy — yerdan yoy qilib yuqoriga */
+    const ag = new THREE.TorusGeometry(4.6, 0.85, 8, 20, Math.PI);
+    ag.rotateZ(0);                                  // XY tekislikda yoy
+    const mm = new THREE.Matrix4().makeRotationY(a);
+    ag.applyMatrix4(mm);
+    archGeos.push(ag);
+  }
+  /* oq yoylarni bitta geometriyaga birlashtiramiz (poydevor bilan) */
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2;
+    const arch = archGeos[i];
+    const m = new THREE.Mesh(arch, archMat);
+    m.position.set(Math.sin(a) * 34.1, 0.9, Math.cos(a) * 34.1);
+    g.add(m);
+    /* yoy uchlari oldidagi oyoqlar */
+    for (const s of [-1, 1]) {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.2, 1.7), archMat);
+      foot.position.set(Math.sin(a) * 34.1 + Math.cos(a) * s * 4.6, 1.1, Math.cos(a) * 34.1 - Math.sin(a) * s * 4.6);
+      foot.rotation.y = a; g.add(foot);
+    }
   }
   const band = new THREE.Mesh(new THREE.CylinderGeometry(34.6, 34.6, 1.4, 16, 1, true), new THREE.MeshPhongMaterial({ color: 0x168e9e, emissive: 0x062a30, side: THREE.DoubleSide }));
   band.position.y = 12.6; g.add(band);
@@ -2584,6 +2636,18 @@ function buildChorsu(g) {
   /* 3) gumbaz — ~80 m diametr, ~30 m balandlik (Grokipedia/visittashkent.uz, 2026) */
   const dome = new THREE.Mesh(new THREE.SphereGeometry(40, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), azure);
   dome.scale.y = 0.42; dome.position.y = 13.2; g.add(dome);
+  /* gumbaz yuzidagi qovurg'alar — 20 ta meridian (foto: gazeta.uz) */
+  const ribPts = [];
+  for (let ri = 0; ri <= 14; ri++) {
+    const aa = ri / 14 * Math.PI / 2;
+    ribPts.push(new THREE.Vector3(Math.sin(aa) * 40.25, 13.2 + Math.cos(aa) * 40.25 * 0.42, 0));
+  }
+  const ribCurve = new THREE.CatmullRomCurve3(ribPts);
+  const ribGeo = new THREE.TubeGeometry(ribCurve, 16, 0.34, 5, false);
+  const ribGeos = [];
+  for (let k = 0; k < 20; k++) ribGeos.push(ribGeo.clone().applyMatrix4(new THREE.Matrix4().makeRotationY(k / 20 * Math.PI * 2)));
+  const ribsAll = mergeGeos(ribGeos);
+  if (ribsAll) g.add(new THREE.Mesh(ribsAll, new THREE.MeshLambertMaterial({ color: 0xe9e4d2 })));
 
   /* 4) tepa chiroq (lantern) */
   const lan = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 6.2, 5, 12), stone);
@@ -2872,6 +2936,27 @@ function towerGlassTex() {
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
+/* Nest One: yorug' qovurg'ali shisha (foto: Özgüven/skyscrapercity render) — vertikal oq qovurg'alar */
+function nestLightTexF() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#20262c'; c.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 21) {
+    const g0 = c.createLinearGradient(0, y, 0, y + 19);
+    g0.addColorStop(0, '#6d8899'); g0.addColorStop(0.3, '#3c5566'); g0.addColorStop(0.65, '#2b3f4d'); g0.addColorStop(1, '#1f2c36');
+    c.fillStyle = g0; c.fillRect(0, y, 256, 19);
+  }
+  /* vertikal oq qovurg'alar — Nest One'ning eng taniladigan belgisi */
+  for (let x = 0; x < 256; x += 32) {
+    const gf = c.createLinearGradient(x, 0, x + 14, 0);
+    gf.addColorStop(0, '#8a939a'); gf.addColorStop(0.45, '#e9edf0'); gf.addColorStop(0.55, '#f4f7f9'); gf.addColorStop(0.75, '#c5ccd2'); gf.addColorStop(1, '#6d767d');
+    c.fillStyle = gf; c.fillRect(x, 0, 14, 256);
+    c.fillStyle = 'rgba(10,16,22,0.55)'; c.fillRect(x + 12, 0, 3, 256);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
 function buildTashkentCity(g) {
   /* Tashkent City — biznes markaz: 3 shisha minora, mall atrium, Nest One, favvora maydoni */
   const stoneBase = new THREE.MeshLambertMaterial({ color: 0xcfd4d9 });
@@ -2937,7 +3022,7 @@ function buildTashkentCity(g) {
      (Wikipedia: Nest One; CTBUH; Özgüven mimarlik; SkyscraperCity).
      Podiym 34 m → pastki plita (zinapoya) 201 m → yuqori plita tomi 231 m →
      texnika qavati 242 m → 24 m antennali igna → cho'qqi ≈ 266.5 m. */
-  const nestTexL = baseGlassTex.clone(); nestTexL.needsUpdate = true; nestTexL.repeat.set(5, 24);
+  const nestTexL = nestLightTexF(); nestTexL.repeat.set(3, 28);
   const nestTexD = baseGlassTex.clone(); nestTexD.needsUpdate = true; nestTexD.repeat.set(4, 28);
   const nestLight = new THREE.MeshPhongMaterial({ map: nestTexL, color: 0xb9c3c9, emissive: 0x0c171d, shininess: 50, specular: 0xd8e8ee });
   const nestDark = new THREE.MeshPhongMaterial({ map: nestTexD, color: 0x46545e, emissive: 0x050a0f, shininess: 30, specular: 0x93acb8 });

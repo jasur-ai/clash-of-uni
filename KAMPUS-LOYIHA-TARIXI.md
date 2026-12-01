@@ -1013,4 +1013,10 @@ build/campuses.json             109 811 B   (202 bino, 356 yo'l, 64 maydon)
 - **TDIU bosh binosi** — fasad: ko'k shisha devor + pushti-qahva vertikal qovurg'alar (har 3 m ga 3 dona, 1 qavat = 3.4 m modul), yuqori karniz chizig'i, pushti-kulrang podiym paneli; kirish soyaboni TO'Q JIGARRANG yoysimon (ilgari bej edi) — Wikimedia Commons (2024-06) fotosiga asosan.
 - Versiya 0.22.0 → 0.23.0 (port-check/smoke/brand bir xilda). Build: 1361 KB; smoke 162/162; port-check OK.
 
+**v0.24 (foto-asosida landmark sayqallash, 2-bosqich, 2026-12-01):**
+- **Chorsu** — 16 ta OQ BETON KEMER ramka (TorusGeometry yoylar, ilgari qorong'i quti shaklidagi «tokcha»lar edi — foto: new-east-archive / gazeta.uz); gumbaz yuzida 20 ta meridian qovurg'a (TubeGeometry); gumbaz teksturasi gulli naqsh (krem aylanish + to'q ko'k romb + pastki navi lentta) — fotoga mos.
+- **TDIU bosh binosi** — soyabon bronza-shampan metall (0x9a8054; ikki foto bo'yicha: alacakaranlikda jigarrang, quyoshda shampan); «TOSHKENT DAVLAT…» / «TASHKENT STATE…» yozuvlari shaffof fonli yuzaga to'g'ridan-to'g'ri (v7TextPlane transparent qo'llab-quvvatlaydi).
+- **Nest One** — yorug' plita endi vertikal oq qovurg'ali teksturali (`nestLightTexF`), 3×28 repeat — render/fotolardagi «oq vertikal fin» ko'rinishi.
+- Build 1365 KB; smoke 162/162; port-check OK.
+
 **Hujjat tugadi.** Savol bo'lsa — shu faylni yangi chatga bering va "davom etamiz" deb yozing.
