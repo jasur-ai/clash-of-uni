@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>P3.11 — 6 material atlas sinovi</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+/* P3.11 qabul sinovi: bitta PNG atlasdan 6 materialni BITTA kadrda ko'rsatamiz.
+   3 ustun × 2 qator kvadrat; har kvadrat o'z katagini namunalaydi (NEAREST emas —
+   REPEAT bilan 4×4 takror, naqsh ko'rinadi). O'lchov Python tomonda pikseldan olinadi. */
+(function () {
+  'use strict';
+  const cv = document.getElementById('c');
+  const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+  if (!gl) { window.__ATLAS_XATO = 'webgl2 yo\'q'; return; }
+
+  const VS = `#version 300 es
+in vec2 aPos;      /* 0..1 kvadrat */
+in vec2 aJoy;      /* kvadratning ekrandagi boshi (NDC 0..1) */
+in vec2 aKvOlcham; /* kvadratning ekrandagi o'lchami */
+in vec2 aKatak;    /* katakning uv boshi */
+in vec2 aOlcham;   /* katakning uv o'lchami */
+out vec2 vUV;
+void main(){
+  vec2 p = aJoy + aPos * aKvOlcham;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+  vUV = aKatak + aPos * aOlcham;
+}`;
+  const FS = `#version 300 es
+precision highp float;
+in vec2 vUV;
+uniform sampler2D uAtlas;
+uniform vec3 uYorug;
+out vec4 outColor;
+void main(){
+  vec3 c = texture(uAtlas, vUV).rgb;
+  float ndl = 0.72 + 0.28 * uYorug.z;
+  outColor = vec4(c * ndl, 1.0);
+}`;
+
+  function sh(t, src) {
+    const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+
+  const KATAKLAR = [
+    ['fasad', 0, 1], ['tom', 1, 1], ['shisha', 2, 1],
+    ['beton', 0, 0], ['metall', 1, 0], ['yashillik', 2, 0]
+  ];
+
+  const pos = [], joy = [], kvolc = [], kat = [], olc = [], idx = [];
+  for (let i = 0; i < 6; i++) {
+    const gx = i % 3, gy = Math.floor(i / 3);
+    const b = i * 4;
+    /* 3 ustun × 2 qator ekran; kichik chekka (0.02) bilan */
+    const jx = gx / 3 + 0.015, jy = 1 - (gy + 1) / 2 + 0.015;
+    const kw = 1 / 3 - 0.03, kh = 1 / 2 - 0.03;
+    pos.push(0, 0, 1, 0, 1, 1, 0, 1);
+    for (let k = 0; k < 4; k++) {
+      joy.push(jx, jy); kvolc.push(kw, kh);
+      kat.push(gx / 3, gy / 2); olc.push(1 / 3, 1 / 2);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  function attr(loc, data, n) {
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0);
+  }
+  attr(gl.getAttribLocation(prog, 'aPos'), pos, 2);
+  attr(gl.getAttribLocation(prog, 'aJoy'), joy, 2);
+  attr(gl.getAttribLocation(prog, 'aKvOlcham'), kvolc, 2);
+  attr(gl.getAttribLocation(prog, 'aKatak'), kat, 2);
+  attr(gl.getAttribLocation(prog, 'aOlcham'), olc, 2);
+  const ib = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+                new Uint8Array([255, 0, 255, 255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const img = new Image();
+  img.onload = () => {
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    window.__ATLAS_OLCHAM = [img.width, img.height];
+
+    function chiz() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cv.width = Math.round(innerWidth * dpr);
+      cv.height = Math.round(innerHeight * dpr);
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.clearColor(0.06, 0.06, 0.07, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(prog);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uAtlas'), 0);
+      gl.uniform3f(gl.getUniformLocation(prog, 'uYorug'), 0.35, 0.55, 0.76);
+      gl.bindVertexArray(vao);
+      gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
+      gl.bindVertexArray(null);
+      window.__ATLAS_TAYYOR = true;
+    }
+    chiz();
+    addEventListener('resize', chiz);
+  };
+  img.onerror = () => { window.__ATLAS_XATO = 'atlas yuklanmadi'; };
+  img.src = '../out/materials_atlas.png';
+
+  window.__ATLAS = () => ({ tayyor: !!window.__ATLAS_TAYYOR, olcham: window.__ATLAS_OLCHAM,
+                            xato: window.__ATLAS_XATO || null,
+                            materiallar: KATAKLAR.map(k => k[0]) });
+})();
+</script>
+</body>
+</html>
