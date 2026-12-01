@@ -1006,4 +1006,11 @@ build/campuses.json             109 811 B   (202 bino, 356 yo'l, 64 maydon)
 4. TDIU interyerlarini yanada boyitish (mebellar, eshiklar, lift/zamburugʻ joyi, qavat boʻyicha Navigator).
 5. `README.md` v0.5’ga yangilandi; `KAMPUS-LOYIHA-TARIXI.md` shu boʻlim bilan toʻldi.
 
+**v0.23 (foto-asosida landmark sayqallash, 2026-12-01):**
+- **Magic City qayta yozildi** — donjonga kulrang kubl-tosh (mcStoneTex) korpus + qumtosh trim; uch kemerli trellis darvoza (mcGateTex: markaziy katta kemer, ikki yon kichik), diamond friz lenti; ko'k-kulrang kubik tosh curtain-wall + qumtosh tishlar; ko'k kemerli eshiklar; old tomonda ko'l + ko'prik + 11 ta fontan stabasi; belvedere ustida 2 mitti yelkali minora; eng baland nuqta ≈60 m (asosiy shpich) — stantours.uz / dreamstime / tripadvisor fotolariga asosan. Charxpalak olib tashlandi (fotolarda tasdiqlanmadi — fayr-land joyi + ko'l bilan almashtirildi, hoshiyali manzara).
+- **Humo Arena** — sayoz ellips gumbaz (~23 m eng yuqori nuqta, ilgari ~35 m edi), LED halqa 13.8 m; kirish oldidagi keng ploshadka; foto: iticket.uz/Humo Arena venue (2019).
+- **Toshkent TV minorasi** — kuzatuv zali (baraban) endi ochiq krem + geksagonal «cribbage» lenta (turkuaz/to'q ko'k ikkita rang, Wikimedia foto), ilgari butun yuzasi qorong'i diagonal panjarali edi.
+- **TDIU bosh binosi** — fasad: ko'k shisha devor + pushti-qahva vertikal qovurg'alar (har 3 m ga 3 dona, 1 qavat = 3.4 m modul), yuqori karniz chizig'i, pushti-kulrang podiym paneli; kirish soyaboni TO'Q JIGARRANG yoysimon (ilgari bej edi) — Wikimedia Commons (2024-06) fotosiga asosan.
+- Versiya 0.22.0 → 0.23.0 (port-check/smoke/brand bir xilda). Build: 1361 KB; smoke 162/162; port-check OK.
+
 **Hujjat tugadi.** Savol bo'lsa — shu faylni yangi chatga bering va "davom etamiz" deb yozing.
