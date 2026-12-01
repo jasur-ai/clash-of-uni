@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.26 "KENGROQ DEVELPMENT" (PWA + sayyohat + ovoz)
+   KAMPUS: TDIU — v0.27 "SHAHAR CHIROQLARI + YO'L TOZALIGI"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -28,6 +28,9 @@
      gumbazi + gulli naqshli gumbaz teksturasi; TDIU bosh binosi — soyabon bronza-shampan
      metall, yozuvlar to'g'ridan-to'g'ri yuzaga (shaffof fon); Nest One — vertikal
      oq qovurg'ali yorug' plita (nestLightTexF)
+   • v0.27 (yo'l tozaligi): butun shahar bo'ylab ko'cha chiroqlari (roads.bin bo'ylab) · furniture
+     endi hamma yo'l koridorini yashilmaydi — skameyka/buta/kiosk yo'lga tushmaydi ·
+     tunda asfalt salqin-neytral (jigarrang emas)
    • v0.26 (kengroq dev): PWA (manifest + sw.js) · landmark sayyohati (audio-gid) · WebAudio synth ovoz · 6-tab nav
    • v0.25 (sayqallash, 3-bosqich): Humo Arena — ochiq kolonada + sahn deкка + vertikal
      tikuvli kumush shell + janubiy vent panjara + sahnga keng zinapoya, logo chapda /
@@ -349,8 +352,8 @@ function applyDayNight(hourOverride) {
   try {
     if (typeof MAT === 'object' && MAT.asphalt) {
       const k = night;
-      MAT.asphalt.emissive.setRGB(0.16 * k, 0.15 * k, 0.13 * k);
-      if (MAT.curb) MAT.curb.emissive.setRGB(0.10 * k, 0.10 * k, 0.09 * k);
+      MAT.asphalt.emissive.setRGB(0.075 * k, 0.092 * k, 0.118 * k);   // salqin-neytral (jigarrang emas)
+      if (MAT.curb) MAT.curb.emissive.setRGB(0.065 * k, 0.072 * k, 0.082 * k);
     }
   } catch (e) {}
   try {
@@ -359,6 +362,12 @@ function applyDayNight(hourOverride) {
     if (window.STREET_HEAD_MAT) {
       const k = night;
       window.STREET_HEAD_MAT.color.setRGB(0.60 + 0.40 * k, 0.60 + 0.36 * k, 0.57 + 0.20 * k);
+    }
+    if (window.CITY_GLOW_MAT) window.CITY_GLOW_MAT.opacity = night * 0.88 + dusk * 0.2;
+    if (window.CITY_POOL_MAT) window.CITY_POOL_MAT.opacity = night * 0.40 + dusk * 0.09;
+    if (window.CITY_HEAD_MAT) {
+      const k = night + dusk * 0.45;
+      window.CITY_HEAD_MAT.color.setRGB(0.54 + 0.46 * k, 0.55 + 0.40 * k, 0.52 + 0.24 * k);
     }
   } catch (e) {}
   dnUI();
@@ -1479,7 +1488,13 @@ function segIntersect(a1, a2, b1, b2) {
     }
   }
   window.LANES = total;
-  window.__LANE_FREE = free;
+  /* v0.27 — furniture endi HAMMA kampus yo'li koridorini hisobga oladi
+     (ilgari faqat bino boxlari; shu sabab skameyka/buta boshqa yo'lga tushardi) */
+  const allRoads = [];
+  for (const cp of CPS) for (const rd of (cp.roads || [])) allRoads.push(rd);
+  const campusRoadNear = __segGridNearFactory(allRoads, () => 0.7);
+  window.__LANE_FREE = (x, z, pad) => free(x, z, pad === undefined ? 5 : pad) && !campusRoadNear(x, z);
+  window.__CAMPUS_ROAD_NEAR = campusRoadNear;
 })();
 
 function computeCrossings() {
@@ -2206,7 +2221,8 @@ window.refitFurnitureNearRoads = function () {
   if (!roads || !roads.length) return;
   const nearTree = __segGridNearFactory(roads, () => 2.1);
   const nearLamp = __segGridNearFactory(roads, rd => ((rd.cls || 5) <= 3 ? 1.2 : 0.6));
-  let cutT = 0, cutL = 0;
+  const nearProp = __segGridNearFactory(roads, () => 0.8);   // skameyka/savat/kiosk/buta yo'l koridorida qolmasin
+  let cutT = 0, cutL = 0, cutB = 0, cutN = 0, cutKiosk = 0, cutBush = 0, cutSign = 0;
   const zeroOut = (set, near, padless) => {
     if (!set || !set.meshes || !set.data) return 0;
     let cut = 0;
@@ -2222,10 +2238,131 @@ window.refitFurnitureNearRoads = function () {
   };
   cutT = zeroOut(window.EXTRA_TREE_SET, nearTree);
   cutL = zeroOut(window.EXTRA_LAMP_SET, nearLamp);
+  cutB = zeroOut(window.BENCH_SET, nearProp);
+  cutN = zeroOut(window.BIN_SET, nearProp);
+  cutKiosk = zeroOut(window.KIOSK_SET, nearProp);
+  cutBush = zeroOut(window.BUSH_SET, nearProp);
+  cutSign = zeroOut(window.KIOSK_SIGN_SET, nearProp);
   window.EXTRA_TREES_CUT_ROADS = cutT;
   window.EXTRA_LAMPS_CUT_ROADS = cutL;
-  if (cutT || cutL) console.log('yo\'l koridoridan tozalandi — daraxt:', cutT, 'chiroq:', cutL);
+  window.BENCH_CUT_ROADS = cutB; window.BIN_CUT_ROADS = cutN; window.KIOSK_CUT_ROADS = cutKiosk;
+  window.BUSH_CUT_ROADS = cutBush; window.SIGN_CUT_ROADS = cutSign;
+  if (cutB) { window.BENCH_N = Math.max(0, (window.BENCH_N || 0) - cutB); }
+  if (cutN) { window.BIN_N = Math.max(0, (window.BIN_N || 0) - cutN); }
+  if (cutKiosk) { window.KIOSK_N = Math.max(0, (window.KIOSK_N || 0) - cutKiosk); }
+  const tot = cutT + cutL + cutB + cutN + cutKiosk + cutBush + cutSign;
+  if (tot) console.log('yo\'l koridoridan tozalandi — daraxt:', cutT, 'chiroq:', cutL, 'skameyka:', cutB, 'savat:', cutN, 'kiosk:', cutKiosk, 'buta:', cutBush, 'belgi:', cutSign);
 };
+/* v0.27 — SHAHAR KO'CHA CHIROQLARI: roads.bin bo'ylab avtomatik qator.
+   Kampusda alohida (quyosh paneli bilan) chiroq bor; endi shahar magistrallari
+   ham tunda yoritiladi: har yo'l bo'ylab 48–180 m qadam, navbatma-navbat taraf.
+   Draw call: 4 (pole / head / glow / pool) — hammasi instanced. */
+function buildCityLights(roadList) {
+  if (!roadList || !roadList.length) return;
+  if (window.CITY_LIGHT_N) return;   // bir marta
+  const SPACING = { 1: 48, 2: 52, 3: 80, 4: 120, 5: 180 };
+  const SPACING_M = { 1: 56, 2: 64, 3: 104, 4: 170, 5: 240 };
+  const table = IS_MOBILE ? SPACING_M : SPACING;
+  const spots = [];   // [x, z, cls]
+  for (const rd of roadList) {
+    const spacing = table[rd.cls] || 180;
+    if (spacing > 400) continue;
+    const pts = rd.pts || []; if (pts.length < 2) continue;
+    const w = rd.w || 8;
+    const off = w / 2 + 1.35;
+    let acc = spacing * 0.55, side = 1;
+    for (let i = 1; i < pts.length; i++) {
+      let sx = pts[i - 1][0], sz = pts[i - 1][1];
+      const ex = pts[i][0], ez = pts[i][1];
+      const segL = Math.hypot(ex - sx, ez - sz);
+      if (segL < 1) continue;
+      const dx = (ex - sx) / segL, dz = (ez - sz) / segL;
+      const nx = dz, nz = -dx;   // o'ng normal
+      let t = acc;
+      while (t < segL) {
+        const x = sx + dx * t + nx * off * side, z = sz + dz * t + nz * off * side;
+        side = -side;
+        if (!treeInBuilding(x, z, 0.4)) spots.push([x, z, rd.cls || 5]);
+        t += spacing;
+      }
+      acc = t - segL;   // keyingi segmentga qoldiq masofa (0 ≤ acc < spacing)
+    }
+  }
+  if (!spots.length) return;
+  const N = spots.length;
+  const dark = new THREE.MeshLambertMaterial({ color: 0x363c44 });
+  const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.10, 0.16, 6.6, 5, 1, true), dark, N);
+  const headMat = new THREE.MeshBasicMaterial({ color: 0x8a8d86 });
+  const head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.16, 0.34), headMat, N);
+  const o = new THREE.Object3D();
+  const glowPos = new Float32Array(N * 3);
+  const poolIdx = [];
+  for (let i = 0; i < N; i++) {
+    const [x, z, cls] = spots[i];
+    o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
+    o.position.set(x, 3.3, z); o.updateMatrix(); pole.setMatrixAt(i, o.matrix);
+    o.position.set(x, 6.58, z); o.updateMatrix(); head.setMatrixAt(i, o.matrix);
+    glowPos[i * 3] = x; glowPos[i * 3 + 1] = 6.34; glowPos[i * 3 + 2] = z;
+    if (cls <= 3) poolIdx.push(i);
+  }
+  pole.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = true;
+  pole.castShadow = head.castShadow = false;
+  pole.frustumCulled = head.frustumCulled = false;
+  world.add(pole, head);
+
+  /* glow — additive points (kampusdagi kabi) */
+  const gv = new THREE.BufferGeometry();
+  gv.setAttribute('position', new THREE.BufferAttribute(glowPos, 3));
+  const gc = document.createElement('canvas'); gc.width = gc.height = 64;
+  const gx = gc.getContext('2d');
+  const rg = gx.createRadialGradient(32, 32, 1, 32, 32, 31);
+  rg.addColorStop(0, 'rgba(255,238,196,1)');
+  rg.addColorStop(0.4, 'rgba(255,222,150,0.5)');
+  rg.addColorStop(1, 'rgba(255,205,120,0)');
+  gx.fillStyle = rg; gx.fillRect(0, 0, 64, 64);
+  const gtex = new THREE.CanvasTexture(gc);
+  const glowMat = new THREE.PointsMaterial({ size: 15, map: gtex, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: 0, sizeAttenuation: false, color: 0xffe2b0 });
+  const glow = new THREE.Points(gv, glowMat);
+  glow.frustumCulled = false; glow.renderOrder = 2;
+  scene.add(glow);
+
+  /* yorug'lik dog'lari — faqat katta yo'llarda, yerda iliq ellips */
+  let pool = null;
+  if (poolIdx.length) {
+    const pc = document.createElement('canvas'); pc.width = pc.height = 64;
+    const px2 = pc.getContext('2d');
+    const rg2 = px2.createRadialGradient(32, 32, 2, 32, 32, 31);
+    rg2.addColorStop(0, 'rgba(255,226,160,0.85)');
+    rg2.addColorStop(0.55, 'rgba(255,214,140,0.28)');
+    rg2.addColorStop(1, 'rgba(255,205,120,0)');
+    px2.fillStyle = rg2; px2.fillRect(0, 0, 64, 64);
+    const ptex = new THREE.CanvasTexture(pc);
+    const poolMat = new THREE.MeshBasicMaterial({ map: ptex, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, opacity: 0, color: 0xffdf9e });
+    const poolGeo = new THREE.PlaneGeometry(11, 11);
+    poolGeo.rotateX(-Math.PI / 2);
+    pool = new THREE.InstancedMesh(poolGeo, poolMat, poolIdx.length);
+    const o2 = new THREE.Object3D();
+    for (let k = 0; k < poolIdx.length; k++) {
+      const [x, z] = spots[poolIdx[k]];
+      o2.position.set(x, 0.21, z); o2.rotation.set(0, 0, 0); o2.scale.set(1, 1, 1);
+      o2.updateMatrix(); pool.setMatrixAt(k, o2.matrix);
+    }
+    pool.instanceMatrix.needsUpdate = true;
+    pool.frustumCulled = false;
+    pool.renderOrder = 1;
+    world.add(pool);
+    window.CITY_POOL_MAT = poolMat;
+  }
+  window.CITY_HEAD_MAT = headMat;
+  window.CITY_GLOW_MAT = glowMat;
+  window.CITY_LIGHT_N = N;
+  /* keyingi applyDayNight chaqirig'ida yonsin */
+  try { if (typeof applyDayNight === 'function') setTimeout(() => applyDayNight(DAYNIGHT.hour), 2500); } catch (e) {}
+  console.log('shahar chiroqlari:', N);
+}
+
 async function buildDistrictRoads() {
   const R = window.DISTRICT_ROADS;
   if (!R) return;
@@ -2289,6 +2426,7 @@ async function buildDistrictRoads() {
      chiroq = arterialda w/2 + 1.2 m, lokal yo'llarda w/2 + 0.6 m. */
   window.ALL_CITY_ROADS = roadList;
   if (window.refitFurnitureNearRoads) window.refitFurnitureNearRoads();
+  buildCityLights(roadList);
 }
 buildDistrictRoads();
 
@@ -6333,9 +6471,12 @@ const M4 = (x, y, z, rx, ry, rz) => {
   const woodMat = new THREE.MeshLambertMaterial({ color: 0x8a6a45 });
   const metalMat = new THREE.MeshLambertMaterial({ color: 0x4b5157 });
   const kioskMat = new THREE.MeshLambertMaterial({ color: 0xd8d2c4 });
-  mk(benchGeo, woodMat, bench);
-  mk(binGeo, metalMat, bins);
+  const benchIm = mk(benchGeo, woodMat, bench);
+  const binIm = mk(binGeo, metalMat, bins);
   const kIm = mk(kioskGeo, kioskMat, kiosks);
+  if (benchIm) window.BENCH_SET = { meshes: [benchIm], data: bench };
+  if (binIm) window.BIN_SET = { meshes: [binIm], data: bins };
+  if (kIm) window.KIOSK_SET = { meshes: [kIm], data: kiosks };
   if (kIm) {
     const cols = [0xd9d3c2, 0xc9d6dd, 0xdcc9b6, 0xcdd8c6];
     kiosks.forEach((k, i) => kIm.setColorAt(i, new THREE.Color(cols[i % cols.length])));
@@ -6355,6 +6496,7 @@ const M4 = (x, y, z, rx, ry, rz) => {
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.frustumCulled = false; scene.add(im);
     window.KIOSK_SIGN_MAT = sm;
+    window.KIOSK_SIGN_SET = { meshes: [im], data: signs };
   }
   window.BENCH_N = bench.length; window.BIN_N = bins.length; window.KIOSK_N = kiosks.length;
 })();
@@ -6448,6 +6590,7 @@ const M4 = (x, y, z, rx, ry, rz) => {
   im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
   im.frustumCulled = false; scene.add(im);
   window.BUSH_N = take.length;
+  window.BUSH_SET = { meshes: [im], data: take };
 })();
 /* ---------------------------------------------------------------- loop */
 let t = 0;

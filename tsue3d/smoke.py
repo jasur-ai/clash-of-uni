@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KAMPUS v0.26 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
+"""KAMPUS v0.27 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
 
 Ishlatish:  python3 tsue3d/smoke.py
 Chiqish kodi: 0 = SMOKE PASS, 1 = xato.
@@ -40,7 +40,7 @@ if not html:
     sys.exit(1)
 
 print('== 1) index.html asosiy ==')
-check('DIGITAL TWIN v0.26' in html, 'brand «DIGITAL TWIN v0.26»')
+check('DIGITAL TWIN v0.27' in html, 'brand «DIGITAL TWIN v0.27»')
 check('<title>KAMPUS · TDIU — Toshkent 3D digital twin</title>' in html, 'title')
 check('DIGITAL TWIN v0.15</span>' not in html and 'DIGITAL TWIN v0.14</span>' not in html and 'DIGITAL TWIN v0.7' not in html and 'DIGITAL TWIN v0.11' not in html and 'DIGITAL TWIN v0.12</span>' not in html and 'DIGITAL TWIN v0.13</span>' not in html, 'eski brand yoʻq')
 
@@ -112,6 +112,10 @@ check('TOUR_STOPS' in html and 'startTour' in html, 'v0.26: sayyohat (audio-gid)
 check('serviceWorker' in html and '/sw.js' in html, 'v0.26: SW registratsiyasi')
 check('data-v="tour"' in html, 'v0.26: nav Sayyohat tugmasi')
 check('manifest.webmanifest' in html, 'v0.26: manifest link')
+check('buildCityLights' in html, "v0.27: shahar ko'cha chiroqlari")
+check('CITY_LIGHT_N' in html and 'CITY_GLOW_MAT' in html, 'v0.27: CITY_* matlar')
+check('BENCH_SET' in html and 'BUSH_SET' in html and 'KIOSK_SET' in html, 'v0.27: furniture setlari')
+check('__CAMPUS_ROAD_NEAR' in html, "v0.27: kampus yo'l koridori")
 
 print('== 2) inline JSON bloklari ==')
 campus = inline_json('window.CAMPUS = ')
@@ -192,7 +196,7 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/{path}', timeout=10) as r:
             return r.status, r.read()
     st, body = get('index.html')
-    check(st == 200 and b'DIGITAL TWIN v0.26' in body, 'index.html 200 + brand')
+    check(st == 200 and b'DIGITAL TWIN v0.27' in body, 'index.html 200 + brand')
     st, _ = get('data/roads.bin')
     check(st == 200, 'data/roads.bin 200')
     for k in dist['districts']:
@@ -212,7 +216,7 @@ sw_path = os.path.join(APP, 'sw.js')
 check(os.path.exists(sw_path), 'sw.js mavjud')
 if os.path.exists(sw_path):
     sw = open(sw_path, encoding='utf-8').read()
-    check('kampus-v0.26.0' in sw, 'sw.js: cache versiyasi v0.26.0')
+    check('kampus-v0.27.0' in sw, 'sw.js: cache versiyasi v0.27.0')
     check('/data/' in sw, 'sw.js: immutable data cache')
 for icon in ['assets/icon-192.png', 'assets/icon-512.png', 'assets/apple-touch-icon.png']:
     p = os.path.join(APP, icon)
