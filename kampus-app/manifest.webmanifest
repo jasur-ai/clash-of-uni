@@ -1,0 +1,15 @@
+{
+  "name": "KAMPUS TDIU — Toshkent 3D digital twin",
+  "short_name": "KAMPUS TDIU",
+  "description": "Toshkent shahri va TDIU kampuslari to'liq 3D raqamli egizagi: 12 tuman (haqiqiy OSM), 7 landmark, ichki interyerlar, quiz va o'yin.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0b1220",
+  "background_color": "#0b1220",
+  "lang": "uz",
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.25 "LANDMARKLARNI SAYQALLASH 3"
+   KAMPUS: TDIU — v0.26 "KENGROQ DEVELPMENT" (PWA + sayyohat + ovoz)
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -28,6 +28,7 @@
      gumbazi + gulli naqshli gumbaz teksturasi; TDIU bosh binosi — soyabon bronza-shampan
      metall, yozuvlar to'g'ridan-to'g'ri yuzaga (shaffof fon); Nest One — vertikal
      oq qovurg'ali yorug' plita (nestLightTexF)
+   • v0.26 (kengroq dev): PWA (manifest + sw.js) · landmark sayyohati (audio-gid) · WebAudio synth ovoz · 6-tab nav
    • v0.25 (sayqallash, 3-bosqich): Humo Arena — ochiq kolonada + sahn deкка + vertikal
      tikuvli kumush shell + janubiy vent panjara + sahnga keng zinapoya, logo chapda /
      ekran o'ngda (Reynaers + kundizgi foto); Magic City — spires turkuaz yorug' +
@@ -5286,7 +5287,7 @@ function tick(now) {
   G.res.mablag += rate.mablag * dt * MABLAG_MULT;
   G.res.energiya = Math.min(5, G.res.energiya + rate.energiya * dt + dt / 25);
   seasonTick();
-  if (G.build && Date.now() >= G.build.endsAt) finishBuild();
+  if (G.build && Date.now() >= G.build.endsAt) { finishBuild(); if (window.AudioFX) AudioFX.build(); }
 }
 
 /* ---------------------------------------------------------------- Bilim sinovi */
@@ -5343,7 +5344,8 @@ function answer(chosen) {
     QZ.gainB += Math.round(12 * (1 + speed) * Math.min(4, QZ.combo));
     QZ.gainM += Math.round(20 * (1 + speed) * Math.min(4, QZ.combo));
     if (TG && TG.HapticFeedback) TG.HapticFeedback.impactOccurred('light');
-  } else QZ.combo = 0;
+    AudioFX.good();
+  } else { QZ.combo = 0; AudioFX.bad(); }
   document.querySelectorAll('#q-opts .opt').forEach(el => {
     const i = parseInt(el.dataset.i, 10);
     if (i === q.c) el.classList.add('good'); else if (i === chosen) el.classList.add('bad');
@@ -5410,6 +5412,7 @@ function duelAnswer(i) {
     if (k === q.c) el.classList.add('good'); else if (k === i) el.classList.add('bad');
     el.disabled = true;
   });
+  AudioFX[ok ? 'good' : 'bad']();
   if (ok) {
     DUEL.correct++;
     const dmg = Math.round(10 + speed * 14);
@@ -5483,6 +5486,7 @@ document.querySelectorAll('.nav button').forEach(btn => {
     if (v === 'duel') startDuel();
     if (v === 'season') { renderSeason(); $('#season').classList.add('open'); }
     if (v === 'sayr') { closePanel(); sayrStart(); }
+    if (v === 'tour') { closePanel(); startTour(); }
   };
 });
 $('#season-close').onclick = () => $('#season').classList.remove('open');
@@ -8021,3 +8025,137 @@ setTimeout(() => {
   const nm = TG_USER && TG_USER.first_name ? `${TG_USER.first_name}, x` : 'X';
   toast(`${nm}ush kelibsiz! Binoni bosing → Yangilash · QR check-in · Egallash`);
 }, 900);
+
+/* ================================================================
+   v0.26 — PRO DVORNIY: ovoz dvigateli + landmark sayyohati (audio-gid)
+   ================================================================ */
+
+/* ---- WebAudio synth (tashqi fayl talab qilmaydi) ---- */
+const AudioFX = (() => {
+  let ctx = null, muted = false;
+  try { muted = localStorage.getItem('kampus_snd_muted') === '1'; } catch (e) { /* tg */ }
+  function ac() {
+    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; ctx = AC ? new AC() : null; }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function tone(freq, dur, type, gain, when, slideTo) {
+    const a = ac(); if (!a || muted) return;
+    const t0 = a.currentTime + (when || 0);
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain || 0.22, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  return {
+    isMuted: () => muted,
+    setMuted(m) { muted = !!m; try { localStorage.setItem('kampus_snd_muted', muted ? '1' : '0'); } catch (e) {} if (muted && ctx) ctx.suspend(); },
+    click()  { tone(660, 0.06, 'triangle', 0.10); },
+    good()   { tone(523.25, 0.14, 'sine', 0.20); tone(783.99, 0.20, 'sine', 0.18, 0.09); },
+    bad()    { tone(233.08, 0.20, 'sawtooth', 0.10, 0, 174.61); },
+    coin()   { tone(1318.5, 0.08, 'square', 0.06); tone(1567.98, 0.13, 'square', 0.06, 0.06); },
+    build()  { tone(392, 0.12, 'triangle', 0.16); tone(523.25, 0.16, 'triangle', 0.16, 0.10); },
+    fanfare(){ [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.22, 'triangle', 0.18, i * 0.13)); },
+    swoosh() { tone(880, 0.28, 'sine', 0.12, 0, 1760); }
+  };
+})();
+window.AudioFX = AudioFX;
+
+/* ovoz tugmasi */
+(function initSndToggle() {
+  const btn = document.getElementById('snd-toggle');
+  if (!btn) return;
+  const paint = () => { btn.classList.toggle('on', !AudioFX.isMuted()); btn.classList.toggle('off', AudioFX.isMuted()); };
+  paint();
+  btn.addEventListener('click', () => { AudioFX.setMuted(!AudioFX.isMuted()); paint(); AudioFX.click(); });
+})();
+
+/* ---- Sayyohat (landmark audio-gid) ---- */
+const TOUR_STOPS = [
+  { id: 'tashkent_city', kicker: 'Nest One · 266 m', name: 'Tashkent City', meta: "41.3122° N · 69.2519° E · Balandlik 266 m",
+    fact: "Nest One — poytaxtning eng baland turar-joy minoralaridan biri. 2017-yilda TDIU bitiruvchilari kiberxavfsizlik tizimini ishlab chiqqan kampus bu yerdan 2 km sharqda joylashgan." },
+  { id: 'humo_arena', kicker: "Muz saroyi · 12 500 o'rin", name: 'Humo Arena', meta: "41.3056° N · 69.2533° E · Ochgan 2016",
+    fact: "Humo Arena — MDHdagi eng yirik muz saroylaridan. «Metallurg» xokkey klubi uy arenasi va 2016-yilgi IIHF U18 jahon chempionati mezboni. Fasadidagi kumush «Humo» qanotlari — 14 m balandlikda." },
+  { id: 'magic_city', kicker: "Ko'ngilochar park", name: 'Magic City', meta: "41.3039° N · 69.2452° E · Toshkentning ikki yoqasi",
+    fact: "Magic City — 2022-yilda ochilgan megakompleks: 8 ta tematik zona, 50+ attraksion, mehmonxona va akvapark. Kechasi kumush-koʻk LED shousi butun koʻrinishdan koʻrinadi." },
+  { id: 'ice_city', kicker: "Yopiq muz majmuasi", name: 'Ice City', meta: "41.2910° N · 69.2545° E",
+    fact: 'Ice City — Toshkentning yopiq muz majmuasi: konkida uchish, xokkey mashgʻulotlari va muz shoulari. Ochilish vaqti: har kuni 09:00–23:00, kirish 35 000 soʻm dan.' },
+  { id: 'chorsu', kicker: "Gumbaz · 1980", name: 'Chorsu bozori', meta: "41.3266° N · 69.2361° E · Gumbaz diametri 32 m",
+    fact: "Chorsu — Toshkentning 2000 yillik bozori. Katta gumbaz ostida goʻsht, non va ziravorlar; yon ayvonda esa meva-sabzavot. TDIU «Iqtisodiyot tarixi» darsligidagi eng mashhur manzil." },
+  { id: 'tv_tower', kicker: "375 m · 1985", name: 'Toshkent teleminorasi', meta: "41.3480° N · 69.2846° E · Tayanch 85 m",
+    fact: "375 metr — Toshkent teleminorasi Markaziy Osiyodagi eng baland inshoot. 1 000 tonnalik antenna asosida turibdi; 1978-yilda qurilgan, 1985-yilda foydalanishga topshirilgan." },
+  { id: 'hotel_uz', kicker: "1974 · 17 qavat", name: 'Hotel Uzbekistan', meta: "41.3113° N · 69.2796° E · 17 qavat · 243 xona",
+    fact: "«Oʻzbekiston» mehmonxonasi 1974-yilda Toshkent zilzilasidan keyin shahar qiyofasini qayta tiklash ramzi sifatida qurilgan. Kumush plastinka fasad va 1970-yillar sovet modernizmi namunasi." }
+];
+const TOUR_KEY = 'kampus_tour_v1';
+let TOUR = null;
+function tourLoad() { try { return JSON.parse(localStorage.getItem(TOUR_KEY) || '{"done":[]}'); } catch (e) { return { done: [] }; } }
+function tourSave(t) { try { localStorage.setItem(TOUR_KEY, JSON.stringify(t)); } catch (e) {} }
+function tourFly(id) {
+  const lm = (window.DISTRICTS && window.DISTRICTS.landmarks || []).find(l => l.id === id);
+  if (!lm) return;
+  const f = LM_FLY[id] || { r: 380, theta: -0.8, phi: 0.55 };
+  cam.txT = cam.tx = lm.x; cam.tzT = cam.tz = lm.z;
+  cam.r = f.r; cam.theta = f.theta; cam.phi = f.phi;
+  applyCam();
+}
+function renderTour() {
+  if (!TOUR) return;
+  const s = TOUR_STOPS[TOUR.i];
+  const saved = tourLoad();
+  TOUR.set.add(s.id); tourSave({ done: [...TOUR.set] });
+  const card = $('#tour-card');
+  $('#tour-kicker').textContent = s.kicker;
+  $('#tour-name').textContent = s.name;
+  $('#tour-fact').textContent = s.fact;
+  $('#tour-meta').textContent = s.meta;
+  $('#tour-step').textContent = (TOUR.i + 1) + '/' + TOUR_STOPS.length;
+  $('#tour-dots').innerHTML = TOUR_STOPS.map((st, i) => '<i class="' + (st.id === s.id ? 'on' : '') + '"></i>').join('');
+  $('#tour-next').textContent = TOUR.i === TOUR_STOPS.length - 1 ? 'Yakunlash ✓' : 'Keyingisi →';
+  $('#tour-prev').disabled = TOUR.i === 0;
+  card.classList.add('open');
+  card.setAttribute('aria-hidden', 'false');
+  tourFly(s.id);
+}
+function startTour() {
+  const saved = tourLoad();
+  TOUR = { i: 0, set: new Set(saved.done || []) };
+  closePanel();
+  $('#campus').classList.remove('open');
+  AudioFX.swoosh();
+  renderTour();
+}
+function tourStop() {
+  if (!TOUR) return;
+  TOUR = null;
+  const card = $('#tour-card');
+  card.classList.remove('open');
+  card.setAttribute('aria-hidden', 'true');
+}
+window.__startTour = startTour;
+document.getElementById('tour-close').addEventListener('click', () => { tourStop(); AudioFX.click(); });
+document.getElementById('tour-next').addEventListener('click', () => {
+  if (!TOUR) return;
+  AudioFX.click();
+  if (TOUR.i === TOUR_STOPS.length - 1) {
+    tourStop();
+    AudioFX.fanfare();
+    toast('Sayyohat yakunlandi! +50 Bilim, +10 Nufuz');
+    G.res.bilim += 50; G.res.nufuz = (G.res.nufuz || 0) + 10; save(); drawHud();
+    return;
+  }
+  TOUR.i += 1; renderTour();
+});
+document.getElementById('tour-prev').addEventListener('click', () => { if (!TOUR || TOUR.i === 0) return; AudioFX.click(); TOUR.i -= 1; renderTour(); });
+document.addEventListener('keydown', e => {
+  if (!TOUR) return;
+  if (e.key === 'Escape') { tourStop(); e.preventDefault(); }
+  else if (e.key === 'ArrowRight') { $('#tour-next').click(); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { $('#tour-prev').click(); e.preventDefault(); }
+});
+

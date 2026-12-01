@@ -1024,4 +1024,12 @@ build/campuses.json             109 811 B   (202 bino, 356 yo'l, 64 maydon)
 - **Magic City** — minoralarning shpichlari turkuaz yorug'ga moy emissive (kechki foto); tilla iliqroq; devor tepasida **iliq chiroqlar zanjiri** (photo: tungi Magic City).
 - Build 1367 KB; smoke 162/162; port-check OK.
 
+**v0.26 (kengroq dev — PWA + sayyohat + ovoz, 2026-12-01):**
+- **PWA tayyor** — `manifest.webmanifest` (standalone, uz, theme #0b1220, maskable 192/512 ikonlar — `scripts/gen_icons.py` stdlib-PNG generator, oltin kitob + firuza halqa + navy fon), `sw.js` (cache-first `/data/*` va `/toshkent3d/*`, stale-while-revalidate `/assets/*`, network-first navigatsiya, offline fallback `/`), service worker `index.html`ga registratsiya qilindi; `apple-touch-icon`.
+- **Sayyohat (audio-gid)** — 7 landmark bo'ylab kamera auto-uchish, faktik-kartalar (Nest One 266 m, Humo Arena 12 500 o'rin, Chorsu 1980, TV minorasi 375 m, Hotel Uzbekistan 1974, Ice City, Magic City), ArrowLeft/Right klaviatura + Escape, progress-dots, tugaganda +50 Bilim +10 Nufuz bonus; `localStorage`da ko'rilganlar saqlanadi. Nav'ga 6-tab qo'shildi («Sayyohat»).
+- **WebAudio synth ovoz** — tashqi fayl talab qilmaydigan `AudioFX` (click/good/bad/coin/build/fanfare/swoosh); topbar'da ovoz tugmasi (localStorage `kampus_snd_muted`), quiz/duel/build hodisalariga ulangan.
+- **A11y** — nav tugmalariga `aria-label`; sayyohat kartasi `role="dialog"`.
+- Smoke 177/177 (15 yangi v0.26 tekshiruvi); port-check OK; build 1380 KB.
+- Eslatma: v0.2 "Digital Twin" va 162-tekshiruv eskirgan, 177 hozirgi holat.
+
 **Hujjat tugadi.** Savol bo'lsa — shu faylni yangi chatga bering va "davom etamiz" deb yozing.
