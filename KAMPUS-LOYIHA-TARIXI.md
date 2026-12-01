@@ -1019,4 +1019,9 @@ build/campuses.json             109 811 B   (202 bino, 356 yo'l, 64 maydon)
 - **Nest One** — yorug' plita endi vertikal oq qovurg'ali teksturali (`nestLightTexF`), 3×28 repeat — render/fotolardagi «oq vertikal fin» ko'rinishi.
 - Build 1365 KB; smoke 162/162; port-check OK.
 
+**v0.25 (foto-asosida landmark sayqallash, 3-bosqich, 2026-12-01):**
+- **Humo Arena qayta tuzildi** (2 yangi foto: Reynaers — fasad yetkazib beruvchi, 2026; iticket/azer24): ochiq **kolonada** (30 silindr beton ustun, soyali ostki qavat) + **sahn deкка** (cheti oq, yuzi ochiq) + **vertikal tikuvli kumush shell** (arenaShellTex, 6x takror) + old bo'kdagi **vent panjara** (qora lenta) + sahnga ko'taruvchi **keng 8-pog'onali zinapoya**; Humo logo chapda, LED ekran o'ngda (kundizgi fotoga mos); LED lentta Humo ko'ki (0x2f7dff), yupqaroq halqa.
+- **Magic City** — minoralarning shpichlari turkuaz yorug'ga moy emissive (kechki foto); tilla iliqroq; devor tepasida **iliq chiroqlar zanjiri** (photo: tungi Magic City).
+- Build 1367 KB; smoke 162/162; port-check OK.
+
 **Hujjat tugadi.** Savol bo'lsa — shu faylni yangi chatga bering va "davom etamiz" deb yozing.
