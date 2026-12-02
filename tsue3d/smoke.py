@@ -221,7 +221,7 @@ sw_path = os.path.join(APP, 'sw.js')
 check(os.path.exists(sw_path), 'sw.js mavjud')
 if os.path.exists(sw_path):
     sw = open(sw_path, encoding='utf-8').read()
-    check('kampus-v0.28.0' in sw, 'sw.js: cache versiyasi v0.28.0')
+    check('kampus-v0.28.1' in sw, 'sw.js: cache versiyasi v0.28.1')
     check('/data/' in sw, 'sw.js: immutable data cache')
 for icon in ['assets/icon-192.png', 'assets/icon-512.png', 'assets/apple-touch-icon.png']:
     p = os.path.join(APP, icon)

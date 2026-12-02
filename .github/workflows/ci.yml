@@ -41,6 +41,9 @@ jobs:
       - name: Smoke test
         run: python3 tsue3d/smoke.py
 
+      - name: Integratsiya (Node stub — sahna qurilishi runtime)
+        run: node scripts/integ.js
+
       - name: Brand va hajm chegarasi
         run: |
           grep -o 'DIGITAL TWIN v[0-9.]*' kampus-app/index.html
