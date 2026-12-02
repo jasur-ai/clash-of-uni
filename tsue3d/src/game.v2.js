@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.32 "ALOHIDA"
+   KAMPUS: TDIU — v0.32.2 "SAYR SILLIQ"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -31,6 +31,8 @@
    • v0.32 (ALOHIDA): har UNIVERSITET va LITSEY ALOHIDA, haqiqiy binosiga asosan modellandi
      (11 universitet + 6 litsey) — fasad uslubi, rang, yozuv (OSM nomi bilan), gumbaz/portik/
      ustunlar, materiallar; sign teksturalari merge'dan saqlanadi (keepTexture)
+   • v0.32.2 (SAYR): mashina izlari endi ikkita aniq shina yoʻlagi; rul tezroq/yengilroq javob beradi;
+     avtomobil harakatidagi izlar masofa bo‘yicha uzluksiz joylanadi
    • v0.32.1 (UWED + LITSEYLAR, foto-tahrir): UWED binosi FOTO-ASOSLI qayta yozildi
      (norca.lu.se/yandex foto): krem yuqori blok, 6 oq pillastr, rustika (och-tan + to'q
      qizil-jigarrang), maroon skirt, yog'och eshiklar, qora-oltin mustaqil lavha; litseylarga
@@ -603,10 +605,13 @@ trackGeo.rotateX(-Math.PI / 2);
 const _trackCv = document.createElement('canvas'); _trackCv.width = _trackCv.height = 64;
 (function paintTrack() {
   const c = _trackCv.getContext('2d');
-  const g = c.createRadialGradient(32, 32, 3, 32, 32, 30);
-  g.addColorStop(0, 'rgba(34,42,52,0.60)');
-  g.addColorStop(0.7, 'rgba(34,42,52,0.38)');
-  g.addColorStop(1, 'rgba(34,42,52,0)');
+  const g = c.createLinearGradient(32, 0, 32, 64);
+  g.addColorStop(0, 'rgba(24,31,39,0)');
+  g.addColorStop(0.18, 'rgba(24,31,39,0.52)');
+  g.addColorStop(0.82, 'rgba(24,31,39,0.52)');
+  g.addColorStop(1, 'rgba(24,31,39,0)');
+  c.fillStyle = g;
+  c.fillRect(23, 0, 18, 64);
   c.fillStyle = g; c.fillRect(0, 0, 64, 64);
 })();
 const trackTex = new THREE.CanvasTexture(_trackCv);
@@ -633,10 +638,15 @@ function updateTracks(dt) {
   if (on && step > 0.001 && step < 5) {
     const vehicle = SAYR.mode !== 'walk';
     _trackAcc += step;
-    if (_trackAcc >= (vehicle ? 1.05 : 0.36)) {
-      _trackAcc = 0;
+    const spacing = vehicle ? 0.48 : 0.36;
+    while (_trackAcc >= spacing) {
+      _trackAcc -= spacing;
       if (vehicle) {
-        spawnTrack(px, pz, SAYR.yaw, 1.85, 1.25);
+        // Separate left/right tire grooves; don't stamp one broad blurry blob.
+        const side = 0.62;
+        const sx = Math.cos(SAYR.yaw) * side, sz = -Math.sin(SAYR.yaw) * side;
+        spawnTrack(px + sx, pz + sz, SAYR.yaw, 0.24, 1.65);
+        spawnTrack(px - sx, pz - sz, SAYR.yaw, 0.24, 1.65);
       } else {
         _trackSide = -_trackSide;
         const sx = Math.cos(SAYR.yaw) * 0.24 * _trackSide, sz = -Math.sin(SAYR.yaw) * 0.24 * _trackSide;
@@ -649,7 +659,7 @@ function updateTracks(dt) {
     if (i < TRACKS.length) {
       const t = TRACKS[i], k = 0.35 + 0.65 * t.life;
       _trackE.set(0, t.yaw, 0); _trackQ.setFromEuler(_trackE);
-      _trackP.set(t.x, 0.19, t.z);
+      _trackP.set(t.x, 0.075, t.z);
       _trackS.set(t.w * k, 1, t.l * k);
       _trackM.compose(_trackP, _trackQ, _trackS);
       trackMesh.setMatrixAt(i, _trackM);
@@ -8821,15 +8831,15 @@ function sayrUpdate(dt) {
        absolyut cheklangan. Klaviaturada ham mashina "sakramaydi". */
     SAYR.steer = SAYR.steer || 0;
     const WB = SAYR.mode === 'car' ? 2.75 : 1.5;
-    const STEER_GEO = SAYR.mode === 'car' ? 0.62 : 0.72;      // geometrik chegara (kam burilish radiusi)
-    const A_LAT = SAYR.mode === 'car' ? 8.8 : 9.4;            // m/s² ≈ 0.9 g — sportcha, lekin tabiiy
-    const YAW_CAP = SAYR.mode === 'car' ? 2.0 : 2.2;          // rad/s
+    const STEER_GEO = SAYR.mode === 'car' ? 0.78 : 0.84;      // rul tezroq javob beradi, ayniqsa past tezlikda
+    const A_LAT = SAYR.mode === 'car' ? 13.0 : 12.0;          // yengilroq burilish, lekin tezlikda barqaror
+    const YAW_CAP = SAYR.mode === 'car' ? 2.6 : 2.8;          // rad/s
     const vAbs = Math.abs(SAYR.vel);
     const steerComfort = Math.atan(A_LAT * WB / Math.max(vAbs * vAbs, 9));
     const steerEff = Math.min(STEER_GEO, steerComfort);
     const steerTarget = turn * steerEff;
     const dSteer = steerTarget - SAYR.steer;
-    const steerRate = 3.8 - 1.5 * Math.min(1, vAbs / 40);     // to'xtaganda 3.8/s, yuqori tezlikda 2.3/s
+    const steerRate = 5.6 - 1.8 * Math.min(1, vAbs / 40);     // klaviatura rulida tezroq, silliq javob
     SAYR.steer += Math.sign(dSteer) * Math.min(Math.abs(dSteer), steerRate * dt);
     if (vAbs > 0.6) {
       const yawRate = (SAYR.vel / WB) * Math.tan(SAYR.steer);
