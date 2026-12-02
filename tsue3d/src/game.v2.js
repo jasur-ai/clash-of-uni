@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.29 "REAL SHAHR"
+   KAMPUS: TDIU — v0.30 "HAQIQIY SHAHR"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -28,6 +28,11 @@
      gumbazi + gulli naqshli gumbaz teksturasi; TDIU bosh binosi — soyabon bronza-shampan
      metall, yozuvlar to'g'ridan-to'g'ri yuzaga (shaffof fon); Nest One — vertikal
      oq qovurg'ali yorug' plita (nestLightTexF)
+   • v0.30 (HAQIQIY SHAHR): POI'lar bir xil emas — har turda 2–3 variant + deterministik imzo;
+     POI modellari yolga/binolar ustiga TUSHMASDI — roads+buildings refit (poiRefit);
+     qor YO'LLARGA ham to'planadi (asphaltSnow slush teksturasi) + yurganda QORDA IZ (TRACK ring buffer);
+     rul yumshoqroq (A_LAT 8.8/9.4, YAW_CAP 2.0/2.2); binolar TOM QOPLAMASI kafolatlangan
+     (coverFootprint: ShapeUtils yiqilsa fan-triangulyatsiya) — "tom yo'q" tuzatildi
    • v0.29 (REAL SHAHR): binolar qahvbang emas — neytral bej/oq/kulrang/koʻk palitra, issiq
      bo'yoq va tuman sovitildi; qor TO'PLANADI (SNOW_LEVEL 0→1, ~80 s);
      sayyohat 71 stop (7 landmark + 64 OSM nuqta, tuman point-in-polygon bilan);
@@ -409,7 +414,7 @@ window.setDayNight = h => { window.__DN_HOLD = true; applyDayNight(h); };
 /* yuqori darajadagi chaqiruv — xato butun skriptni to'xtatmasin (v0.28.1: qora ekran) */
 try { applyDayNight(); } catch (e) { console.warn('applyDayNight:', e); }
 setTimeout(() => { try { applyDayNight(DAYNIGHT.hour); } catch (e) { console.warn('applyDayNight#2:', e); } }, 2000);   // sahna qurilgach emissive qo'llanadi
-setTimeout(applySeasonTints, 2100);   // sahna qurilgach fasliy tonlar
+setTimeout(() => { try { applySeasonTints(); } catch (e) { /* sahnalar hali qurilmagan */ } }, 2100);   // sahna qurilgach fasliy tonlar
 setInterval(() => { if (!window.__DN_HOLD) { try { applyDayNight(); } catch (e) { /* sahna himoyasi */ } } }, 60000);   // testda vaqt qotiriladi
 
 /* ================================================================
@@ -509,8 +514,22 @@ function applySeasonTints() {
   if (flatMat.pavement) flatMat.pavement.color.copy(mix(0x9b9d94, 0xcacccc));
   /* beton yer tekisligi — qorda oq */
   if (typeof ground !== 'undefined' && ground.material) ground.material.color.copy(mix(0xbfbdb2, 0xe3e7ec));
-  /* yo'llar — silliq! qishda qor bosgan asfalt (oqish-kulrang) */
-  if (MAT && MAT.asphalt) MAT.asphalt.color.copy(mix(0xc2c8cd, 0xdde2e7));
+  /* yo'llar — silliq! qishda qor bosgan asfalt: qora xarita oqarta olmaydi,
+     shuning uchun k>0.35 da slush (og'ir qor) teksturasiga almashinadi */
+  if (MAT && MAT.asphalt) {
+    if (k > 0.35 && !TEX.asphaltSnow && typeof noiseCanvas === 'function') {
+      TEX.asphaltSnow = new THREE.CanvasTexture(noiseCanvas(128, '#c9ced5', 9, (c, S) => {
+        c.fillStyle = 'rgba(88,94,103,0.30)'; c.fillRect(0, S * 0.18, S, S * 0.14); c.fillRect(0, S * 0.66, S, S * 0.14);
+        c.fillStyle = 'rgba(240,242,245,0.35)'; c.fillRect(0, S * 0.42, S, S * 0.12);
+      }));
+      TEX.asphaltSnow.wrapS = TEX.asphaltSnow.wrapT = THREE.RepeatWrapping;
+      TEX.asphaltSnow.colorSpace = THREE.SRGBColorSpace;
+      TEX.asphaltSnow.repeat.set(90, 90);
+    }
+    const wantAsp = (k > 0.35 && TEX.asphaltSnow) ? TEX.asphaltSnow : TEX.asphalt;
+    if (MAT.asphalt.map !== wantAsp) { MAT.asphalt.map = wantAsp; MAT.asphalt.needsUpdate = true; }
+    MAT.asphalt.color.copy(mix(0xc2c8cd, 0xffffff));
+  }
   if (MAT && MAT.curb) MAT.curb.color.copy(mix(0x9fa4a6, 0xd0d3d5));
   if (MAT && MAT.path) MAT.path.color.copy(mix(0xa8abac, 0xcccfcf));
   /* tomlar — qor qatlami: xarita oq toms ga almashadi (k>0.35) + vertex tomlar neytral och */
@@ -547,6 +566,74 @@ function SEASON_CURRENT_SET(name) {
   applySeasonTints();
   try { if (typeof applyDayNight === 'function') applyDayNight(DAYNIGHT.hour); } catch (e) {}
 }
+
+/* ---------------------------------------------------------------- v0.30 — qorda izlar
+   Yurganda mayda qadam izlari, mashina/motoda g'ildirak/yol izlari.
+   Ring buffer: 260 instance, ~22 s da so'nib yo'qoladi (yangi iz yangilanadi). */
+const TRACK_N = 260;
+const trackGeo = new THREE.PlaneGeometry(1, 1);
+trackGeo.rotateX(-Math.PI / 2);
+const _trackCv = document.createElement('canvas'); _trackCv.width = _trackCv.height = 64;
+(function paintTrack() {
+  const c = _trackCv.getContext('2d');
+  const g = c.createRadialGradient(32, 32, 3, 32, 32, 30);
+  g.addColorStop(0, 'rgba(34,42,52,0.60)');
+  g.addColorStop(0.7, 'rgba(34,42,52,0.38)');
+  g.addColorStop(1, 'rgba(34,42,52,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+})();
+const trackTex = new THREE.CanvasTexture(_trackCv);
+const trackMat = new THREE.MeshBasicMaterial({ map: trackTex, transparent: true, depthWrite: false, opacity: 0.92 });
+const trackMesh = new THREE.InstancedMesh(trackGeo, trackMat, TRACK_N);
+trackMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+trackMesh.frustumCulled = false;
+trackMesh.renderOrder = 3;
+scene.add(trackMesh);
+const TRACKS = [];
+const _trackM = new THREE.Matrix4(), _trackQ = new THREE.Quaternion(), _trackP = new THREE.Vector3(),
+      _trackS = new THREE.Vector3(), _trackE = new THREE.Euler();
+let _trackAcc = 0, _trackSide = 1, _trackLX = null, _trackLZ = null;
+function spawnTrack(x, z, yaw, w, l) {
+  TRACKS.push({ x, z, yaw, w, l, life: 1 });
+  if (TRACKS.length > TRACK_N) TRACKS.shift();
+}
+function updateTracks(dt) {
+  const px = SAYR ? SAYR.pos.x : 0, pz = SAYR ? SAYR.pos.z : 0;
+  let step = 0;
+  if (_trackLX !== null) step = Math.hypot(px - _trackLX, pz - _trackLZ);
+  _trackLX = px; _trackLZ = pz;
+  const on = window.SEASON === 'qish' && (window.SNOW_LEVEL || 0) > 0.2 && SAYR && !INSIDE.active && !SAYR.inRoom;
+  if (on && step > 0.001 && step < 5) {
+    const vehicle = SAYR.mode !== 'walk';
+    _trackAcc += step;
+    if (_trackAcc >= (vehicle ? 1.05 : 0.36)) {
+      _trackAcc = 0;
+      if (vehicle) {
+        spawnTrack(px, pz, SAYR.yaw, 1.85, 1.25);
+      } else {
+        _trackSide = -_trackSide;
+        const sx = Math.cos(SAYR.yaw) * 0.24 * _trackSide, sz = -Math.sin(SAYR.yaw) * 0.24 * _trackSide;
+        spawnTrack(px + sx, pz + sz, SAYR.yaw, 0.30, 0.46);
+      }
+    }
+  } else { _trackAcc = 0; }
+  for (let i = TRACKS.length - 1; i >= 0; i--) { TRACKS[i].life -= dt / 22; if (TRACKS[i].life <= 0) TRACKS.splice(i, 1); }
+  for (let i = 0; i < TRACK_N; i++) {
+    if (i < TRACKS.length) {
+      const t = TRACKS[i], k = 0.35 + 0.65 * t.life;
+      _trackE.set(0, t.yaw, 0); _trackQ.setFromEuler(_trackE);
+      _trackP.set(t.x, 0.19, t.z);
+      _trackS.set(t.w * k, 1, t.l * k);
+      _trackM.compose(_trackP, _trackQ, _trackS);
+      trackMesh.setMatrixAt(i, _trackM);
+    } else {
+      _trackM.makeScale(0, 0, 0);
+      trackMesh.setMatrixAt(i, _trackM);
+    }
+  }
+  trackMesh.instanceMatrix.needsUpdate = true;
+}
+window.TRACKS_N = TRACKS.length;
 
 /* ---------------------------------------------------------------- teksturalar *//* ---------------------------------------------------------------- teksturalar */
 function noiseCanvas(size, base, amp, extra) {
@@ -729,6 +816,57 @@ class Builder {
   }
 }
 
+/* v0.30 — poligonni TOM bilan kafolatli qoplash.
+   1) kontirni tozalaydi (ketma-ket 0.25 m dan yaqin nuqtalar, yopiq halqa);
+   2) THREE.ShapeUtils.triangulateShape — natijasi tekshiriladi (NaN/0-yuz bo'lsa rad);
+   3) rad bo'lsa — centroid fan triangulyatsiya (o'z-o'zini kesuvchi poligonlarda ham
+      butun maydon qoplanadi, qator-qator chiziqli — z-fighting yo'q). */
+function coverFootprint(pts) {
+  /* clean = ORIGINAL pts indekslari — tom uchburchaklari pts ga indekslanadi.
+     NaN/±Infinity nuqtalar butunlay tashlanadi (OSM da uchraydi). */
+  const clean = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+    const q = clean.length ? pts[clean[clean.length - 1]] : null;
+    if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) >= 0.25) clean.push(i);
+  }
+  while (clean.length > 1) {
+    const a = pts[clean[0]], b = pts[clean[clean.length - 1]];
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.25) clean.pop(); else break;
+  }
+  if (clean.length < 3) return [];
+  const vec2 = clean.map(i => new THREE.Vector2(pts[i][0], pts[i][1]));
+  let area = 0;
+  for (let i = 0; i < vec2.length; i++) {
+    const j = (i + 1) % vec2.length;
+    area += vec2[i].x * vec2[j].y - vec2[j].x * vec2[i].y;
+  }
+  area = Math.abs(area) / 2;
+  if (area < 0.5) return [];
+  const bad = f => !f || f.length !== 3 || f.some(i => !Number.isFinite(i) || i < 0 || i >= vec2.length);
+  try {
+    const faces = THREE.ShapeUtils.triangulateShape(vec2, []);
+    let ok = Array.isArray(faces) && faces.length > 0;
+    if (ok) {
+      for (const f of faces) {
+        if (bad(f)) { ok = false; break; }
+        const a = vec2[f[0]], b = vec2[f[1]], c = vec2[f[2]];
+        const cr = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        if (!Number.isFinite(cr) || Math.abs(cr) < 1e-6) { ok = false; break; }
+      }
+    }
+    if (ok) return faces.map(f => f.map(i => clean[i])).filter(f => f.every(i => Number.isFinite(pts[i][0]) && Number.isFinite(pts[i][1])));
+  } catch (e) { /* yiqildi — fan fallback */ }
+  /* fan fallback: sentroid atrofida burchak bo'yicha saralab uchburchaklar */
+  let cx = 0, cz = 0;
+  for (const i of clean) { cx += pts[i][0]; cz += pts[i][1]; }
+  cx /= clean.length; cz /= clean.length;
+  const order = clean.map(i => ({ i, a: Math.atan2(pts[i][1] - cz, pts[i][0] - cx) })).sort((a, b) => a.a - b.a).map(o => o.i);
+  const faces = [];
+  for (let k = 1; k < order.length - 1; k++) faces.push([order[0], order[k], order[k + 1]]);
+  return faces.filter(f => f.every(i => Number.isFinite(pts[i][0]) && Number.isFinite(pts[i][1])));
+}
 const MOD_U = 3.0, MOD_V = 3.4;           // oyna moduli (m)
 
 /** Poligonni ekstruziya qiladi va builderʻga qoʻshadi. */
@@ -744,13 +882,17 @@ function outsetPts(pts, d) {
 function shadeColor(c, k) {
   return new THREE.Color(Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k));
 }
-function extrudeInto(sb, rb, pts, h, base, color, style, detail) {
+function extrudeInto(sb, rb, pts0, h, base, color, style, detail) {
+  /* NaN/±Infinity nuqtalar binoni buzardi — tashlab tashlaymiz */
+  const pts = [];
+  for (const p of pts0) if (p && Number.isFinite(p[0]) && Number.isFinite(p[1])) pts.push(p);
+  if (pts.length < 3) return;
   const n = pts.length;
   let cx = 0, cz = 0;
   for (const p of pts) { cx += p[0]; cz += p[1]; }
   cx /= n; cz /= n;
   const col = [color.r, color.g, color.b];
-  const rcol = [color.r * 0.42 + 0.42, color.g * 0.42 + 0.42, color.b * 0.42 + 0.435];   // v0.29 — neytral och kulrang tom
+  const rcol = [color.r * 0.38 + 0.315, color.g * 0.38 + 0.325, color.b * 0.38 + 0.35];   // v0.29 — neytral kulrang tom
 
   let run = 0;
   for (let i = 0; i < n; i++) {
@@ -794,10 +936,9 @@ function extrudeInto(sb, rb, pts, h, base, color, style, detail) {
     extrudeInto(rb, junk, outsetPts(pts, 0.32), 0.22, base + h, new THREE.Color(0x8d9298), 'panel', false);
   }
 
-  // tom
-  const contour = pts.map(p => new THREE.Vector2(p[0], p[1]));
-  const faces = THREE.ShapeUtils.triangulateShape(contour, []);
+  // tom — KAFOLATLI qoplama (ShapeUtils yiqilsa ham bino ochiq qolmaydi)
   const up = [0, 1, 0];
+  const faces = coverFootprint(pts);
   for (const f of faces) {
     const P = f.map(i => [pts[i][0], base + h, pts[i][1]]);
     const cru = [
@@ -4094,8 +4235,18 @@ const POI_STYLE = {
   educenter:    { c: '#64d8cb', ic: 'bulb' },
   spot:         { c: '#e8edf4', ic: 'pin' },
 };
+/* v0.30 — har POI uchun BARQAROR "imzo": bir xil turdagilar endi klon emas */
+function poiHash(str) {
+  let h = 2166136261 >>> 0;
+  const t = String(str);
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+const poiVariant = (poi, n) => poiHash(String(poi.id || '') + '|' + (poi.name || '')) % n;
+const POI_RADIUS = { university: 30, lyceum: 17, school: 18, kindergarten: 14, food: 9, educenter: 12, spot: 13, park: 21 };
 const POI_LABELS = [];
 const POIS = (window.DISTRICTS && window.DISTRICTS.pois) || [];
+window.__POI_POS = {};            // id -> {x,z} — refit dan keyin harakatlangan joylar
 const W_LAT0 = 41.3093, W_LON0 = 69.2499;
 const K_LON = 111320 * Math.cos(W_LAT0 * Math.PI / 180), M_LAT = 110574;
 const poiLatLon = (x, z) => ({ lat: W_LAT0 + (-z) / M_LAT, lon: W_LON0 + x / K_LON });
@@ -4158,6 +4309,7 @@ function _plaza(g, r, c) {
   m.rotation.x = -Math.PI / 2; m.position.y = 0.22; g.add(m); return m;
 }
 function _flagPole(g, x, z, hgt) {
+  hgt = Number.isFinite(hgt) ? hgt : 12;
   _cyl(0.22, 0.3, hgt, 0xd8d8d8, x, hgt / 2, z, g, 6);
   _sph(0.5, 0xe8c766, x, hgt + 0.4, z, g);
   const flag = _b(4.2, 2.4, 0.12, 0x0099b5, x + 2.3, hgt - 1.6, z, g);
@@ -4179,6 +4331,35 @@ function _fountain(g, x, z, s) {
 const POI_BUILDERS = {
   university(poi) {
     const g = new THREE.Group();
+    const v = poiVariant(poi, 3);
+    if (v === 1) {
+      /* v1 — zamonaviy gorizontal blok: uzun korpus + shisha lenta + tom yozuvi */
+      _plaza(g, 30, 0xc2beb2);
+      _b(58, 9.5, 19, 0xe9e7dd, 0, 4.75, 0, g);
+      _b(58.6, 0.8, 19.6, 0x9aa0a8, 0, 9.9, 0, g);
+      _b(46, 2.6, 0.3, 0x2c4a5e, 0, 3.1, 9.6, g, { emissive: 0x10222e });
+      _b(46, 2.6, 0.3, 0x2c4a5e, 0, 6.9, 9.6, g, { emissive: 0x10222e });
+      _b(20, 3.1, 3.4, 0x1f3a50, 0, 12.0, -4, g, { emissive: 0x0d2436 });   // tom belgilar bloki
+      _b(30, 1.9, 0.4, 0x24495f, 0, 10.9, 5.7, g, { emissive: 0x1a3c52 });  // tom yorituvchi lenta
+      _cyl(2.2, 2.6, 4.2, 0x8e9298, -20, 11.6, -5, g, 8);                  // vent shisha
+      _b(6.5, 5.4, 2.2, 0x546e7a, 0, 2.7, 10.1, g);                        // kirish
+      _flagPole(g, -25.5, 12.5, 13); _flagPole(g, 25.5, 12.5, 13);
+      return g;
+    }
+    if (v === 2) {
+      /* v2 — sovet paneli: ikki qavatli blok + ko'k friz + ikki qanotli kirish */
+      _plaza(g, 28, 0xcac6b8);
+      _b(52, 7.2, 17, 0xdcd6c6, 0, 3.6, 0, g);
+      _b(30, 10.8, 17, 0xe6e1d2, 0, 12.6, 0, g);                           // yuqori blok
+      _b(52.6, 1.7, 17.6, 0x3f6d8f, 0, 7.9, 0, g);                         // ko'k friz
+      _b(52, 0.7, 17.4, 0xb8b2a2, 0, 0.35, 0, g);                          // sokol
+      for (let i = -3; i <= 3; i++) _b(3.6, 2.1, 0.25, 0x2b3f52, i * 7.2, 4.3, 8.55, g);
+      _b(8.4, 6.2, 2.6, 0x6b5324, 0, 3.1, 9.35, g);                        // portal
+      g.add(_triPrism(10.5, 3.1, 3.4, 0x8a6b3f, 0, 7.2, 8.0));
+      _flagPole(g, -24, 11.5, 13); _flagPole(g, 24, 11.5, 13);
+      return g;
+    }
+    /* v0 — Klassik gumbazli (Mavzudagi "kampus" uslubi) */
     _plaza(g, 30, 0xcac6b8);
     /* asos va zinapoyalar */
     _b(64, 2.2, 30, 0xbdb9ab, 0, 1.1, 0, g);
@@ -4205,6 +4386,19 @@ const POI_BUILDERS = {
   },
   lyceum(poi) {
     const g = new THREE.Group();
+    if (poiVariant(poi, 2) === 1) {
+      /* v1 — g'isht klassika: qizg'ish g'isht + gumbazcha + arka kirish */
+      _plaza(g, 17, 0xc9c2b0);
+      _b(28, 8.4, 13, 0xb98a68, 0, 4.2, 0, g);
+      _b(28.6, 0.7, 13.6, 0x8a6a4c, 0, 8.4, 0, g);
+      const tri = _triPrism(29.5, 3.4, 13.8, 0x746a5e, 0, 8.4, -6.9); g.add(tri);
+      _b(7.4, 6.6, 1.8, 0x5c4630, 0, 3.3, 7.0, g);                        // arka portal
+      _cyl(2.6, 2.9, 1.5, 0xd8d5c8, 0, 12.2, 0, g, 10);
+      _sph(2.3, 0x3f6d8f, 0, 13.0, 0, g, 0.8);
+      _b(18, 1.5, 0.3, 0xf5f2e8, 0, 6.9, 6.6, g, { emissive: 0x2a2a2a });  // yozuv lentasi
+      _flagPole(g, -12.5, 9.5, 9);
+      return g;
+    }
     _plaza(g, 17, 0xc4c0b2);
     _b(30, 7.5, 13, 0xe8e6da, 0, 3.75, 0, g);
     _b(13, 10.5, 13, 0xdcdacf, -12.5, 5.25, 0, g);
@@ -4220,6 +4414,18 @@ const POI_BUILDERS = {
   },
   school(poi) {
     const g = new THREE.Group();
+    if (poiVariant(poi, 2) === 1) {
+      /* v1 — L-shakl: asosiy blok + perpendikulyar qanot */
+      _plaza(g, 18, 0xc7c3b5);
+      _b(24, 7.6, 13, 0xe8e6da, -5, 3.8, 0, g);
+      _b(13, 11.2, 13, 0xdcdacf, 12.5, 5.6, 3.5, g);
+      _b(24.6, 0.7, 13.6, 0xb84a34, -5, 7.6, 0, g);
+      _b(13.6, 0.7, 13.6, 0x8a4a30, 12.5, 11.2, 3.5, g);
+      _b(20, 1.5, 0.25, 0x27384a, -5, 5.4, 6.6, g);
+      _b(9, 5.2, 1.8, 0x33465a, -8, 2.6, 6.9, g);
+      _flagPole(g, 12.5, 11.5, 10);
+      return g;
+    }
     _plaza(g, 18, 0xc7c3b5);
     _b(32, 8, 15, 0xf0eee2, 0, 4, 0, g);
     _b(32, 0.8, 15.4, 0xc4553a, 0, 8.4, 0, g);
@@ -4241,16 +4447,21 @@ const POI_BUILDERS = {
   },
   kindergarten(poi) {
     const g = new THREE.Group();
+    const pal = [
+      { wall: 0xf2b035, band: 0xc4553a, roof: 0xd0522e, door: 0x2e6f4f },   // sariq / qizil tom
+      { wall: 0x8fce8a, band: 0x2e6f4f, roof: 0x3a6fd8, door: 0x274b73 },   // yashil / ko'k tom
+      { wall: 0x63b8b4, band: 0x274b73, roof: 0xe07b2a, door: 0x173a4a },   // firuza / to'q sariq tom
+    ][poiVariant(poi, 3)];
     _plaza(g, 15, 0xd0ccbd);
     /* rang-barang uy */
-    _b(17, 5, 12, 0xf2b035, 0, 2.5, 0, g);
-    _b(17.6, 0.6, 12.6, 0xc4553a, 0, 5.3, 0, g);
+    _b(17, 5, 12, pal.wall, 0, 2.5, 0, g);
+    _b(17.6, 0.6, 12.6, pal.band, 0, 5.3, 0, g);
     /* ikki qirrali tom — 3 qirrali silindr */
-    g.add(_triPrism(18.2, 3.9, 13.2, 0xd0522e, 0, 5.3, -6.6));
+    g.add(_triPrism(18.2, 3.9, 13.2, pal.roof, 0, 5.3, -6.6));
     /* oyna va eshik */
     _b(2.4, 2.2, 0.2, 0xfff6d8, -5, 3.4, 6.05, g, { emissive: 0x554411 });
     _b(2.4, 2.2, 0.2, 0xfff6d8, 5, 3.4, 6.05, g, { emissive: 0x554411 });
-    _b(3.4, 3.6, 0.3, 0x2e6f4f, 0, 1.8, 6.1, g);
+    _b(3.4, 3.6, 0.3, pal.door, 0, 1.8, 6.1, g);
     /* panjara */
     const fm = matFor(0xf7f3e6);
     for (const [w, d, x, z] of [[26, 0.28, 0, 11], [26, 0.28, 0, -11], [0.28, 22, 13, 0], [0.28, 22, -13, 0]]) {
@@ -4264,6 +4475,19 @@ const POI_BUILDERS = {
   },
   food(poi) {
     const g = new THREE.Group();
+    if (poiVariant(poi, 2) === 1) {
+      /* v1 — pavilion/kebabxona: past keng pavilon, ikki tomonlama soya */
+      _plaza(g, 16, 0xcbc6b4);
+      _b(19, 3.6, 11, 0xe8e0cf, 0, 1.8, 0, g);
+      _b(20, 0.5, 12, 0x385a3a, 0, 3.8, 0, g);
+      _b(19.6, 1.1, 0.3, 0x2e4a2e, 0, 3.0, 5.6, g, { emissive: 0x14300f });  // yashil neon
+      _b(6, 2.9, 0.3, 0x241a10, 0, 1.45, 5.55, g);
+      for (const tx of [-7, 7]) {                                          // yon soyabonlar
+        _cyl(0.09, 0.09, 2.5, 0x777, tx, 1.25, 6.5, g, 6);
+        _cone(1.5, 0.9, 0x385a3a, tx, 2.6, 6.5, g, 8);
+      }
+      return g;
+    }
     _plaza(g, 16, 0xc9c2b2);
     _b(16, 4.6, 13, 0xe3dfd0, 0, 2.3, 0, g);
     /* chiziqli soyabon — kanvas teksturali egik quti */
@@ -4290,6 +4514,17 @@ const POI_BUILDERS = {
   },
   educenter(poi) {
     const g = new THREE.Group();
+    if (poiVariant(poi, 2) === 1) {
+      /* v1 — ikki bosqichli blok: past podium + kichik minorali blok */
+      _plaza(g, 15, 0xc2beb0);
+      _b(16, 6.5, 14, 0x2b3f52, 0, 3.25, 0, g, { emissive: 0x0a1f2e });
+      _b(10.5, 13.5, 12, 0x3d6f96, 0, 13.25, -0.5, g, { emissive: 0x0a1f2e });
+      _b(10.9, 0.7, 12.4, 0x35e0c8, 0, 10.0, -0.5, g, { emissive: 0x18b09a });
+      _b(10.9, 0.7, 12.4, 0x35e0c8, 0, 15.4, -0.5, g, { emissive: 0x18b09a });
+      _b(16.5, 0.6, 14.5, 0x1d2c3c, 0, 6.8, 0, g);
+      _b(5.2, 3.1, 0.3, 0x101820, 0, 1.55, 7.05, g);
+      return g;
+    }
     _plaza(g, 15, 0xc2beb0);
     const glass = new THREE.MeshPhongMaterial({ color: 0x3d6f96, specular: 0xa8cdea, shininess: 60, emissive: 0x0a1f2e });
     _b(13, 17, 13, 0x3d6f96, 0, 8.5, 0, g, { emissive: 0x0a1f2e }).material = glass;
@@ -4369,16 +4604,155 @@ for (const poi of POIS) {
   /* koordinata-asoslangan burilish — bir xil turdagi binolar har xil qaraydi */
   const model = (POI_BUILDERS[poi.cat] || POI_BUILDERS.spot)(poi);
   model.position.set(poi.x, 0, poi.z);
-  model.rotation.y = ((Math.abs(poi.x * 13.7 + poi.z * 7.3)) % 360) * Math.PI / 90;
+  model.rotation.y = (poiHash(String(poi.id || poi.name)) % 628) / 100;
   world.add(model);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: poiLabelTexture(poi), transparent: true, depthTest: false, depthWrite: false }));
   sp.position.set(poi.x, 42, poi.z);
   sp.scale.set(64, 16.5, 1); sp.renderOrder = 8;
   world.add(sp);
   POI_LABELS.push(sp);
-  POI_MODELS.push({ g: model, hit, x: poi.x, z: poi.z });
+  POI_MODELS.push({ g: model, hit, sp, x: poi.x, z: poi.z, ox: poi.x, oz: poi.z });
 }
 
+
+/* ---------------------------------------------------------------- v0.30 — POI joylashuvi refit
+   OSM POI nuqtalari ko'pincha yo'l o'qi yoki bino ichida bo'ladi — 64 ta model
+   shunday holatda qolar edi. Yo'llar (roads.bin) va 12 tuman + kampus binolari
+   ma'lum bo'lgach har bir POI yaqin atrofda ERKIN joyga suriladi (eng yaqin
+   bo'sh pozitsiyani tanlaydi). Natijalar window.__POI_POS ga yoziladi. */
+const POI_REFIT = { built: false };
+function poiSegDist(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+  if (L2 < 1e-9) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2));
+  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+}
+function poiPointInPoly(x, z, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], zi = pts[i][1], xj = pts[j][0], zj = pts[j][1];
+    if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / ((zj - zi) || 1e-9) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function poiBuildIndex() {
+  /* binolar — 80 m katakchalar */
+  const bGrid = new Map(); const CELL = 80;
+  const addBox = (map, x0, z0, x1, z1, item) => {
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
+      for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
+        const k = i + ',' + j;
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push(item);
+      }
+  };
+  const blds = [];
+  for (const d of DISTRICTS) for (const b of (d.buildings || [])) {
+    if (!b.pts || b.pts.length < 3) continue;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const q of b.pts) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
+    const rec = { x0, z0, x1, z1, pts: b.pts };
+    blds.push(rec); addBox(bGrid, x0, z0, x1, z1, rec);
+  }
+  for (const b of ALL_B) {                       // kampus binolari ham
+    const cx = b.px, cz = b.pz, hw = (b.w || 30);
+    const rec = { x0: cx - hw, z0: cz - hw, x1: cx + hw, z1: cz + hw, pts: b.pts || null };
+    blds.push(rec); addBox(bGrid, rec.x0, rec.z0, rec.x1, rec.z1, rec);
+  }
+  /* yo'llar — 80 m katakchalar (segment bbox + pad) */
+  const rGrid = new Map();
+  const addSeg = (ax, az, bx, bz, hw) => {
+    const item = { ax, az, bx, bz, hw };
+    const pad = hw + 26;
+    addBox(rGrid, Math.min(ax, bx) - pad, Math.min(az, bz) - pad, Math.max(ax, bx) + pad, Math.max(az, bz) + pad, item);
+  };
+  for (const rd of (window.ALL_CITY_ROADS || [])) {
+    const pts = rd.pts || []; const hw = (rd.w || 8) / 2;
+    for (let i = 1; i < pts.length; i++) addSeg(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], hw);
+  }
+  for (const cp of CPS) for (const rd of (cp.roads || [])) {
+    const pts = rd.pts || []; const hw = (rd.w || 7) / 2;
+    for (let i = 1; i < pts.length; i++) addSeg(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], hw);
+  }
+  return { bGrid, rGrid, CELL };
+}
+function poiFreeAt(x, z, R, idx) {
+  const CELL = idx.CELL;
+  const i0 = Math.floor((x - R - 7) / CELL), i1 = Math.floor((x + R + 7) / CELL);
+  const j0 = Math.floor((z - R - 7) / CELL), j1 = Math.floor((z + R + 7) / CELL);
+  /* yo'l koridori — R*0.55 masofa talab qilamiz */
+  const needR = R * 0.55;
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const arr = idx.rGrid.get(i + ',' + j);
+    if (arr) for (const r of arr) if (poiSegDist(x, z, r.ax, r.az, r.bx, r.bz) < r.hw + needR) return false;
+  }
+  /* bino ichida yoki devorga juda yaqin emasmiz */
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const arr = idx.bGrid.get(i + ',' + j);
+    if (!arr) continue;
+    for (const b of arr) {
+      if (x < b.x0 - 6 || x > b.x1 + 6 || z < b.z0 - 6 || z > b.z1 + 6) continue;
+      if (b.pts && b.pts.length > 2) {
+        if (poiPointInPoly(x, z, b.pts)) return false;
+        /* devordan 6 m masofa */
+        for (let k = 0; k < b.pts.length; k++) {
+          const a = b.pts[k], bq = b.pts[(k + 1) % b.pts.length];
+          if (poiSegDist(x, z, a[0], a[1], bq[0], bq[1]) < 6) return false;
+        }
+      }
+    }
+  }
+  /* shahar ichida qolsin — kamida bitta tuman ringi
+     (tumanlar hali yuklanmagan bo'lsa — cheklov qo'llanmaydi) */
+  const dlist = (window.DISTRICTS && window.DISTRICTS.districts) || null;
+  if (dlist && Object.keys(dlist).length) {
+    for (const key of Object.keys(dlist)) {
+      const ring = dlist[key].ring;
+      if (ring && ring.length > 2 && poiPointInPoly(x, z, ring)) return true;
+    }
+    return false;
+  }
+  return true;
+}
+window.refitPoiPlacement = function () {
+  const roadsReady = Array.isArray(window.ALL_CITY_ROADS) && window.ALL_CITY_ROADS.length > 0;
+  if (!roadsReady) {                               // yo'llar hali yuklanmagan — qayta urinish
+    window.__POI_REFIT_N = (window.__POI_REFIT_N || 0) + 1;
+    if (window.__POI_REFIT_N < 40) setTimeout(window.refitPoiPlacement, 1500);
+    return;
+  }
+  if (POI_REFIT.built) return;
+  POI_REFIT.built = true;
+  const idx = poiBuildIndex();
+  let moved = 0, stuck = 0;
+  for (const rec of POI_MODELS) {
+    const poi = rec.hit.userData.poi;
+    const R = POI_RADIUS[poi.cat] || 12;
+    if (poiFreeAt(rec.ox, rec.oz, R, idx)) { window.__POI_POS[poi.id || poi.name] = { x: rec.ox, z: rec.oz }; continue; }
+    const seed = poiHash(String(poi.id || poi.name)) % 628 / 100;
+    let placed = null;
+    for (let rad = 16; rad <= 200 && !placed; rad += 16) {
+      for (let i = 0; i < 14; i++) {
+        const a = seed + i * (Math.PI * 2 / 14);
+        const x = rec.ox + Math.cos(a) * rad, z = rec.oz + Math.sin(a) * rad;
+        if (poiFreeAt(x, z, R, idx)) { placed = { x, z }; break; }
+      }
+    }
+    if (!placed) { stuck++; window.__POI_POS[poi.id || poi.name] = { x: rec.ox, z: rec.oz }; continue; }
+    const dx = placed.x - rec.ox, dz = placed.z - rec.oz;
+    if (Array.isArray(rec.g)) for (const m of rec.g) m.position.set(dx, 0, dz);
+    else rec.g.position.set(dx, 0, dz);             // merge'gacha bo'lsa — gruppo siljitamiz
+    rec.hit.position.set(placed.x, 28, placed.z);
+    if (rec.sp) rec.sp.position.set(placed.x, 42, placed.z);
+    rec.x = placed.x; rec.z = placed.z;
+    window.__POI_POS[poi.id || poi.name] = placed;
+    moved++;
+  }
+  window.__POI_MOVED = moved; window.__POI_STUCK = stuck;
+  console.log('POI refit:', moved, "ta POI surildi,", stuck, "ta joyida qoldi");
+  try { if (typeof applyDayNight === 'function') applyDayNight(DAYNIGHT.hour); } catch (e) {}
+};
+setTimeout(() => { try { window.refitPoiPlacement(); } catch (e) { console.warn('poi refit:', e && e.message); } }, 5000);
 
 /* ---------------------------------------------------------------- POI'larni global merge
    64 ta maskan modeli ~960 alohida mesh'dan iborat. Hammasini bitta material
@@ -5203,7 +5577,8 @@ function selectPoi(poi) {
 }
 window.__poiFly = function (id) {
   const poi = POIS.find(p => p.id === id); if (!poi) return;
-  cam.txT = cam.tx = poi.x; cam.tzT = cam.tz = poi.z;
+  const pos = (window.__POI_POS && window.__POI_POS[poi.id || poi.name]) || poi;
+  cam.txT = cam.tx = pos.x; cam.tzT = cam.tz = pos.z;
   cam.r = 170; cam.phi = 0.62;
   if (TG && TG.HapticFeedback) TG.HapticFeedback.selectionChanged();
 };
@@ -5687,6 +6062,7 @@ let last = performance.now();
 function tick(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   updateSnow(dt);
+  updateTracks(dt);
   const rate = { bilim: 0, mablag: 0, energiya: 0 };
   for (const b of ALL_B) {
     if (!b.role || !b.roleData.res) continue;
@@ -5930,6 +6306,8 @@ const LM_FLY = {
   const mkBtn = (poi) => {
     const btn = document.createElement('button');
     btn.className = 'lm-card';
+    const st0 = (typeof POI_STYLE !== 'undefined' ? (POI_STYLE[poi.cat] || POI_STYLE.spot) : null);
+    if (st0) btn.style.borderLeft = '3px solid ' + st0.c;
     const b = document.createElement('b');
     b.textContent = poi.name.length > 38 ? poi.name.slice(0, 37) + '…' : poi.name;
     const span = document.createElement('span');
@@ -8076,15 +8454,15 @@ function sayrUpdate(dt) {
        absolyut cheklangan. Klaviaturada ham mashina "sakramaydi". */
     SAYR.steer = SAYR.steer || 0;
     const WB = SAYR.mode === 'car' ? 2.75 : 1.5;
-    const STEER_GEO = SAYR.mode === 'car' ? 0.58 : 0.70;      // geometrik chegara (kam burilish radiusi)
-    const A_LAT = SAYR.mode === 'car' ? 6.9 : 7.4;            // m/s² ≈ 0.7 g
-    const YAW_CAP = SAYR.mode === 'car' ? 1.7 : 1.9;          // rad/s
+    const STEER_GEO = SAYR.mode === 'car' ? 0.62 : 0.72;      // geometrik chegara (kam burilish radiusi)
+    const A_LAT = SAYR.mode === 'car' ? 8.8 : 9.4;            // m/s² ≈ 0.9 g — sportcha, lekin tabiiy
+    const YAW_CAP = SAYR.mode === 'car' ? 2.0 : 2.2;          // rad/s
     const vAbs = Math.abs(SAYR.vel);
     const steerComfort = Math.atan(A_LAT * WB / Math.max(vAbs * vAbs, 9));
     const steerEff = Math.min(STEER_GEO, steerComfort);
     const steerTarget = turn * steerEff;
     const dSteer = steerTarget - SAYR.steer;
-    const steerRate = 4.6 - 2.6 * Math.min(1, vAbs / 40);     // to'xtaganda 4.6/s, yuqori tezlikda 2.0/s
+    const steerRate = 3.8 - 1.5 * Math.min(1, vAbs / 40);     // to'xtaganda 3.8/s, yuqori tezlikda 2.3/s
     SAYR.steer += Math.sign(dSteer) * Math.min(Math.abs(dSteer), steerRate * dt);
     if (vAbs > 0.6) {
       const yawRate = (SAYR.vel / WB) * Math.tan(SAYR.steer);
@@ -8586,7 +8964,7 @@ const TOUR_STOPS = (() => {
     for (const poi of arr) {
       const tuman = districtOf(poi.x, poi.z);
       stops.push({
-        id: poi.id, kind: 'poi',
+        id: poi.id, kind: 'poi', cat: poi.cat,
         kicker: TOUR_CAT_UZ[poi.cat] || poi.catName || cat,
         name: poi.name,
         fact: poi.info || poi.name,
@@ -8605,7 +8983,8 @@ function tourLoad() { try { return JSON.parse(localStorage.getItem(TOUR_KEY) || 
 function tourSave(t) { try { localStorage.setItem(TOUR_KEY, JSON.stringify(t)); } catch (e) {} }
 function tourFly(stop) {
   if (!stop) return;
-  cam.txT = cam.tx = stop.x; cam.tzT = cam.tz = stop.z;
+  const pos = (stop.kind === 'poi' && window.__POI_POS && window.__POI_POS[stop.id]) || stop;
+  cam.txT = cam.tx = pos.x; cam.tzT = cam.tz = pos.z;
   cam.r = stop.r; cam.theta = stop.theta; cam.phi = stop.phi;
   applyCam();
 }
@@ -8616,9 +8995,18 @@ function renderTour() {
   TOUR.set.add(s.id); tourSave({ done: [...TOUR.set] });
   const card = $('#tour-card');
   $('#tour-kicker').textContent = s.kicker;
+  $('#tour-kicker').style.color = s.kind === 'poi' && typeof POI_STYLE !== 'undefined'
+    ? ((POI_STYLE[s.cat] || POI_STYLE.spot).c) : '#ffd66e';
   $('#tour-name').textContent = s.name;
   $('#tour-fact').textContent = s.fact;
-  $('#tour-meta').textContent = s.meta;
+  /* POI refit ko'chirgan bo'lsa — tuman/coords yangilansin */
+  let meta = s.meta;
+  if (s.kind === 'poi' && window.__POI_POS && window.__POI_POS[s.id]) {
+    const p2 = window.__POI_POS[s.id];
+    const tuman = (typeof districtOf === 'function') ? districtOf(p2.x, p2.z) : null;
+    meta = (tuman ? 'Tuman: ' + tuman + ' · ' : '') + (s.kicker || '') + ' · OSM';
+  }
+  $('#tour-meta').textContent = meta;
   $('#tour-step').textContent = (TOUR.i + 1) + '/' + TOUR_STOPS.length;
   /* 71 stopda nuqtalar sig'maydi — ingichka progress chizig'i */
   const pct = Math.round(((TOUR.i + 1) / TOUR_STOPS.length) * 100);
