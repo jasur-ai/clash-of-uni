@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.28 "FASLLAR + REALIZM"
+   KAMPUS: TDIU — v0.29 "REAL SHAHR"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -28,6 +28,10 @@
      gumbazi + gulli naqshli gumbaz teksturasi; TDIU bosh binosi — soyabon bronza-shampan
      metall, yozuvlar to'g'ridan-to'g'ri yuzaga (shaffof fon); Nest One — vertikal
      oq qovurg'ali yorug' plita (nestLightTexF)
+   • v0.29 (REAL SHAHR): binolar qahvbang emas — neytral bej/oq/kulrang/koʻk palitra, issiq
+     bo'yoq va tuman sovitildi; qor TO'PLANADI (SNOW_LEVEL 0→1, ~80 s);
+     sayyohat 71 stop (7 landmark + 64 OSM nuqta, tuman point-in-polygon bilan);
+     mashina/moto ruli — bicycle model, lateral g ≤ 0.7, yaw-rate cheklangan
    • v0.28.1 (qora ekran tuzatildi): SEASON_LABEL TDZ (sahna qurilishi to'xtardi) + CROWN_COLS restored;
      integratsiya harness CI'ga ulandi (scripts/integ.js)
    • v0.28 (realizm): FASLLAR — qishda qor yog'adi, tom/yer oq, daraxtlar yalang'och;
@@ -348,12 +352,12 @@ function applyDayNight(hourOverride) {
   hemi.intensity = 1.35 * (1 - night) + 0.95 * night;      // tunda ham shahar ko'rinadi
   sun.intensity = 2.15 * (1 - night * 0.86);
   if (window.AMB) window.AMB.intensity = 0.08 + 0.40 * night;
-  sun.color.setHex(night > 0.5 ? 0x9fb4d8 : dusk > 0.4 ? 0xffd0a0 : 0xfff3da);
+  sun.color.setHex(night > 0.5 ? 0x9fb4d8 : dusk > 0.4 ? 0xffd0a0 : 0xfffaf0);
   fill.intensity = 0.55 * (1 - night) + 0.06 * night;
   /* qishda sovuq-oq tuman, kuzda sarg'ish-oltin — havo qatlami faslni bilsin */
-  let fr = (0.66 * (1 - night) + 0.05 * night);
-  let fg = (0.75 * (1 - night) + 0.07 * night);
-  let fb = (0.80 * (1 - night) + 0.12 * night);
+  let fr = (0.60 * (1 - night) + 0.05 * night);
+  let fg = (0.72 * (1 - night) + 0.07 * night);
+  let fb = (0.84 * (1 - night) + 0.12 * night);
   const _ss = window.SEASON;
   if (_ss === 'qish') { fr = fr * 0.6 + 0.40; fg = fg * 0.6 + 0.42; fb = fb * 0.6 + 0.47; }
   else if (_ss === 'kuz') { fr = fr * 0.82 + 0.17; fg = fg * 0.84 + 0.13; fb = fb * 0.88 + 0.06; }
@@ -438,8 +442,20 @@ const snowPts = new THREE.Points(snowGeo, snowMat);
 snowPts.frustumCulled = false;
 scene.add(snowPts);
 window.SNOW = snowPts;
+/* v0.29 — qor TO'PLANISHI: 0 (toza) → 1 (to'liq qor qatlami).
+   Qishda ~80 s ichida 1 ga etadi, bahor/yozda ~20 s da eriydi. */
+window.SNOW_LEVEL = window.SEASON === 'qish' ? 0.12 : 0;
+window.__SNOW_TINT = -1;
+function _mixHex(a, b, k) { return new THREE.Color(a).lerp(new THREE.Color(b), k); }
 
 function updateSnow(dt) {
+  const wantQish = window.SEASON === 'qish';
+  const cur = window.SNOW_LEVEL || 0;
+  window.SNOW_LEVEL = wantQish ? Math.min(1, cur + dt / 80) : Math.max(0, cur - dt / 20);
+  if (Math.abs(window.SNOW_LEVEL - (window.__SNOW_TINT || 0)) > 0.004) {
+    window.__SNOW_TINT = window.SNOW_LEVEL;
+    try { applySeasonTints(); } catch (e) { /* sahnalar hali qurilmagan */ }
+  }
   if (!window.SEASON || window.SEASON !== 'qish') { snowPts.visible = false; return; }
   snowPts.visible = true;
   const cx = camera.position.x, cz = camera.position.z;
@@ -458,30 +474,68 @@ function updateSnow(dt) {
   snowGeo.attributes.position.needsUpdate = true;
 }
 
-/* fasliy tonlash — sahnada mavjud materiallarni sezgir o'zgartiradi */
+/* fasliy tonlash — sahnada mavjud materiallarni sezgir o'zgartiradi.
+   v0.29: qishda SNOW_LEVEL bo'yicha BAZA → QOR rangiga silliq quyiladi
+   (to'planish seziladi), kuz eski bitta-bosqichli tonlar, bahor/yoz baza. */
 function applySeasonTints() {
   const s = window.SEASON;
-  /* yer va yo'llar atrofidagi yashil maydonlar */
-  if (flatMat.grass)   flatMat.grass.color.setHex(s === 'qish' ? 0xb9c4b6 : s === 'kuz' ? 0x8f8f55 : 0x74a06d);
-  if (flatMat.pitch)   flatMat.pitch.color.setHex(s === 'qish' ? 0xc2ccc0 : 0x74a06a);
-  if (flatMat.ground)  flatMat.ground.color.setHex(s === 'qish' ? 0xaeb2a4 : 0x8f9278);
-  if (flatMat.pavement) flatMat.pavement.color.setHex(s === 'qish' ? 0xb9bcbc : 0x9b9d94);
+  const k = s === 'qish' ? Math.min(1, Math.max(0, window.SNOW_LEVEL || 0)) : 0;
+  const mix = (base, snow) => _mixHex(base, snow, k);
+  if (s === 'kuz') {
+    if (flatMat.grass)   flatMat.grass.color.setHex(0x8f8f55);
+    if (flatMat.pitch)   flatMat.pitch.color.setHex(0x74a06a);
+    if (flatMat.ground)  flatMat.ground.color.setHex(0x8f9278);
+    if (flatMat.pavement) flatMat.pavement.color.setHex(0x9b9d94);
+    if (typeof ground !== 'undefined' && ground.material) ground.material.color.setHex(0xbfbdb2);
+    if (MAT && MAT.asphalt) MAT.asphalt.color.setHex(0xc2c8cd);
+    if (MAT && MAT.curb) MAT.curb.color.setHex(0x9fa4a6);
+    if (MAT && MAT.path) MAT.path.color.setHex(0xa8abac);
+    if (typeof roofMaterial !== 'undefined') roofMaterial.color.setHex(0xffffff);
+    if (typeof cityRoofMat !== 'undefined') cityRoofMat.color.setHex(0xffffff);
+    if (window.EXTRA_TREE_SET && window.EXTRA_TREE_SET.meshes) {
+      const m = window.EXTRA_TREE_SET.meshes;
+      if (m[1]) m[1].material.color.setHex(0xa5762e);
+      if (m[2]) m[2].material.color.setHex(0x8f5f24);
+    }
+    if (window.P_CROWN_MESH) window.P_CROWN_MESH.material.color.setHex(0xd9a94e);
+    if (window.P_CROWN2_MESH) window.P_CROWN2_MESH.material.color.setHex(0xb98436);
+    if (window.DISTRICT_GROUND_MATS) for (const m of window.DISTRICT_GROUND_MATS) m.color.setHex(0x67706e);
+    return;
+  }
+  /* bahor/yoz (k=0) va qish (0<k<1 to'planadi) */
+  if (flatMat.grass)   flatMat.grass.color.copy(mix(0x74a06d, 0xdde3d9));
+  if (flatMat.pitch)   flatMat.pitch.color.copy(mix(0x74a06a, 0xd9dfd3));
+  if (flatMat.ground)  flatMat.ground.color.copy(mix(0x8f9278, 0xd4d9cb));
+  if (flatMat.pavement) flatMat.pavement.color.copy(mix(0x9b9d94, 0xcacccc));
   /* beton yer tekisligi — qorda oq */
-  if (typeof ground !== 'undefined' && ground.material) ground.material.color.setHex(s === 'qish' ? 0xd9dfe6 : 0xbfbdb2);
-  /* tomlar — qor qatlami */
-  if (typeof roofMaterial !== 'undefined') roofMaterial.color.setHex(s === 'qish' ? 0xd7dee5 : 0xffffff);
-  if (typeof cityRoofMat !== 'undefined') cityRoofMat.color.setHex(s === 'qish' ? 0xd7dee5 : 0xffffff);
-  /* daraxt tojlari — qishda sarg'ish-kulrang (yalang'och daraxt ta'siri), kuzda tilla */
+  if (typeof ground !== 'undefined' && ground.material) ground.material.color.copy(mix(0xbfbdb2, 0xe3e7ec));
+  /* yo'llar — silliq! qishda qor bosgan asfalt (oqish-kulrang) */
+  if (MAT && MAT.asphalt) MAT.asphalt.color.copy(mix(0xc2c8cd, 0xdde2e7));
+  if (MAT && MAT.curb) MAT.curb.color.copy(mix(0x9fa4a6, 0xd0d3d5));
+  if (MAT && MAT.path) MAT.path.color.copy(mix(0xa8abac, 0xcccfcf));
+  /* tomlar — qor qatlami: xarita oq toms ga almashadi (k>0.35) + vertex tomlar neytral och */
+  if (typeof roofMaterial !== 'undefined') {
+    if (!TEX.roofSnow && typeof noiseCanvas === 'function') {
+      TEX.roofSnow = new THREE.CanvasTexture(noiseCanvas(128, '#e9edf1', 12));
+      TEX.roofSnow.wrapS = TEX.roofSnow.wrapT = THREE.RepeatWrapping;
+      TEX.roofSnow.colorSpace = THREE.SRGBColorSpace;
+      TEX.roofSnow.repeat.set(1, 1);
+    }
+    const wantMap = (k > 0.35 && TEX.roofSnow) ? TEX.roofSnow : TEX.roof;
+    if (roofMaterial.map !== wantMap) { roofMaterial.map = wantMap; roofMaterial.needsUpdate = true; }
+    roofMaterial.color.setHex(0xffffff);
+  }
+  if (typeof cityRoofMat !== 'undefined') cityRoofMat.color.setHex(0xffffff);
+  /* daraxt tojlari — qishda sarg'ish-kulrang (yalang'och daraxt ta'siri); qorda oqish tus oladi */
   if (window.EXTRA_TREE_SET && window.EXTRA_TREE_SET.meshes) {
     const m = window.EXTRA_TREE_SET.meshes;
-    if (m[1]) m[1].material.color.setHex(s === 'qish' ? 0x6b5c49 : s === 'kuz' ? 0xa5762e : 0x3e7443);
-    if (m[2]) m[2].material.color.setHex(s === 'qish' ? 0x584c3e : s === 'kuz' ? 0x8f5f24 : 0x527f3f);
+    if (m[1]) m[1].material.color.copy(mix(0x3e7443, 0x6f6046));
+    if (m[2]) m[2].material.color.copy(mix(0x527f3f, 0x5d5142));
   }
-  if (window.P_CROWN_MESH) window.P_CROWN_MESH.material.color.setHex(s === 'qish' ? 0xbfa990 : s === 'kuz' ? 0xd9a94e : 0xffffff);
-  /* tuman zamini — qorda sizib yotgan qor aralash
-     (ilgari har tuman o'z 0x67706e materialini saqlardi) */
-  if (window.DISTRICT_GROUND_MATS) for (const m of window.DISTRICT_GROUND_MATS) m.color.setHex(s === 'qish' ? 0x9fa8a0 : 0x67706e);
-  if (window.P_CROWN2_MESH) window.P_CROWN2_MESH.material.color.setHex(s === 'qish' ? 0xa8907a : s === 'kuz' ? 0xb98436 : 0xffffff);
+  if (window.P_CROWN_MESH) window.P_CROWN_MESH.material.color.copy(mix(0xffffff, 0xbfae8f));
+  if (window.P_CROWN2_MESH) window.P_CROWN2_MESH.material.color.copy(mix(0xffffff, 0xa8907a));
+  /* tuman zamini — qorda sizib yotgan qor aralash */
+  if (window.DISTRICT_GROUND_MATS) for (const m of window.DISTRICT_GROUND_MATS) m.color.copy(mix(0x67706e, 0xe4e8e2));
 }
 window.applySeasonTints = applySeasonTints;
 window.setSeason = function (name) {
@@ -696,7 +750,7 @@ function extrudeInto(sb, rb, pts, h, base, color, style, detail) {
   for (const p of pts) { cx += p[0]; cz += p[1]; }
   cx /= n; cz /= n;
   const col = [color.r, color.g, color.b];
-  const rcol = [color.r * 0.72 + 0.13, color.g * 0.72 + 0.13, color.b * 0.72 + 0.13];
+  const rcol = [color.r * 0.42 + 0.42, color.g * 0.42 + 0.42, color.b * 0.42 + 0.435];   // v0.29 — neytral och kulrang tom
 
   let run = 0;
   for (let i = 0; i < n; i++) {
@@ -2013,20 +2067,23 @@ function builderToGeometry(d) {
 
 
 /* tuman boʻyicha binolar palitrasi (haqiqiy shaharga yaqin) */
+/* v0.29 — neytral palitra: «hammasi jigarrang» shikoyati bo'yicha.
+   Toshkent binolari asosan oq/bej/kulrang/ko'k-shisha; issiq tonlar faqat
+   kichik ulushda. Saturation 0.03–0.13 oralig'ida (ilgari 0.10–0.30). */
 const DIST_STYLE = {
-  chilonzor:     { h: 0.075, s: 0.13, l: 0.66 },   // bej panel
-  yunusobod:     { h: 0.083, s: 0.11, l: 0.70 },   // och bej
-  olmazor:       { h: 0.575, s: 0.055, l: 0.62 },  // kulrang-koʻk panel
-  uchtepa:       { h: 0.095, s: 0.15, l: 0.66 },   // qaymoq
-  mirzo_ulugbek: { h: 0.110, s: 0.10, l: 0.72 },   // oq
-  mirobod:       { h: 0.048, s: 0.28, l: 0.52 },   // gʻisht-qizil
-  shayxontohur:  { h: 0.070, s: 0.30, l: 0.58 },   // loy-toza eski shahar
-  sergeli:       { h: 0.090, s: 0.07, l: 0.71 },   // och kulrang panel
-  bektemir:      { h: 0.555, s: 0.045, l: 0.48 },  // sanoat kulrangi
-  yashnobod:     { h: 0.080, s: 0.12, l: 0.63 },   // issiq bej
-  yakkasaroy:    { h: 0.540, s: 0.11, l: 0.66 },   // koʻk-kulrang, zamonaviy
-  yangihayot:    { h: 0.100, s: 0.08, l: 0.74 },   // yangi oq binolar
-  _default:      { h: 0.085, s: 0.09, l: 0.66 },
+  chilonzor:     { h: 0.09, s: 0.06, l: 0.72 },   // och bej panel
+  yunusobod:     { h: 0.08, s: 0.05, l: 0.75 },   // och bej
+  olmazor:       { h: 0.58, s: 0.04, l: 0.66 },   // kulrang-koʻk panel
+  uchtepa:       { h: 0.10, s: 0.06, l: 0.71 },   // qaymoq
+  mirzo_ulugbek: { h: 0.10, s: 0.03, l: 0.79 },   // oq
+  mirobod:       { h: 0.05, s: 0.13, l: 0.58 },   // gʻisht — xira loy
+  shayxontohur:  { h: 0.07, s: 0.11, l: 0.63 },   // eski shahar — xira sarg'ish
+  sergeli:       { h: 0.58, s: 0.03, l: 0.74 },   // och kulrang panel
+  bektemir:      { h: 0.56, s: 0.04, l: 0.52 },   // sanoat kulrangi
+  yashnobod:     { h: 0.08, s: 0.05, l: 0.69 },   // och bej
+  yakkasaroy:    { h: 0.55, s: 0.06, l: 0.68 },   // koʻk-kulrang, zamonaviy
+  yangihayot:    { h: 0.09, s: 0.03, l: 0.81 },   // yangi oq binolar
+  _default:      { h: 0.08, s: 0.05, l: 0.71 },
 };
 const fract = x => x - Math.floor(x);
 
@@ -2141,17 +2198,17 @@ function buildOneDistrict(key) {
     const hsh2 = fract(Math.sin(b.cx * 39.3468 + b.cz * 11.135) * 24634.6345);
     const t = Math.min(1, Math.max(0, (b.h - 3) / 46));
     let col;
-    if (hsh2 > 0.93) {                       // ~7%: g'isht / oq / ko'kimtir "akcent" binolar
+    if (hsh2 > 0.93) {                       // ~7%: g'isht / oq / ko'kimtir "akcent" binolar (xira)
       const pick = Math.floor(hsh * 3.99);
-      col = pick === 0 ? new THREE.Color().setHSL(0.045, 0.38, 0.44)
-          : pick === 1 ? new THREE.Color().setHSL(0.0, 0.05, 0.86)
-          : pick === 2 ? new THREE.Color().setHSL(0.55, 0.14, 0.62)
-          : new THREE.Color().setHSL(0.10, 0.30, 0.72);
+      col = pick === 0 ? new THREE.Color().setHSL(0.05, 0.20, 0.52)
+          : pick === 1 ? new THREE.Color().setHSL(0.0, 0.04, 0.88)
+          : pick === 2 ? new THREE.Color().setHSL(0.55, 0.12, 0.64)
+          : new THREE.Color().setHSL(0.10, 0.12, 0.74);
     } else {
       col = new THREE.Color().setHSL(
-        DS.h + (hsh - 0.5) * 0.10,
-        Math.min(0.7, Math.max(0.05, DS.s + (hsh2 - 0.5) * 0.22)),
-        Math.min(0.88, Math.max(0.30, DS.l + (hsh - 0.5) * 0.17 - t * 0.05))
+        DS.h + (hsh - 0.5) * 0.05,
+        Math.min(0.55, Math.max(0.02, DS.s + (hsh2 - 0.5) * 0.12)),
+        Math.min(0.90, Math.max(0.34, DS.l + (hsh - 0.5) * 0.24 - t * 0.05))
       );
     }
     const style = (b.h >= 20 && hsh > 0.88) ? 'glass' : (hsh > 0.87 ? 'classic' : 'panel');
@@ -8014,19 +8071,25 @@ function sayrUpdate(dt) {
     } else {
       SAYR.vel -= Math.sign(SAYR.vel) * Math.min(Math.abs(SAYR.vel - wantV), A_DN * dt);
     }
-    /* v0.28 — velosiped ruli: rul burchagi silliq o'zgaradi, burilish radiusi
-       tezlikdan oshadi (yuqori tezlikda rul "og'irlashadi"), teskari yurishda
-       rul teskari ishlaydi, to'xtaganda rul o'girmaydi. */
+    /* v0.29 — haqiqiy bicycle model: lateral tezlanish komfort chegarasida (~0.7 g),
+       rul burchagi tezlik bilan keskin og'irlashadi (atan(aLat*WB/v^2)), yaw-rate
+       absolyut cheklangan. Klaviaturada ham mashina "sakramaydi". */
     SAYR.steer = SAYR.steer || 0;
     const WB = SAYR.mode === 'car' ? 2.75 : 1.5;
-    const STEER_MAX = SAYR.mode === 'car' ? 0.58 : 0.70;
+    const STEER_GEO = SAYR.mode === 'car' ? 0.58 : 0.70;      // geometrik chegara (kam burilish radiusi)
+    const A_LAT = SAYR.mode === 'car' ? 6.9 : 7.4;            // m/s² ≈ 0.7 g
+    const YAW_CAP = SAYR.mode === 'car' ? 1.7 : 1.9;          // rad/s
     const vAbs = Math.abs(SAYR.vel);
-    const steerEff = STEER_MAX / (1 + Math.pow(vAbs / 26, 2));
+    const steerComfort = Math.atan(A_LAT * WB / Math.max(vAbs * vAbs, 9));
+    const steerEff = Math.min(STEER_GEO, steerComfort);
     const steerTarget = turn * steerEff;
     const dSteer = steerTarget - SAYR.steer;
-    const steerRate = 3.4 + 2.0 * (1 - Math.min(1, vAbs / 30));   // to'xtaganda tezroq rul
+    const steerRate = 4.6 - 2.6 * Math.min(1, vAbs / 40);     // to'xtaganda 4.6/s, yuqori tezlikda 2.0/s
     SAYR.steer += Math.sign(dSteer) * Math.min(Math.abs(dSteer), steerRate * dt);
-    if (vAbs > 0.6) SAYR.yaw += (SAYR.vel / WB) * Math.tan(SAYR.steer) * dt;
+    if (vAbs > 0.6) {
+      const yawRate = (SAYR.vel / WB) * Math.tan(SAYR.steer);
+      SAYR.yaw += Math.sign(yawRate) * Math.min(Math.abs(yawRate), YAW_CAP) * dt;
+    }
     const vx = Math.sin(SAYR.yaw) * SAYR.vel * dt;
     const vz = Math.cos(SAYR.yaw) * SAYR.vel * dt;
     const before = SAYR.pos.clone();
@@ -8468,8 +8531,11 @@ window.AudioFX = AudioFX;
   btn.addEventListener('click', () => { AudioFX.setMuted(!AudioFX.isMuted()); paint(); AudioFX.click(); });
 })();
 
-/* ---- Sayyohat (landmark audio-gid) ---- */
-const TOUR_STOPS = [
+/* ---- Sayyohat (v0.29 — 71 stop: 7 landmark + 64 OSM nuqta) ----
+   Landmarklar — to'plangan (kuratsiya qilingan) ma'lumot; 64 OSM nuqtasi —
+   OpenStreetMap'dan olingan haqiqiy nom/kategoriya/manzil (tuman OSM ringiga
+   point-in-polygon bilan aniqlanadi). Qo'shimcha ma'lumot O'YLAB TO'QILMAYDI. */
+const TOUR_LANDMARKS = [
   { id: 'tashkent_city', kicker: 'Nest One · 266 m', name: 'Tashkent City', meta: "41.3122° N · 69.2519° E · Balandlik 266 m",
     fact: "Nest One — poytaxtning eng baland turar-joy minoralaridan biri. 2017-yilda TDIU bitiruvchilari kiberxavfsizlik tizimini ishlab chiqqan kampus bu yerdan 2 km sharqda joylashgan." },
   { id: 'humo_arena', kicker: "Muz saroyi · 12 500 o'rin", name: 'Humo Arena', meta: "41.3056° N · 69.2533° E · Ochgan 2016",
@@ -8485,16 +8551,62 @@ const TOUR_STOPS = [
   { id: 'hotel_uz', kicker: "1974 · 17 qavat", name: 'Hotel Uzbekistan', meta: "41.3113° N · 69.2796° E · 17 qavat · 243 xona",
     fact: "«Oʻzbekiston» mehmonxonasi 1974-yilda Toshkent zilzilasidan keyin shahar qiyofasini qayta tiklash ramzi sifatida qurilgan. Kumush plastinka fasad va 1970-yillar sovet modernizmi namunasi." }
 ];
+const TOUR_CAT_ORDER = ['university', 'educenter', 'lyceum', 'school', 'kindergarten', 'food', 'park', 'spot'];
+const TOUR_CAT_UZ = {
+  university: 'Universitet', educenter: 'Oʻquv markazi', lyceum: 'Akademik litsey', school: 'Maktab',
+  kindergarten: 'Bog’cha', food: 'Ovqatlanish joyi', park: "Bog' / xiyobon", spot: 'Diqqatga sazovor joy'
+};
+/* nuqta qaysi tuman ringi ichida — haqiqiy OSM polygon (shapely kerak emas) */
+function districtOf(x, z) {
+  const dists = (window.DISTRICTS && window.DISTRICTS.districts) || {};
+  for (const key of Object.keys(dists)) {
+    const ring = dists[key].ring;
+    if (!ring || ring.length < 3) continue;
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0], zi = ring[i][1], xj = ring[j][0], zj = ring[j][1];
+      if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / ((zj - zi) || 1e-9) + xi)) inside = !inside;
+    }
+    if (inside) return dists[key].name || key;
+  }
+  return null;
+}
+const TOUR_STOPS = (() => {
+  const stops = TOUR_LANDMARKS.map(s => {
+    const lm = ((window.DISTRICTS && window.DISTRICTS.landmarks) || []).find(l => l.id === s.id);
+    const f = LM_FLY[s.id] || { r: 380, theta: -0.8, phi: 0.55 };
+    return Object.assign({}, s, { kind: 'lm', x: lm ? lm.x : 0, z: lm ? lm.z : 0, r: f.r, theta: f.theta, phi: f.phi });
+  });
+  const pois = (window.DISTRICTS && window.DISTRICTS.pois) || [];
+  const groups = {};
+  for (const poi of pois) (groups[poi.cat] = groups[poi.cat] || []).push(poi);
+  for (const cat of TOUR_CAT_ORDER) {
+    const arr = groups[cat];
+    if (!arr) continue;
+    for (const poi of arr) {
+      const tuman = districtOf(poi.x, poi.z);
+      stops.push({
+        id: poi.id, kind: 'poi',
+        kicker: TOUR_CAT_UZ[poi.cat] || poi.catName || cat,
+        name: poi.name,
+        fact: poi.info || poi.name,
+        meta: (tuman ? 'Tuman: ' + tuman + ' · ' : '') + (poi.catName || cat) + ' · OSM',
+        x: poi.x, z: poi.z, r: 190, theta: -0.8, phi: 0.58
+      });
+    }
+  }
+  return stops;
+})();
+window.TOUR_N = TOUR_STOPS.length;   // v0.29 — sayyohat to'xtash nuqtalari soni (smoke/CI)
+
 const TOUR_KEY = 'kampus_tour_v1';
 let TOUR = null;
 function tourLoad() { try { return JSON.parse(localStorage.getItem(TOUR_KEY) || '{"done":[]}'); } catch (e) { return { done: [] }; } }
 function tourSave(t) { try { localStorage.setItem(TOUR_KEY, JSON.stringify(t)); } catch (e) {} }
-function tourFly(id) {
-  const lm = (window.DISTRICTS && window.DISTRICTS.landmarks || []).find(l => l.id === id);
-  if (!lm) return;
-  const f = LM_FLY[id] || { r: 380, theta: -0.8, phi: 0.55 };
-  cam.txT = cam.tx = lm.x; cam.tzT = cam.tz = lm.z;
-  cam.r = f.r; cam.theta = f.theta; cam.phi = f.phi;
+function tourFly(stop) {
+  if (!stop) return;
+  cam.txT = cam.tx = stop.x; cam.tzT = cam.tz = stop.z;
+  cam.r = stop.r; cam.theta = stop.theta; cam.phi = stop.phi;
   applyCam();
 }
 function renderTour() {
@@ -8508,12 +8620,16 @@ function renderTour() {
   $('#tour-fact').textContent = s.fact;
   $('#tour-meta').textContent = s.meta;
   $('#tour-step').textContent = (TOUR.i + 1) + '/' + TOUR_STOPS.length;
-  $('#tour-dots').innerHTML = TOUR_STOPS.map((st, i) => '<i class="' + (st.id === s.id ? 'on' : '') + '"></i>').join('');
+  /* 71 stopda nuqtalar sig'maydi — ingichka progress chizig'i */
+  const pct = Math.round(((TOUR.i + 1) / TOUR_STOPS.length) * 100);
+  $('#tour-dots').innerHTML = TOUR_STOPS.length > 16
+    ? '<div class="tour-progress"><i style="width:' + pct + '%"></i></div>'
+    : TOUR_STOPS.map((st, i) => '<i class="' + (st.id === s.id ? 'on' : '') + '"></i>').join('');
   $('#tour-next').textContent = TOUR.i === TOUR_STOPS.length - 1 ? 'Yakunlash ✓' : 'Keyingisi →';
   $('#tour-prev').disabled = TOUR.i === 0;
   card.classList.add('open');
   card.setAttribute('aria-hidden', 'false');
-  tourFly(s.id);
+  tourFly(s);
 }
 function startTour() {
   const saved = tourLoad();
