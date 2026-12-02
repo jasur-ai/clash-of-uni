@@ -177,6 +177,8 @@ for (let i = 0; i < blocks.length; i++) {
     kioskCut: window.KIOSK_CUT_ROADS,
     LANES: window.LANES,
     TREES: Array.isArray(window.TREES) ? window.TREES.length : null,
+    SNOW_LEVEL: window.SNOW_LEVEL,
+    TOUR_N: window.TOUR_N,
   })`, sandbox);
   console.log('diag:', JSON.stringify(diag));
   console.log('\n================= INTEGRATSIYA HISOBOTI =================');

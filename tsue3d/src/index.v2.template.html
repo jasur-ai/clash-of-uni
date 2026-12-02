@@ -17,7 +17,7 @@
 <div id="hud">
   <div class="topbar">
     <button id="snd-toggle" class="snd-btn" aria-label="Ovozni yoqish yoki o'chirish"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6.5 9H3v6h3.5L11 19V5z"/><path id="snd-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.6 5.4a9.2 9.2 0 0 1 0 13.2"/></svg></button>
-    <div class="brand">KAMPUS <b>TDIU</b><span>DIGITAL TWIN v0.28</span></div>
+    <div class="brand">KAMPUS <b>TDIU</b><span>DIGITAL TWIN v0.29</span></div>
     <h1>KAMPUS TDIU — Toshkent 3D shahar o'yini</h1>
     <div class="chips">
       <div class="chip mablag"><i><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M5.6 9.6h.01M18.4 14.4h.01"/></svg></i><span id="r-mablag">0</span></div>
@@ -112,7 +112,7 @@
   <div id="poi-groups"></div>
   <p class="hint" style="margin-top:10px">
     Toshkent shahri to'liq: 12 tumanning hammasi haqiqiy OSM relation chegaralari (2026-11-28).
-    253 328 bino · 64 OSM nuqtasi (8 toifa) · 7 yirik landmark.
+    253 328 bino · 64 OSM nuqtasi (8 toifa) · 7 yirik landmark · Sayyohat: 71 stop.
     Har bir binoga bosing — ma'lumot; TDIU binolarida — xonalar va ichki ko'rinish.
     Ma'lumot: © OpenStreetMap contributors (ODbL).
   </p>
@@ -133,11 +133,11 @@
   <input type="hidden" id="checkin-id">
 </div>
 
-<!-- Sayyohat — 7 landmark audio-gid (v0.26) -->
-<div id="tour-card" role="dialog" aria-label="Landmark sayyohati" aria-hidden="true">
+<!-- Sayyohat — 71 stop (7 landmark + 64 OSM nuqta), v0.29 -->
+<div id="tour-card" role="dialog" aria-label="Sayyohat — 71 stop" aria-hidden="true">
   <div class="tour-head">
     <span class="tour-kicker" id="tour-kicker">Landmark</span>
-    <b id="tour-step">1/7</b>
+    <b id="tour-step">1/71</b>
     <button id="tour-close" class="o-x" aria-label="Sayyohatni yopish">✕</button>
   </div>
   <h2 id="tour-name">—</h2>
@@ -146,8 +146,8 @@
   <div class="tour-foot">
     <div class="tour-dots" id="tour-dots"></div>
     <div class="tour-actions">
-      <button id="tour-prev" class="btn ghost" aria-label="Oldingi landmark">←</button>
-      <button id="tour-next" class="btn" aria-label="Keyingi landmark">Keyingisi →</button>
+      <button id="tour-prev" class="btn ghost" aria-label="Oldingi nuqta">←</button>
+      <button id="tour-next" class="btn" aria-label="Keyingi nuqta">Keyingisi →</button>
     </div>
   </div>
 </div>
