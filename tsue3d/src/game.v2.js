@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.30 "HAQIQIY SHAHR"
+   KAMPUS: TDIU — v0.31 "QISH VA NEYTRAL"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -28,6 +28,10 @@
      gumbazi + gulli naqshli gumbaz teksturasi; TDIU bosh binosi — soyabon bronza-shampan
      metall, yozuvlar to'g'ridan-to'g'ri yuzaga (shaffof fon); Nest One — vertikal
      oq qovurg'ali yorug' plita (nestLightTexF)
+   • v0.31 (QISH VA NEYTRAL): qishda har sirt ANIQ farq qiladi — yangi qor (gras) oq, toptalgan
+     yer/asfalt ALOHIDA (asfalt qoraygan holda qor bilan chegaralanadi, chetlarda shina yo'llari),
+     asfaltdagi slush (ho'l qor) teksturasi qayta chizildi; binolar SARIQ EMAS — neytral oq/kulrang/bej,
+     campus PAL + 12 tuman DIST_STYLE to'yinishi kesildi, quyosh deyarli neytral
    • v0.30 (HAQIQIY SHAHR): POI'lar bir xil emas — har turda 2–3 variant + deterministik imzo;
      POI modellari yolga/binolar ustiga TUSHMASDI — roads+buildings refit (poiRefit);
      qor YO'LLARGA ham to'planadi (asphaltSnow slush teksturasi) + yurganda QORDA IZ (TRACK ring buffer);
@@ -357,7 +361,7 @@ function applyDayNight(hourOverride) {
   hemi.intensity = 1.35 * (1 - night) + 0.95 * night;      // tunda ham shahar ko'rinadi
   sun.intensity = 2.15 * (1 - night * 0.86);
   if (window.AMB) window.AMB.intensity = 0.08 + 0.40 * night;
-  sun.color.setHex(night > 0.5 ? 0x9fb4d8 : dusk > 0.4 ? 0xffd0a0 : 0xfffaf0);
+  sun.color.setHex(night > 0.5 ? 0x9fb4d8 : dusk > 0.4 ? 0xffd0a0 : 0xfffdf7);
   fill.intensity = 0.55 * (1 - night) + 0.06 * night;
   /* qishda sovuq-oq tuman, kuzda sarg'ish-oltin — havo qatlami faslni bilsin */
   let fr = (0.60 * (1 - night) + 0.05 * night);
@@ -507,31 +511,47 @@ function applySeasonTints() {
     if (window.DISTRICT_GROUND_MATS) for (const m of window.DISTRICT_GROUND_MATS) m.color.setHex(0x67706e);
     return;
   }
-  /* bahor/yoz (k=0) va qish (0<k<1 to'planadi) */
-  if (flatMat.grass)   flatMat.grass.color.copy(mix(0x74a06d, 0xdde3d9));
-  if (flatMat.pitch)   flatMat.pitch.color.copy(mix(0x74a06a, 0xd9dfd3));
-  if (flatMat.ground)  flatMat.ground.color.copy(mix(0x8f9278, 0xd4d9cb));
-  if (flatMat.pavement) flatMat.pavement.color.copy(mix(0x9b9d94, 0xcacccc));
-  /* beton yer tekisligi — qorda oq */
-  if (typeof ground !== 'undefined' && ground.material) ground.material.color.copy(mix(0xbfbdb2, 0xe3e7ec));
-  /* yo'llar — silliq! qishda qor bosgan asfalt: qora xarita oqarta olmaydi,
-     shuning uchun k>0.35 da slush (og'ir qor) teksturasiga almashinadi */
+  /* v0.31 — qish: HAR SIRT FARQLANADI.
+     Yangi qor (lawn) oq; betontekislik/yer/yo'lcha — toptalgan, kulrang; asfalt — qor ham bor,
+     qor ham kam: qoraygan ho'l asfalt + ikki gildirak yo'li + chetlarda qor qatlami. */
+  if (flatMat.grass)   flatMat.grass.color.copy(mix(0x74a06d, 0xeaeef2));   // toza qor
+  if (flatMat.pitch)   flatMat.pitch.color.copy(mix(0x74a06a, 0xdbe2de));   // biroz kam qor
+  if (flatMat.ground)  flatMat.ground.color.copy(mix(0x8f9278, 0xb9bfae));  // tuproq — to'q kulrang-yashil
+  if (flatMat.pavement) flatMat.pavement.color.copy(mix(0x9b9d94, 0xb7bbb4)); // toptalgan yo'lcha
+  /* beton yer tekisligi — qorda ham beton (toptalgan): toza qordan ANIQ to'qroq */
+  if (typeof ground !== 'undefined' && ground.material) ground.material.color.copy(mix(0xbfbdb2, 0xb6bbb6));
+  /* asfalt — qishda ham QORA qoladi: slush (ho'l qor) teksturasi + sovuq kulrang rang */
   if (MAT && MAT.asphalt) {
-    if (k > 0.35 && !TEX.asphaltSnow && typeof noiseCanvas === 'function') {
-      TEX.asphaltSnow = new THREE.CanvasTexture(noiseCanvas(128, '#c9ced5', 9, (c, S) => {
-        c.fillStyle = 'rgba(88,94,103,0.30)'; c.fillRect(0, S * 0.18, S, S * 0.14); c.fillRect(0, S * 0.66, S, S * 0.14);
-        c.fillStyle = 'rgba(240,242,245,0.35)'; c.fillRect(0, S * 0.42, S, S * 0.12);
+    if (!TEX.asphaltSnow && typeof noiseCanvas === 'function') {
+      TEX.asphaltSnow = new THREE.CanvasTexture(noiseCanvas(256, '#8d959f', 15, (c, S) => {
+        /* chetlarda qor to'planadi */
+        const eg = c.createLinearGradient(0, 0, S, 0);
+        eg.addColorStop(0.00, 'rgba(232,236,242,0.92)');
+        eg.addColorStop(0.17, 'rgba(232,236,242,0.42)');
+        eg.addColorStop(0.30, 'rgba(232,236,242,0.00)');
+        eg.addColorStop(0.70, 'rgba(232,236,242,0.00)');
+        eg.addColorStop(0.83, 'rgba(232,236,242,0.42)');
+        eg.addColorStop(1.00, 'rgba(232,236,242,0.92)');
+        c.fillStyle = eg; c.fillRect(0, 0, S, S);
+        /* ikkita gildirak yo'li (ho'l asfalt, eng to'q qism) */
+        c.fillStyle = 'rgba(34,40,48,0.60)';
+        c.fillRect(S * 0.295, 0, S * 0.125, S);
+        c.fillRect(S * 0.580, 0, S * 0.125, S);
+        /* o'rtadagi qor changi */
+        c.fillStyle = 'rgba(226,231,238,0.16)';
+        c.fillRect(S * 0.455, 0, S * 0.09, S);
       }));
-      TEX.asphaltSnow.wrapS = TEX.asphaltSnow.wrapT = THREE.RepeatWrapping;
+      TEX.asphaltSnow.wrapS = THREE.ClampToEdgeWrapping;   // chet gradienglari uzviy uzatiladi
+      TEX.asphaltSnow.wrapT = THREE.RepeatWrapping;
       TEX.asphaltSnow.colorSpace = THREE.SRGBColorSpace;
-      TEX.asphaltSnow.repeat.set(90, 90);
+      TEX.asphaltSnow.repeat.set(1, 1);                     // u bo'ylab yo'l eni 1 marta
     }
-    const wantAsp = (k > 0.35 && TEX.asphaltSnow) ? TEX.asphaltSnow : TEX.asphalt;
+    const wantAsp = (k > 0.30 && TEX.asphaltSnow) ? TEX.asphaltSnow : TEX.asphalt;
     if (MAT.asphalt.map !== wantAsp) { MAT.asphalt.map = wantAsp; MAT.asphalt.needsUpdate = true; }
-    MAT.asphalt.color.copy(mix(0xc2c8cd, 0xffffff));
+    MAT.asphalt.color.copy(mix(0xc2c8cd, 0xe9ecf0));        // texturening o'zi qorong'i — rang och
   }
-  if (MAT && MAT.curb) MAT.curb.color.copy(mix(0x9fa4a6, 0xd0d3d5));
-  if (MAT && MAT.path) MAT.path.color.copy(mix(0xa8abac, 0xcccfcf));
+  if (MAT && MAT.curb) MAT.curb.color.copy(mix(0x9fa4a6, 0xaeb3b6));
+  if (MAT && MAT.path) MAT.path.color.copy(mix(0xa8abac, 0xa9aeab));
   /* tomlar — qor qatlami: xarita oq toms ga almashadi (k>0.35) + vertex tomlar neytral och */
   if (typeof roofMaterial !== 'undefined') {
     if (!TEX.roofSnow && typeof noiseCanvas === 'function') {
@@ -554,7 +574,7 @@ function applySeasonTints() {
   if (window.P_CROWN_MESH) window.P_CROWN_MESH.material.color.copy(mix(0xffffff, 0xbfae8f));
   if (window.P_CROWN2_MESH) window.P_CROWN2_MESH.material.color.copy(mix(0xffffff, 0xa8907a));
   /* tuman zamini — qorda sizib yotgan qor aralash */
-  if (window.DISTRICT_GROUND_MATS) for (const m of window.DISTRICT_GROUND_MATS) m.color.copy(mix(0x67706e, 0xe4e8e2));
+  if (window.DISTRICT_GROUND_MATS) for (const m of window.DISTRICT_GROUND_MATS) m.color.copy(mix(0x67706e, 0xb6bcb5));
 }
 window.applySeasonTints = applySeasonTints;
 window.setSeason = function (name) {
@@ -655,7 +675,7 @@ function facadeTexture(style) {
   const S = 256;                      // v0.22 — 128 -> 256: yaqindan ham tiniq
   const cv = document.createElement('canvas'); cv.width = cv.height = S;
   const c = cv.getContext('2d');
-  const wall = style === 'glass' ? '#dfe6ec' : style === 'classic' ? '#f2ece1' : '#e9e7e2';
+  const wall = style === 'glass' ? '#dfe6ec' : style === 'classic' ? '#ebe9e4' : '#e7e6e1';
   c.fillStyle = wall; c.fillRect(0, 0, S, S);
   // gʻisht/panel boʻg'inlari
   c.strokeStyle = 'rgba(0,0,0,0.07)'; c.lineWidth = 2;
@@ -1494,15 +1514,17 @@ function buildingMeshes(b, ctx) {
     const H = Math.abs(Math.sin(b.px * 12.9898 + b.pz * 78.233));
     b.style = H > 0.72 ? 'classic' : (H < 0.16 ? 'panel' : 'soviet');
     /* 70% och-krem (Toshkent uslubi), 30% kontrastli aksent ranglar */
-    const PAL = ['#f4e3cb', '#efe0cd', '#e6d9c4', '#e0d6c8', '#f0ece2',
-                 '#efe4cf', '#e9dcc6', '#e7d3b8', '#decdb6', '#e8e2d4',
-                 '#c08a6a', '#a9714f', '#8f9aa0', '#9fae96', '#c9a86a',
-                 '#b6a893', '#7f8f96', '#ad8264'];
+    /* v0.31 — sariq/krem o'chirildi: neytral oq/kulrang + xira aksentlar (Toshkentda ko'p
+       binolar oq/bej/kulrang/shisha — sariq emas) */
+    const PAL = ['#efeeea', '#e9e8e2', '#e2e0d8', '#d9d7ce', '#f4f3ef',
+                 '#ecebe6', '#e4e2da', '#dcd9cf', '#d2cfc5', '#e9e7e0',
+                 '#b7a892', '#a8b0a4', '#97a3ab', '#b0a08e', '#8d939b',
+                 '#c2bdb0', '#a89a88', '#7f8f96'];
     const acc = H > 0.70;                                 // aksent binolar
     const k = acc ? 10 + Math.floor(H * 7717) % 8
                   : Math.floor(H * 9973) % 10;
     color.set(PAL[k]);
-    color.offsetHSL((H - 0.5) * 0.03, (H - 0.5) * 0.06, (H - 0.5) * 0.05);
+    color.offsetHSL((H - 0.5) * 0.02, (H - 0.5) * 0.045, (H - 0.5) * 0.05);
     window.__UV_SCALE = 0.86 + H * 0.42;                 // deraza o'lchami har xil
   }
   if (b.landmark && b.landmark.tower) {
@@ -2212,19 +2234,19 @@ function builderToGeometry(d) {
    Toshkent binolari asosan oq/bej/kulrang/ko'k-shisha; issiq tonlar faqat
    kichik ulushda. Saturation 0.03–0.13 oralig'ida (ilgari 0.10–0.30). */
 const DIST_STYLE = {
-  chilonzor:     { h: 0.09, s: 0.06, l: 0.72 },   // och bej panel
-  yunusobod:     { h: 0.08, s: 0.05, l: 0.75 },   // och bej
-  olmazor:       { h: 0.58, s: 0.04, l: 0.66 },   // kulrang-koʻk panel
-  uchtepa:       { h: 0.10, s: 0.06, l: 0.71 },   // qaymoq
-  mirzo_ulugbek: { h: 0.10, s: 0.03, l: 0.79 },   // oq
-  mirobod:       { h: 0.05, s: 0.13, l: 0.58 },   // gʻisht — xira loy
-  shayxontohur:  { h: 0.07, s: 0.11, l: 0.63 },   // eski shahar — xira sarg'ish
-  sergeli:       { h: 0.58, s: 0.03, l: 0.74 },   // och kulrang panel
-  bektemir:      { h: 0.56, s: 0.04, l: 0.52 },   // sanoat kulrangi
-  yashnobod:     { h: 0.08, s: 0.05, l: 0.69 },   // och bej
-  yakkasaroy:    { h: 0.55, s: 0.06, l: 0.68 },   // koʻk-kulrang, zamonaviy
-  yangihayot:    { h: 0.09, s: 0.03, l: 0.81 },   // yangi oq binolar
-  _default:      { h: 0.08, s: 0.05, l: 0.71 },
+  chilonzor:     { h: 0.09, s: 0.035, l: 0.72 },   // och bej panel
+  yunusobod:     { h: 0.08, s: 0.025, l: 0.75 },   // och bej
+  olmazor:       { h: 0.58, s: 0.030, l: 0.66 },   // kulrang-koʻk panel
+  uchtepa:       { h: 0.10, s: 0.030, l: 0.71 },   // qaymoq
+  mirzo_ulugbek: { h: 0.10, s: 0.020, l: 0.79 },   // oq
+  mirobod:       { h: 0.06, s: 0.055, l: 0.58 },   // gʻisht — xira loy
+  shayxontohur:  { h: 0.085, s: 0.050, l: 0.63 },   // eski shahar — xira sarg'ish
+  sergeli:       { h: 0.58, s: 0.025, l: 0.74 },   // och kulrang panel
+  bektemir:      { h: 0.56, s: 0.030, l: 0.52 },   // sanoat kulrangi
+  yashnobod:     { h: 0.08, s: 0.025, l: 0.69 },   // och bej
+  yakkasaroy:    { h: 0.55, s: 0.035, l: 0.68 },   // koʻk-kulrang, zamonaviy
+  yangihayot:    { h: 0.09, s: 0.020, l: 0.81 },   // yangi oq binolar
+  _default:      { h: 0.08, s: 0.030, l: 0.71 },
 };
 const fract = x => x - Math.floor(x);
 
@@ -2341,15 +2363,15 @@ function buildOneDistrict(key) {
     let col;
     if (hsh2 > 0.93) {                       // ~7%: g'isht / oq / ko'kimtir "akcent" binolar (xira)
       const pick = Math.floor(hsh * 3.99);
-      col = pick === 0 ? new THREE.Color().setHSL(0.05, 0.20, 0.52)
+      col = pick === 0 ? new THREE.Color().setHSL(0.06, 0.10, 0.52)
           : pick === 1 ? new THREE.Color().setHSL(0.0, 0.04, 0.88)
-          : pick === 2 ? new THREE.Color().setHSL(0.55, 0.12, 0.64)
-          : new THREE.Color().setHSL(0.10, 0.12, 0.74);
+          : pick === 2 ? new THREE.Color().setHSL(0.55, 0.08, 0.64)
+          : new THREE.Color().setHSL(0.09, 0.08, 0.74);
     } else {
       col = new THREE.Color().setHSL(
         DS.h + (hsh - 0.5) * 0.05,
-        Math.min(0.55, Math.max(0.02, DS.s + (hsh2 - 0.5) * 0.12)),
-        Math.min(0.90, Math.max(0.34, DS.l + (hsh - 0.5) * 0.24 - t * 0.05))
+        Math.min(0.55, Math.max(0.02, DS.s + (hsh2 - 0.5) * 0.07)),
+        Math.min(0.90, Math.max(0.34, DS.l + (hsh - 0.5) * 0.20 - t * 0.05))
       );
     }
     const style = (b.h >= 20 && hsh > 0.88) ? 'glass' : (hsh > 0.87 ? 'classic' : 'panel');
