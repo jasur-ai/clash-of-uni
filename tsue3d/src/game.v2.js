@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.31 "QISH VA NEYTRAL"
+   KAMPUS: TDIU — v0.32 "ALOHIDA"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -28,6 +28,9 @@
      gumbazi + gulli naqshli gumbaz teksturasi; TDIU bosh binosi — soyabon bronza-shampan
      metall, yozuvlar to'g'ridan-to'g'ri yuzaga (shaffof fon); Nest One — vertikal
      oq qovurg'ali yorug' plita (nestLightTexF)
+   • v0.32 (ALOHIDA): har UNIVERSITET va LITSEY ALOHIDA, haqiqiy binosiga asosan modellandi
+     (11 universitet + 6 litsey) — fasad uslubi, rang, yozuv (OSM nomi bilan), gumbaz/portik/
+     ustunlar, materiallar; sign teksturalari merge'dan saqlanadi (keepTexture)
    • v0.31 (QISH VA NEYTRAL): qishda har sirt ANIQ farq qiladi — yangi qor (gras) oq, toptalgan
      yer/asfalt ALOHIDA (asfalt qoraygan holda qor bilan chegaralanadi, chetlarda shina yo'llari),
      asfaltdagi slush (ho'l qor) teksturasi qayta chizildi; binolar SARIQ EMAS — neytral oq/kulrang/bej,
@@ -4296,6 +4299,280 @@ function poiLabelTexture(poi) {
   return t;
 }
 let _awnTex = null;
+/* ================================================================ v0.32 — HAR MUAMMONI O'QIB CHIQIB, ALOHIDA MODELLANGAN
+   Har universitet va litsey — uning HAQIQIY binosiga asosan (web-tadqiq qilingan:
+   nuu.uz, tdtu.uz, tdpu.uz, inha.uz, wiut.uz, muhendis-mcs, polito.it, commons wikimedia,
+   gazeta.uz, yandex/4sq fotolar). Fasad yozuvlari — OSM nomlaridan (to'qib chiqilmaydi).
+   Universitetlar: poi-0..poi-10; litseylar: poi-11..poi-16. */
+function _signBand(poi, w, h, y, z, bg, fg) {
+  /* fasad yozuvi — canvas tekstura, merge'da saqlanadi (userData.keepTexture) */
+  const cv = document.createElement('canvas');
+  cv.width = 1024;
+  cv.height = Math.max(48, Math.round(1024 * h / w));
+  const c = cv.getContext('2d');
+  c.fillStyle = bg; c.fillRect(0, 0, cv.width, cv.height);
+  const nm = String(poi.name || '').toUpperCase();
+  c.fillStyle = fg;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  let size = Math.floor(cv.height * 0.46);
+  c.font = '800 ' + size + 'px system-ui, -apple-system, sans-serif';
+  while (size > 10 && c.measureText(nm).width > cv.width * 0.94) {
+    size -= 2; c.font = '800 ' + size + 'px system-ui, -apple-system, sans-serif';
+  }
+  c.fillText(nm, cv.width / 2, cv.height / 2 + 1);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshLambertMaterial({ map: tex, emissive: 0x5a5a5a, emissiveMap: tex }));
+  m.position.set(0, y, z);
+  m.userData.keepTexture = true;
+  return m;
+}
+function _arch(g, x, y, z, w, h, d, c) {          // yarim-gumbazli eshik (quti + yarim silindr)
+  _b(w, h, d, c, x, y, z, g);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, d, 14, 1, false, -Math.PI / 2, Math.PI), matFor(c));
+  cap.rotation.x = -Math.PI / 2;                 // o'q frontolda (Z bo'ylab), qobiq yuqori yarim (+Y)
+  cap.position.set(x, y + h / 2, z); g.add(cap);
+}
+
+const POI_CUSTOM = {
+  /* ---- poi-0 · O'zbekiston Milliy universiteti (Mirzo Ulug'bek, Vuzgorodok)
+     Haqiqati: 1918; uzun past (~6 qavat) krem rangli akademik korpuslar, oq trim,
+     ko'k-kulrang tom chizig'i, markaziy portik (Vuzgorodok, 1970-yillar) */
+  'poi-0'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 36, 0xcfc9b6);
+    _b(46, 13, 15, 0xefe3c6, 0, 6.5, 0, g);                       // asosiy korpus — krem
+    _b(47, 0.9, 15.6, 0xf8f6ec, 0, 13.4, 0, g);                   // oq karniz
+    _b(46.5, 0.55, 15.3, 0x5a7486, 0, 14.15, 0, g);               // ko'k-kulrang tom chizig'i
+    _b(15, 9, 12, 0xe7dcc0, -29.5, 4.5, 0, g);                    // qanotlar
+    _b(15, 9, 12, 0xe7dcc0, 29.5, 4.5, 0, g);
+    for (const x of [-17, -8.5, 0, 8.5, 17]) _b(1.15, 12, 0.5, 0xf8f6ec, x, 6.4, 7.55, g);   // oq pilasterlar
+    for (const x of [-4.8, -1.6, 1.6, 4.8]) _cyl(0.65, 0.72, 8.6, 0xf8f6ec, x, 4.3, 9.8, g, 12);   // portik ustunlari
+    _b(14.5, 1.15, 4.2, 0xf8f6ec, 0, 8.9, 9.1, g);                // portik soyaboni
+    _b(17, 0.75, 2.4, 0xd8d4c6, 0, 0.38, 10.9, g);                // zinapoya
+    g.add(_signBand(poi, 30, 1.6, 11.35, 7.62, '#12365c', '#f2f6fc'));      // noma'lum? yo'q — OSM nomi
+    _flagPole(g, -11, 0, 12.5); _flagPole(g, 11, 0, 12.5);
+    _tree(g, -24, 12, 1.15); _tree(g, 24, 12, 1.15);
+    return g;
+  },
+  /* ---- poi-1 · TDTU (Islom Karimov nomidagi, Universitet shoh ko'chasi 2A)
+     Haqiqati: 1918/1929; 7–8 qavatli ochiq-bej panel korpus, fasadda OQ pergola-soya
+     (tekis tom qopqoq + oq ustunlar), fasadda bo'rtib chiqqan zina minoralari */
+  'poi-1'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 32, 0xc9c4b2);
+    _b(52, 14, 16, 0xcbb99a, 0, 7, 0, g);                         // bej panel korpus
+    for (const y of [3.5, 7, 10.5]) _b(52.35, 0.38, 16.35, 0xac9e7f, 0, y, 0, g);  // qavat chiziqlari
+    for (const x of [-15, 0, 15]) _b(5.4, 16.2, 17, 0xb3a483, x, 8.1, 0, g);        // zina minoralari
+    _b(20.5, 1.35, 6.2, 0xf5f3ea, 0, 7.7, 9.4, g);                // oq pergola qopqoq
+    for (const x of [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5]) _cyl(0.5, 0.5, 7.7, 0xf5f3ea, x, 3.85, 11.6, g, 8);
+    _b(23, 0.7, 3, 0xd8d4c6, 0, 0.35, 11.2, g);                   // podium zina
+    _cyl(1.6, 1.8, 2.5, 0x8b8f96, 17, 15.4, 0, g, 7);             // tom suv baki
+    g.add(_signBand(poi, 19.5, 1.25, 7.7, 12.56, '#f5f3ea', '#2e3a46'));            // oq pergolada to'q yozuv
+    _flagPole(g, -13.5, 0, 12); _flagPole(g, 13.5, 0, 12);
+    _tree(g, -21, 12.5, 1.1); _tree(g, 21, 12.5, 1.1); _tree(g, -27, 5, 0.9); _tree(g, 27, 5, 0.9);
+    return g;
+  },
+  /* ---- poi-2 · Toshkent tibbiyot akademiyasi (Farobiy ko'chasi 2)
+     Haqiqati: 1919; uzun oq 7 qavatli korpus, 3 ta vertikal ko'k-shisha zina
+     chizig'i, tomida to'q ko'k yozuv chizig'i (kirill yozuvi o'rniga lotin OSM nomi) */
+  'poi-2'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 30, 0xc6c6c1);
+    _b(54, 15, 15, 0xf2f4f6, 0, 7.5, 0, g);                       // uzun oq korpus
+    for (const x of [-17, 0, 17]) _b(4.6, 13.4, 0.6, 0x2e5d84, x, 7.6, 7.56, g);    // ko'k zina chiziqlari
+    for (const y of [4.3, 7.6, 10.9, 14.15]) _b(54.4, 0.85, 0.35, 0x33526e, 0, y, 7.56, g);  // oyna lentalari
+    _b(30, 1.85, 1.15, 0x123a63, 0, 16.15, 6.4, g);               // tom yozuv qopqog'i
+    g.add(_signBand(poi, 29, 1.5, 16.15, 7.0, '#123a63', '#ffffff'));               // ko'k fonda oq yozuv
+    _b(9.5, 3.7, 1.5, 0x14181d, 0, 1.85, 7.65, g);                // qora vitrinali kirish
+    _b(12, 0.6, 2.6, 0xd4d4cf, 0, 0.3, 8.4, g);                   // zinapoya
+    _flagPole(g, -11, 0, 12.5); _flagPole(g, 11, 0, 12.5);
+    _tree(g, -23, 10.5, 1.15); _tree(g, 23, 10.5, 1.15);
+    return g;
+  },
+  /* ---- poi-3 · TDPU (Nizomiy nomidagi, Yusuf Hos Hojib 103)
+     Haqiqati: 1935/Yashnobod; yangi tipdagi o'quv korpusi — och kulrang devor,
+     fasadda KENG SARIQ yozuv chizig'i, oq ustunli kirish, to'q pilasterlar */
+  'poi-3'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 27, 0xccccca);
+    _b(40, 11, 14, 0xe8e9ea, 0, 5.5, 0, g);                       // asosiy blok — och kulrang
+    _b(40.5, 1.5, 14.4, 0xf2b234, 0, 8.7, 0, g);                  // sariq yozuv chizig'i
+    for (const x of [-15, -9, -3, 3, 9, 15]) _b(1.6, 11, 0.4, 0x39404a, x, 5.5, 7.05, g);     // to'q pilasterlar
+    for (const x of [-3.4, -1.15, 1.15, 3.4]) _cyl(0.4, 0.4, 5.6, 0xffffff, x, 2.8, 7.6, g, 10);  // oq ustunlar
+    _b(11.5, 0.8, 3.1, 0xffffff, 0, 5.6, 7.5, g);                 // oq kirish soyaboni
+    _b(13, 0.6, 2.4, 0xcfcfc9, 0, 0.3, 8.35, g);                  // zinapoya
+    _b(12, 15.5, 12, 0xdbdee1, 20, 7.75, -1.5, g);                // baland qanot (filologiya tipidagi)
+    g.add(_signBand(poi, 38, 1.42, 8.7, 7.26, '#f2b234', '#1d2733'));               // sariqda to'q yozuv
+    _flagPole(g, -13.5, 0, 11.5); _flagPole(g, 13.5, 0, 11.5);
+    _tree(g, -18, 9.5, 1.0); _tree(g, 6, 11.5, 0.95);
+    return g;
+  },
+  /* ---- poi-4 · INHA universiteti (Mirzo Ulug'bek)
+     Haqiqati: 2014; oq zamonaviy kampus, KIRISH — to'liq bo'yli ko'k shisha,
+     oq ustunlar qatori, oq tom qopqoq, ko'k harfli yozuv */
+  'poi-4'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 29, 0xd5d5d1);
+    _b(38, 12, 15, 0xfbfcfd, 0, 6, 0, g);                         // yorug' oq korpus
+    _b(20, 10.6, 0.7, 0x2e6da8, 0, 5.5, 7.6, g);                  // to'liq bo'yli ko'k shisha
+    for (const x of [-8.75, -5.25, -1.75, 1.75, 5.25, 8.75]) _cyl(0.55, 0.55, 11.3, 0xffffff, x, 5.65, 8.5, g, 10);
+    _b(41, 0.95, 17, 0xffffff, 0, 12.35, 0, g);                   // oq tom qopqoq
+    _b(40, 0.4, 16.2, 0x2e6da8, 0, 12.92, 0, g);                  // ko'k trim
+    _b(24, 0.7, 2.6, 0xd0d0cc, 0, 0.35, 9.7, g);                  // zinapoya
+    g.add(_signBand(poi, 34, 1.5, 11.2, 8.56, '#fbfcfd', '#1c4f86'));               // oqda ko'k yozuv (haqiqiysidagi kabi)
+    _flagPole(g, -12, 0, 12); _flagPole(g, 12, 0, 12);
+    _tree(g, -16.5, 10.5, 0.9); _tree(g, 16.5, 10.5, 0.9);
+    return g;
+  },
+  /* ---- poi-5 · IT Park universiteti (Yashnobod, Maxtumquli)
+     Haqiqati: 2019; qora-kulrang texno-blok + TERAKOTTA (yog'och taxtalarsimon)
+     fasad qismi, yashil aksent (IT Park logo), yassi tom */
+  'poi-5'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 26, 0xb5b3ae);
+    _b(34, 13, 15, 0x2f3337, 0, 6.5, 0, g);                       // qora texno korpus
+    _b(13, 12.4, 0.5, 0xa85a2c, -8.5, 6.2, 7.55, g);              // terakota yog'och panel
+    for (const x of [-13.6, -11.05, -8.5, -5.95, -3.4]) _b(0.32, 12.4, 0.22, 0x71401e, x, 6.2, 7.62, g);   // taxta chiziqlari
+    _b(15, 8.2, 0.6, 0x1d2733, 7.5, 5.1, 7.55, g);                // qora shisha
+    _b(3.4, 13, 15.3, 0x57c256, 16.9, 6.5, 0, g);                 // yashil burchak (logo rangi)
+    _b(35, 0.7, 15.6, 0x222629, 0, 13.15, 0, g);                  // yassi tom qopqog'i
+    g.add(_signBand(poi, 22, 1.4, 11.35, 7.62, '#2f3337', '#8ce08a'));              // qorada yashil yozuv
+    _flagPole(g, -14, 0, 11.5, 0x57c256); _flagPole(g, 14, 0, 11.5, 0xffffff);
+    _tree(g, -18, 9, 0.9); _tree(g, 10, 11, 0.9);
+    return g;
+  },
+  /* ---- poi-6 · UWED (Jahon iqtisodiyoti va diplomatiyasi, Mustaqillik shoh ko'chasi 54)
+     Haqiqati: 1991; diplomat-kvartaliga mos — NEYTRAL-TO'Q SAND tosh, bronza
+     vertikal zinapo'lar, to'q ko'k markaziy shisha, diplomatik vazmin uslub */
+  'poi-6'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 29, 0xc7c3b4);
+    _b(36, 13, 15, 0x8d8578, 0, 6.5, 0, g);                       // sand-tosh diplomatik blok
+    for (const x of [-13.5, -9.5, -5.5, 5.5, 9.5, 13.5]) _b(0.95, 13, 0.95, 0x6e5a34, x, 6.5, 7.3, g);   // bronza finlar
+    _b(9.5, 11, 0.6, 0x1f3350, 0, 5.8, 7.62, g);                  // to'q ko'k markaziy shisha
+    _b(37, 1.15, 15.4, 0x6e5a34, 0, 13.15, 0, g);                 // bronza tom chizig'i
+    _b(11, 0.7, 2.4, 0xb9b4a6, 0, 0.35, 8.2, g);                  // zinapoya
+    g.add(_signBand(poi, 33, 1.1, 13.15, 7.98, '#6e5a34', '#f5e9c8'));              // bronzada oltin yozuv
+    _flagPole(g, -11.5, 0, 13); _flagPole(g, 11.5, 0, 13); _fountain(g, 0, 17, 1.2);
+    return g;
+  },
+  /* ---- poi-7 · Toshkent davlat Sharqshunoslik universiteti (Shayxontohur, 1918)
+     Haqiqati: oq tosh uslubi, KIRISHDA TO'Q QIZIL (jigarrang) PORTIC — 4 kvadrat
+     ustun + architrava, ustida ko'k yarim doira emblem, to'q ko'k yozuv chizig'i */
+  'poi-7'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 24, 0xcfcabd);
+    _b(34, 10.5, 13, 0xf0ede4, 0, 5.25, 0, g);                    // oq-tosh asosiy blok
+    for (const x of [-4.6, -1.55, 1.55, 4.6]) _b(1.55, 6.1, 1.55, 0x7e2f2a, x, 3.05, 7.15, g);   // qizil ustunlar
+    _b(13.5, 1.6, 2.7, 0x7e2f2a, 0, 6.9, 6.8, g);                 // qizil architrava
+    _b(34.4, 1.25, 0.3, 0x5a4630, 0, 4.5, 6.6, g);                // jigarrang oyna chizig'i
+    const em = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.5, 22), matFor(0x2e4f8f));
+    em.rotation.x = Math.PI / 2; em.position.set(0, 9.15, 6.55); g.add(em);   // ko'k yarim doira emblem
+    g.add(_signBand(poi, 24, 1.32, 8.35, 6.6, '#1d3f73', '#ffffff'));           // to'q ko'k fonda oq yozuv
+    _b(10, 0.6, 2.2, 0xcfccc0, 0, 0.3, 7.6, g);                   // zinapoya
+    _flagPole(g, -10, 0, 11.5); _flagPole(g, 10, 0, 11.5);
+    _tree(g, -15, 8.5, 1.0); _tree(g, 15, 8.5, 1.0);
+    return g;
+  },
+  /* ---- poi-8 · Westminster universiteti (Mirobod, 2002)
+     Haqiqati: Istiqlol ko'chasidagi TARIXiy g'ishtli chorak — och-sariq g'isht,
+     uchli gumbazli ARK kirish, 3 qavat, ichida hovli-bog' */
+  'poi-8'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 27, 0xcac0a6);
+    _b(34, 9.5, 13, 0xb99a6f, 0, 4.75, 0, g);                     // och sariq g'isht
+    for (const y of [2.6, 5.4, 8.2]) _b(34.35, 0.3, 13.3, 0x8f734e, 0, y, 0, g);   // g'isht choklari
+    _b(13, 11.6, 3, 0xa8835c, 0, 5.8, 6.8, g);                    // markaziy kirish pavilon(risalit)
+    _arch(g, -3.6, 2.15, 8.35, 2.5, 4.3, 0.5, 0x2e2418);          // 3 ta qora ark
+    _arch(g, 0, 2.15, 8.35, 2.5, 4.3, 0.5, 0x2e2418);
+    _arch(g, 3.6, 2.15, 8.35, 2.5, 4.3, 0.5, 0x2e2418);
+    const rw = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.5, 18), matFor(0x2e2418));
+    rw.rotation.x = Math.PI / 2; rw.position.set(0, 8.6, 8.35); g.add(rw);   // pavilon gumbazli oynasi
+    _b(34.6, 0.85, 13.5, 0x4a3f33, 0, 9.95, 0, g);                // to'q karniz
+    g.add(_signBand(poi, 11.5, 1.15, 10.55, 8.31, '#a8835c', '#f7efdd'));    // g'ishtda och yozuv
+    _flagPole(g, -11.5, 0, 11); _flagPole(g, 11.5, 0, 11);
+    _fountain(g, 0, 17, 1.5); _tree(g, -13, 12, 1.2); _tree(g, 13, 12, 1.2); _tree(g, -19, 5, 0.9); _tree(g, 19, 5, 0.9);
+    return g;
+  },
+  /* ---- poi-9 · AKFA universiteti (Mirzo Ulug'bek, 2014)
+     Haqiqati: ikkita zamonaviy korpus — TRAVERTIN kolonnadali asosiy bino,
+     to'liq bo'yli ko'k-shisha devor, yassi tom, old maydonda QIZIL KATTA "U" belgisi */
+  'poi-9'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 33, 0xd2cec0);
+    _b(44, 3.1, 18, 0xcfc9ba, 0, 1.55, 0, g);                     // travertin podium
+    for (const x of [-15.75, -11.25, -6.75, -2.25, 2.25, 6.75, 11.25, 15.75])
+      _b(1.8, 11.6, 1.8, 0xd8d2c4, x, 6.9, 7.3, g);                // travertin kolonnadalar
+    _b(44, 11, 0.9, 0x35525e, 0, 5.5, 6.6, g);                    // to'liq bo'yli shisha parda
+    _b(46, 1.25, 19.4, 0xd8d2c4, 0, 12.6, 0, g);                  // yassi tom qopqoq
+    _b(22, 0.95, 4.4, 0xc4beb0, 0, 0.48, 11.6, g);                // keng zinapoya
+    const red = matFor(0xd0342c);                                  // AKFA belgisi — qizil burilgan plastinalar
+    const s1 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 9.5, 2.6), red);
+    s1.position.set(-1.6, 5.6, 14.6); s1.rotation.z = 0.22; g.add(s1);
+    const s2 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 6.8, 2.6), red);
+    s2.position.set(2.1, 4.2, 14.6); s2.rotation.z = -0.17; g.add(s2);
+    g.add(_signBand(poi, 40, 1.1, 12.62, 9.75, '#d8d2c4', '#8a2b1d'));       // travertin ustida qizil yozuv
+    _flagPole(g, -15, 0, 12.5); _flagPole(g, 15, 0, 12.5);
+    _tree(g, -19.5, 11, 1.0); _tree(g, 19.5, 11, 1.0);
+    return g;
+  },
+  /* ---- poi-10 · Turin politexnika universiteti (markaz, 2009)
+     Haqiqati: Politecnico di Torino filiali — oq zamonaviy korpus, fasadda OQ
+     vertikal plastinalar (finlar), to'liq bo'yli deraza kirish zali, yassi tom */
+  'poi-10'(poi) {
+    const g = new THREE.Group();
+    _plaza(g, 27, 0xd0d0cc);
+    _b(36, 12, 14, 0xf4f4f1, 0, 6, 0, g);                         // oq korpus
+    for (const x of [-13.5, -9, -4.5, 4.5, 9, 13.5]) _b(0.8, 12.4, 1.5, 0xffffff, x, 6.2, 7.1, g);   // oq plastinalar
+    _b(7.6, 11, 0.75, 0x4a6a80, 0, 5.5, 7.3, g);                  // to'liq bo'yli shisha kirish
+    _b(37.5, 0.9, 14.6, 0xffffff, 0, 12.3, 0, g);                 // oq tom qopqoq
+    _b(12, 0.65, 2.4, 0xcbcbc7, 0, 0.33, 8.4, g);                 // zinapoya
+    g.add(_signBand(poi, 30, 1.35, 11.25, 7.12, '#f4f4f1', '#8e1f1f'));             // oqda to'q qizil yozuv
+    _flagPole(g, -12, 0, 12, 0x009246); _flagPole(g, 12, 0, 12, 0xffffff);   // IT (yashil) + oq bayroq
+    _tree(g, -16, 9.5, 0.95); _tree(g, 16, 9.5, 0.95);
+    return g;
+  },
+};
+/* ---- litseylar (poi-11..16) — haqiqiy akademik litsey tipidagi 3–6 qavatli
+   oq/och korpus + RANGI YOZUV CHIZIG'I + oq ustunli kirish + bayroq.
+   Har biri tuman haqida farqli: balandlik, rang, qanot sxemasi, balkon uslubi. */
+function _lyceum(poi, cfg) {
+  const g = new THREE.Group();
+  const H = cfg.floors * 3.35;
+  _plaza(g, 19, 0xc9c6ba);
+  _b(30, H, 12.5, cfg.wall, 0, H / 2, 0, g);                       // asosiy blok
+  _b(30.5, 1.4, 12.9, cfg.band, 0, cfg.floors * 3.35 - 1.5, 0, g);   // rangli yozuv chizig'i
+  if (cfg.wing) _b(11, H * 0.78, 10, cfg.wall, 17.5, H * 0.39, -3.5, g);   // L-qanot
+  for (const x of [-3.3, -1.1, 1.1, 3.3]) _cyl(0.42, 0.42, 4.6, 0xffffff, x, 2.3, 7.1, g, 8);  // oq ustunlar
+  _b(9.5, 0.75, 2.6, 0xffffff, 0, 4.7, 7.15, g);                  // oq soyabon
+  _b(11, 0.55, 2.3, 0xd3cfc2, 0, 0.28, 7.8, g);                   // zinapoya
+  for (const y of [3.35, 6.7, 10.05]) {                           // oyna chiziqlari
+    if (y < H - 1) _b(28, 0.85, 0.22, 0x27384a, 0, y, 6.36, g);
+  }
+  if (cfg.tower) _b(5.4, H + 3, 12.9, cfg.band, -13.5, (H + 3) / 2, 0, g);   // zina minorasi (rangli)
+  g.add(_signBand(poi, 27, 1.32, cfg.floors * 3.35 - 1.5, 6.55, '#' + cfg.band.toString(16).padStart(6, '0'), cfg.fg || '#ffffff'));
+  _flagPole(g, -10.5, 0, Math.min(12, H * 0.8) + 2); _flagPole(g, 10.5, 0, Math.min(12, H * 0.8) + 2);
+  _tree(g, -14.5, 8.5, 0.85); _tree(g, 14.5, 8.5, 0.85);
+  return g;
+}
+Object.assign(POI_CUSTOM, {
+  /* TDTU Kimyo litseyi — texnika oliygohiga qarashli: po'lat-ko'k (kimyo) band */
+  'poi-11': (poi) => _lyceum(poi, { wall: 0xd9d6cb, band: 0x1f6f8b, fg: '#eaf6fa', floors: 4, tower: true }),
+  /* Olmazor akademik litseyi — L-shakl, ko'k band */
+  'poi-12': (poi) => _lyceum(poi, { wall: 0xf0eee4, band: 0x2e6da8, floors: 3, wing: true }),
+  /* Yunusobod akademik litseyi — yashil band, 4 qavat */
+  'poi-13': (poi) => _lyceum(poi, { wall: 0xe9e4d2, band: 0x2e8b57, floors: 4 }),
+  /* Chilonzor akademik litseyi — och kreem + to'q sariq band, L-shakl */
+  'poi-14': (poi) => _lyceum(poi, { wall: 0xf5e9c9, band: 0xe07b2a, fg: '#241305', floors: 3, wing: true }),
+  /* Yakkasaroy akademik litseyi — oq-kulrang + qizil band, 5 qavat */
+  'poi-15': (poi) => _lyceum(poi, { wall: 0xe4e4e2, band: 0xb0352a, floors: 5, tower: true }),
+  /* Sergeli akademik litseyi — yangi tuman: zamonaviy oq + to'q binafsha, 6 qavat */
+  'poi-16': (poi) => _lyceum(poi, { wall: 0xf2f3f5, band: 0x53457a, floors: 6 }),
+});
+
 /* ================================================================ POI 3D modellari — har bir kategoriya o‘z ko‘rinishida */
 const _matCache = new Map();
 function matFor(c, opts) {
@@ -4330,11 +4607,11 @@ function _plaza(g, r, c) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(r, 28), matFor(c || 0xbcb7a9, { transparent: false }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.22; g.add(m); return m;
 }
-function _flagPole(g, x, z, hgt) {
+function _flagPole(g, x, z, hgt, colFl) {
   hgt = Number.isFinite(hgt) ? hgt : 12;
   _cyl(0.22, 0.3, hgt, 0xd8d8d8, x, hgt / 2, z, g, 6);
   _sph(0.5, 0xe8c766, x, hgt + 0.4, z, g);
-  const flag = _b(4.2, 2.4, 0.12, 0x0099b5, x + 2.3, hgt - 1.6, z, g);
+  const flag = _b(4.2, 2.4, 0.12, colFl != null ? colFl : 0x0099b5, x + 2.3, hgt - 1.6, z, g);
   flag.userData.isPoiFlag = true;
   return flag;
 }
@@ -4352,6 +4629,8 @@ function _fountain(g, x, z, s) {
 
 const POI_BUILDERS = {
   university(poi) {
+    const custom = POI_CUSTOM[poi.id];
+    if (custom) return custom(poi);
     const g = new THREE.Group();
     const v = poiVariant(poi, 3);
     if (v === 1) {
@@ -4407,6 +4686,8 @@ const POI_BUILDERS = {
     return g;
   },
   lyceum(poi) {
+    const custom = POI_CUSTOM[poi.id];
+    if (custom) return custom(poi);
     const g = new THREE.Group();
     if (poiVariant(poi, 2) === 1) {
       /* v1 — g'isht klassika: qizg'ish g'isht + gumbazcha + arka kirish */
@@ -4821,9 +5102,14 @@ function mergePoiModels() {
   for (const rec of POI_MODELS) {
     const root = rec.g;
     root.updateMatrixWorld(true);
-    const opaque = [], glass = [];
+    const opaque = [], glass = [], keep = [];
     root.traverse(o => {
       if (!o.isMesh || o.isInstancedMesh || !o.geometry) return;
+      if (o.userData.keepTexture) {          // v0.32 — fasad yozuvlari merge'dan saqlanadi
+        const km = new THREE.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material);
+        km.position.set(0, 0, 0); km.userData.keepTexture = true;
+        world.add(km); keep.push(km); return;
+      }
       const mat = Array.isArray(o.material) ? o.material[0] : o.material;
       const g0 = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       g0.applyMatrix4(o.matrixWorld);
@@ -4849,7 +5135,7 @@ function mergePoiModels() {
       made.push(m);
       meshN++;
     }
-    rec.g = made;               // endi massiv
+    rec.g = made.concat(keep);  // endi massiv (fasad yozuvlari ham)
     world.remove(root);
   }
   console.log('POI merge:', meshN, 'mesh,', Math.round(triN), 'uchburchak');
