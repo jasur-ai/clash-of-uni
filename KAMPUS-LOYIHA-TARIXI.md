@@ -1049,4 +1049,11 @@ Foydalanuvchi shikoyati: kursor sezgirligi yuqori; chiroqlar chorrahada/o'rtada 
 - **POI yuzaga chiqarildi** — "Xarita" panelida ilgari faqat 11 universitet ko'rinardi; endi **barcha 64 OSM nuqta, 8 toifaga bo'lib** (Universitetlar 11, O'quv markazlari 4, Litseylar 6, Maktablar 6, Bog'chalar 6, Ovqatlanish 6, Bog'lar 22, Diqqatga sazovor 3), har biri `window.__poiFly` bilan kamerani uchadi. Savolga javob: 7 landmark + 64 nuqta + 253 328 bino.
 - Smoke 186/186 (+9); port-check OK; build 1400 KB.
 
+**v0.28.1 (qora ekran — hotfix, 2026-12-01):**
+Foydalanuvchi: "qop qora ekran bo'lib hech nima ko'rinmayapti".
+- **Sabab 1 (asosiy):** v0.28'da FASLLAR blokini applyDayNight'dan KEYIN qo'yganman — lekin applyDayNight ichida SEASON_LABEL ishlatilgan edi → yuqori darajadagi `applyDayNight()` TDZ ReferenceError bilan to'xtar, undan keyin turgan BUTUN sahna qurish kodi (texturalar, materiallar, kampus, tumanlar) hech qachon bajarilmaydi → qora ekran. Tuzatish: SEASON/SEASON_LABEL deklaratsiyasi DAYNIGHT'dan oldinga ko'chirildi; top-level applyDayNight try/catch'ga olindi (interval ham).
+- **Sabab 2:** applySeasonTints qo'shishda tasodifan `const CROWN_COLS = [...]` o'chirib yuborilgan edi → daraxtlar qurilishida ReferenceError (sahna daraxtgacha qurilib, keyin to'xtaydi). Qayta tiklandi.
+- **Yaxshilanish:** `scripts/integ.js` — Node stub harness: WebGL o'rniga stub renderer bilan butun o'yinni yurgizadi (three + gltf + game blok, 12+ rAF kadrlari, async district lazy-load roads.bin + chilonzor/yunusobod qurilishi, roofProps, refit). Natija: **0 xato; CITY_LIGHT_N=18867, ROOF_PROPS_N=7200, BENCH_CUT_ROADS=432, TREES_CUT=168, SEASON=qish**. CI'ga "Integratsiya" bosqichi qo'shildi — buning ikkala xatosi ham CI'da yiqilar edi.
+- sw.js cache → kampus-v0.28.1 (eski kesh majburan yangilanadi); smoke 186/186; port-check OK.
+
 **Hujjat tugadi.** Savol bo'lsa — shu faylni yangi chatga bering va "davom etamiz" deb yozing.

@@ -28,6 +28,8 @@
      gumbazi + gulli naqshli gumbaz teksturasi; TDIU bosh binosi — soyabon bronza-shampan
      metall, yozuvlar to'g'ridan-to'g'ri yuzaga (shaffof fon); Nest One — vertikal
      oq qovurg'ali yorug' plita (nestLightTexF)
+   • v0.28.1 (qora ekran tuzatildi): SEASON_LABEL TDZ (sahna qurilishi to'xtardi) + CROWN_COLS restored;
+     integratsiya harness CI'ga ulandi (scripts/integ.js)
    • v0.28 (realizm): FASLLAR — qishda qor yog'adi, tom/yer oq, daraxtlar yalang'och;
      kursor sezgirligi 2x pasaytirildi; mashina/moto velosiped-ruli (tezlikka qarab);
      shahar chiroqlari chiziqli qatorda, chorrahada YO'Q; parklar+OSM ustunlari yoritilgan;
@@ -265,6 +267,18 @@ scene.add(fill);
 const AMB = new THREE.AmbientLight(0x9fb8d0, 0.06);
 scene.add(AMB); window.AMB = AMB;
 
+/* FASL — oy bo'yicha (noyabr–fevral = QISH). DAYNIGHT'dan OLDIN e'lon qilinadi:
+   applyDayNight ichida SEASON_LABEL ishlatilgani uchun (TDZ oldini olish) */
+const SEASON = (() => {
+  const m = new Date().getMonth() + 1;
+  if (m === 11 || m === 12 || m === 1 || m === 2) return 'qish';
+  if (m >= 3 && m <= 5) return 'bahor';
+  if (m >= 6 && m <= 8) return 'yoz';
+  return 'kuz';
+})();
+const SEASON_LABEL = { qish: 'Qish', bahor: 'Bahor', yoz: 'Yoz', kuz: 'Kuz' };
+window.SEASON = SEASON; window.SEASON_LABEL = SEASON_LABEL;
+
 /* ================================================================
    v0.16 — KUN / TUN: Toshkent vaqti (UTC+5) bo'yicha
    Osmon gradienti, quyosh/hemi yorug'lik, tuman rangi va ekran pardasi
@@ -388,10 +402,11 @@ function applyDayNight(hourOverride) {
   window.DAYNIGHT = DAYNIGHT;
 }
 window.setDayNight = h => { window.__DN_HOLD = true; applyDayNight(h); };
-applyDayNight();
-setTimeout(() => applyDayNight(DAYNIGHT.hour), 2000);   // sahna qurilgach emissive qo'llanadi
+/* yuqori darajadagi chaqiruv — xato butun skriptni to'xtatmasin (v0.28.1: qora ekran) */
+try { applyDayNight(); } catch (e) { console.warn('applyDayNight:', e); }
+setTimeout(() => { try { applyDayNight(DAYNIGHT.hour); } catch (e) { console.warn('applyDayNight#2:', e); } }, 2000);   // sahna qurilgach emissive qo'llanadi
 setTimeout(applySeasonTints, 2100);   // sahna qurilgach fasliy tonlar
-setInterval(() => { if (!window.__DN_HOLD) applyDayNight(); }, 60000);   // testda vaqt qotiriladi
+setInterval(() => { if (!window.__DN_HOLD) { try { applyDayNight(); } catch (e) { /* sahna himoyasi */ } } }, 60000);   // testda vaqt qotiriladi
 
 /* ================================================================
    v0.28 — FASLLAR: bahor / yoz / kuz / qish (Toshkent iqlimi)
@@ -399,15 +414,6 @@ setInterval(() => { if (!window.__DN_HOLD) applyDayNight(); }, 60000);   // test
    Kuz: sariq-jigarrang tonlar. Bahor/yoz — oddiy ko'rinish.
    `window.setSeason('qish')` bilan qo'lda sinash mumkin.
    ================================================================ */
-const SEASON = (() => {
-  const m = new Date().getMonth() + 1;
-  if (m === 11 || m === 12 || m === 1 || m === 2) return 'qish';
-  if (m >= 3 && m <= 5) return 'bahor';
-  if (m >= 6 && m <= 8) return 'yoz';
-  return 'kuz';
-})();
-const SEASON_LABEL = { qish: 'Qish', bahor: 'Bahor', yoz: 'Yoz', kuz: 'Kuz' };
-window.SEASON = SEASON; window.SEASON_LABEL = SEASON_LABEL;
 
 /* qor zarrachalari — faqat qishda; kamera atrofida 240×70×240 m quti */
 const SNOW_N = IS_MOBILE ? 500 : 950;
@@ -4565,6 +4571,7 @@ function edgeDist(x, z, pts) {           // poligon chetigacha eng qisqa masofa
   /* v0.17 — uch qatlamli toj (3 xil yashil) — bir draw call, 3 barobar ko'proq detal */
   const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
     new THREE.MeshLambertMaterial({ color: 0xffffff }), N * 3);
+  const CROWN_COLS = [new THREE.Color(0x2f6a34), new THREE.Color(0x3d7c3c), new THREE.Color(0x519447)];
   window.P_CROWN_MESH = crown;   // v0.28 — fasliy tonlash uchun
   let cn = 0;
   const d = new THREE.Object3D();
