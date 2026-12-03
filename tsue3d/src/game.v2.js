@@ -1,5 +1,5 @@
 /* =====================================================================
-   KAMPUS: TDIU — v0.32.2 "SAYR SILLIQ"
+   KAMPUS: TDIU — v0.32.4 "BINO FOTO-AUDIT"
    • 2 kampus (Asosiy + Moliya), haqiqiy OSM geometriyasi (12 tuman, 253 328 bino)
    • v0.7.2: foto-asosli landmarklar — Chorsu gumbazi, teleminora, Nest One, litsey darvozasi
    • v0.8: sayr rejimi — personaj, mashina, mototsikl, yurib kiriladigan interyer
@@ -31,6 +31,12 @@
    • v0.32 (ALOHIDA): har UNIVERSITET va LITSEY ALOHIDA, haqiqiy binosiga asosan modellandi
      (11 universitet + 6 litsey) — fasad uslubi, rang, yozuv (OSM nomi bilan), gumbaz/portik/
      ustunlar, materiallar; sign teksturalari merge'dan saqlanadi (keepTexture)
+   • v0.32.4 (BINO FOTO-AUDIT): 11 universitet POI va 6 litsey arxetiplari ko‘rib chiqildi;
+     foto bilan tasdiqlangan NUU, TMA, TDPU, INHA, WIUT, AKFA va TTPU fasadlari yangilandi;
+     Humo Arena ochiq ustun halqasi o‘rniga uzluksiz shisha baza oldi; dalillar PHOTO-AUDIT faylida
+   • v0.32.3 (SAYR SILLIQ): ikki shina izi masofa bo‘yicha interpolatsiya qilinadi; rul bevosita va
+     bashoratli javob beradi (tezlikdagi ortiqcha ogʻirlashish olib tashlandi); katta landmark footprinti
+     maxsus landmark bilan ustma-ust tushsa, takroriy OSM bino modeli yashiriladi
    • v0.32.2 (SAYR): mashina izlari endi ikkita aniq shina yoʻlagi; rul tezroq/yengilroq javob beradi;
      avtomobil harakatidagi izlar masofa bo‘yicha uzluksiz joylanadi
    • v0.32.1 (UWED + LITSEYLAR, foto-tahrir): UWED binosi FOTO-ASOSLI qayta yozildi
@@ -624,7 +630,7 @@ scene.add(trackMesh);
 const TRACKS = [];
 const _trackM = new THREE.Matrix4(), _trackQ = new THREE.Quaternion(), _trackP = new THREE.Vector3(),
       _trackS = new THREE.Vector3(), _trackE = new THREE.Euler();
-let _trackAcc = 0, _trackSide = 1, _trackLX = null, _trackLZ = null;
+let _trackAcc = 0, _trackSide = 1, _trackLX = null, _trackLZ = null, _trackLYaw = 0, _trackMode = null;
 function spawnTrack(x, z, yaw, w, l) {
   TRACKS.push({ x, z, yaw, w, l, life: 1 });
   if (TRACKS.length > TRACK_N) TRACKS.shift();
@@ -633,27 +639,35 @@ function updateTracks(dt) {
   const px = SAYR ? SAYR.pos.x : 0, pz = SAYR ? SAYR.pos.z : 0;
   let step = 0;
   if (_trackLX !== null) step = Math.hypot(px - _trackLX, pz - _trackLZ);
-  _trackLX = px; _trackLZ = pz;
+  const mode = SAYR ? SAYR.mode : null;
   const on = window.SEASON === 'qish' && (window.SNOW_LEVEL || 0) > 0.2 && SAYR && !INSIDE.active && !SAYR.inRoom;
+  if (_trackMode !== mode || step >= 5 || !on) _trackAcc = 0;
   if (on && step > 0.001 && step < 5) {
     const vehicle = SAYR.mode !== 'walk';
-    _trackAcc += step;
-    const spacing = vehicle ? 0.48 : 0.36;
-    while (_trackAcc >= spacing) {
-      _trackAcc -= spacing;
+    const spacing = vehicle ? 0.62 : 0.38;
+    let along = spacing - _trackAcc;
+    const yawDelta = Math.atan2(Math.sin(SAYR.yaw - _trackLYaw), Math.cos(SAYR.yaw - _trackLYaw));
+    while (along <= step) {
+      const f = along / step, x = _trackLX + (px - _trackLX) * f, z = _trackLZ + (pz - _trackLZ) * f;
+      const yaw = _trackLYaw + yawDelta * f;
       if (vehicle) {
-        // Separate left/right tire grooves; don't stamp one broad blurry blob.
-        const side = 0.62;
-        const sx = Math.cos(SAYR.yaw) * side, sz = -Math.sin(SAYR.yaw) * side;
-        spawnTrack(px + sx, pz + sz, SAYR.yaw, 0.24, 1.65);
-        spawnTrack(px - sx, pz - sz, SAYR.yaw, 0.24, 1.65);
+        // Stamp each tire at the actual traveled distance, not repeatedly at the frame endpoint.
+        const side = SAYR.mode === 'car' ? 0.68 : 0.30;
+        const sx = Math.cos(yaw) * side, sz = -Math.sin(yaw) * side;
+        const width = SAYR.mode === 'car' ? 0.19 : 0.13;
+        const length = SAYR.mode === 'car' ? 0.95 : 0.58;
+        spawnTrack(x + sx, z + sz, yaw, width, length);
+        spawnTrack(x - sx, z - sz, yaw, width, length);
       } else {
         _trackSide = -_trackSide;
-        const sx = Math.cos(SAYR.yaw) * 0.24 * _trackSide, sz = -Math.sin(SAYR.yaw) * 0.24 * _trackSide;
-        spawnTrack(px + sx, pz + sz, SAYR.yaw, 0.30, 0.46);
+        const sx = Math.cos(yaw) * 0.24 * _trackSide, sz = -Math.sin(yaw) * 0.24 * _trackSide;
+        spawnTrack(x + sx, z + sz, yaw, 0.26, 0.36);
       }
+      along += spacing;
     }
-  } else { _trackAcc = 0; }
+    _trackAcc = (_trackAcc + step) % spacing;
+  }
+  _trackLX = px; _trackLZ = pz; _trackLYaw = SAYR ? SAYR.yaw : 0; _trackMode = mode;
   for (let i = TRACKS.length - 1; i >= 0; i--) { TRACKS[i].life -= dt / 22; if (TRACKS[i].life <= 0) TRACKS.splice(i, 1); }
   for (let i = 0; i < TRACK_N; i++) {
     if (i < TRACKS.length) {
@@ -2369,7 +2383,15 @@ function buildOneDistrict(key) {
     let skip = false;
     for (const cc of campCenters) if (Math.hypot(b.cx - cc[0], b.cz - cc[1]) < 430) skip = true;
     if (!skip) for (const lm of LMARR) {
-      if (Math.hypot(b.cx - lm.x, b.cz - lm.z) < (lm.rx || 60)) { skip = true; break; }
+      // Account for large OSM footprints: centroid can sit outside rx while the
+      // generic footprint still overlaps the custom landmark (notably Humo Arena).
+      let halfDiag = 0;
+      if (b.pts && b.pts.length) {
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+        for (const p of b.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+        halfDiag = Math.hypot(x1 - x0, z1 - z0) * 0.5;
+      }
+      if (Math.hypot(b.cx - lm.x, b.cz - lm.z) < (lm.rx || 60) + halfDiag) { skip = true; break; }
     }
     if (skip) { skipSet.add(b); continue; }
     const DS = DIST_STYLE[key] || DIST_STYLE._default;
@@ -3741,11 +3763,12 @@ function buildHumoArena(g) {
 
   /* 1) PASTKI QAVAT (foto: Reynaers + kundizgi umumiy ko'rinish, 2026):
      ochiq kolonada — temirbeton silindrlar, soyali ostki qavat, ustki sahn (deкка) */
-  const under = new THREE.CylinderGeometry(R0 - 3.5, R0 - 3.5, 6.4, 48, 1, true);
-  put(under, dark, 0, 3.2, 0, 0, 0, 0, SX, 1, SZ);
-  for (let i = 0; i < 30; i++) {
-    const a = (i / 30) * Math.PI * 2;
-    put(new THREE.CylinderGeometry(1.15, 1.55, 6.4, 12), stone, Math.sin(a) * (R0 - 1.0) * SX, 3.2, Math.cos(a) * (R0 - 1.0) * SZ);
+  const under = new THREE.CylinderGeometry(R0 - 3.5, R0 - 3.5, 6.4, 64, 1, true);
+  put(under, glass, 0, 3.2, 0, 0, 0, 0, SX, 1, SZ); // real venue: continuous glazed public concourse
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    // slim dark mullions behind the glazing, not an exposed ring of chunky white columns
+    put(new THREE.CylinderGeometry(0.16, 0.16, 6.2, 6), dark, Math.sin(a) * (R0 - 1.0) * SX, 3.2, Math.cos(a) * (R0 - 1.0) * SZ);
   }
   /* ustki sahn — cheti oq, yuzi ochiq */
   put(new THREE.CylinderGeometry(R0 + 3.2, R0 + 3.2, 1.4, 48, 1, true), stone2, 0, 6.9, 0, 0, 0, 0, SX, 1, SZ);
@@ -4363,6 +4386,12 @@ const POI_CUSTOM = {
     _b(46.5, 0.55, 15.3, 0x5a7486, 0, 14.15, 0, g);               // ko'k-kulrang tom chizig'i
     _b(15, 9, 12, 0xe7dcc0, -29.5, 4.5, 0, g);                    // qanotlar
     _b(15, 9, 12, 0xe7dcc0, 29.5, 4.5, 0, g);
+    // NUU photo: the 11-storey pale administrative tower is the campus skyline anchor.
+    _b(17, 36, 15, 0xe6e2d8, -35, 18, -2, g);
+    for (const y of [5, 8, 11, 14, 17, 20, 23, 26, 29, 32]) {
+      _b(17.2, 0.34, 15.2, 0xf8f6ec, -35, y, -2, g);
+      for (const x of [-40, -35, -30]) _b(2.2, 1.65, 0.22, 0x334552, x, y - 1.4, 5.62, g);
+    }
     for (const x of [-17, -8.5, 0, 8.5, 17]) _b(1.15, 12, 0.5, 0xf8f6ec, x, 6.4, 7.55, g);   // oq pilasterlar
     for (const x of [-4.8, -1.6, 1.6, 4.8]) _cyl(0.65, 0.72, 8.6, 0xf8f6ec, x, 4.3, 9.8, g, 12);   // portik ustunlari
     _b(14.5, 1.15, 4.2, 0xf8f6ec, 0, 8.9, 9.1, g);                // portik soyaboni
@@ -4396,11 +4425,12 @@ const POI_CUSTOM = {
   'poi-2'(poi) {
     const g = new THREE.Group();
     _plaza(g, 30, 0xc6c6c1);
-    _b(54, 15, 15, 0xf2f4f6, 0, 7.5, 0, g);                       // uzun oq korpus
-    for (const x of [-17, 0, 17]) _b(4.6, 13.4, 0.6, 0x2e5d84, x, 7.6, 7.56, g);    // ko'k zina chiziqlari
-    for (const y of [4.3, 7.6, 10.9, 14.15]) _b(54.4, 0.85, 0.35, 0x33526e, 0, y, 7.56, g);  // oyna lentalari
-    _b(30, 1.85, 1.15, 0x123a63, 0, 16.15, 6.4, g);               // tom yozuv qopqog'i
-    g.add(_signBand(poi, 29, 1.5, 16.15, 7.0, '#123a63', '#ffffff'));               // ko'k fonda oq yozuv
+    _b(58, 18, 17, 0xf2f4f6, 0, 9, 0, g);                       // uzun oq akademik korpus
+    for (const x of [-18, 18]) _b(5.2, 16.2, 0.65, 0x24628b, x, 9.6, 8.62, g); // ko'k shisha fasad chiziqlari
+    _b(11.5, 18.5, 1.15, 0x22618b, 0, 9.25, 8.7, g);             // markaziy shisha zina minorasi
+    for (const y of [4.5, 8.2, 11.9, 15.6]) _b(58.4, 0.38, 0.25, 0xcbd1d5, 0, y, 8.64, g);
+    _b(22, 1.2, 2.0, 0x123a63, 0, 18.45, 7.6, g);                // tomdagi nom belgisi
+    g.add(_signBand(poi, 21, 1.5, 18.45, 8.65, '#123a63', '#ffffff'));               // ko'k fonda oq yozuv
     _b(9.5, 3.7, 1.5, 0x14181d, 0, 1.85, 7.65, g);                // qora vitrinali kirish
     _b(12, 0.6, 2.6, 0xd4d4cf, 0, 0.3, 8.4, g);                   // zinapoya
     _flagPole(g, -11, 0, 12.5); _flagPole(g, 11, 0, 12.5);
@@ -4412,39 +4442,44 @@ const POI_CUSTOM = {
      fasadda KENG SARIQ yozuv chizig'i, oq ustunli kirish, to'q pilasterlar */
   'poi-3'(poi) {
     const g = new THREE.Group();
-    _plaza(g, 27, 0xccccca);
-    _b(40, 11, 14, 0xe8e9ea, 0, 5.5, 0, g);                       // asosiy blok — och kulrang
-    _b(40.5, 1.5, 14.4, 0xf2b234, 0, 8.7, 0, g);                  // sariq yozuv chizig'i
-    for (const x of [-15, -9, -3, 3, 9, 15]) _b(1.6, 11, 0.4, 0x39404a, x, 5.5, 7.05, g);     // to'q pilasterlar
-    for (const x of [-3.4, -1.15, 1.15, 3.4]) _cyl(0.4, 0.4, 5.6, 0xffffff, x, 2.8, 7.6, g, 10);  // oq ustunlar
-    _b(11.5, 0.8, 3.1, 0xffffff, 0, 5.6, 7.5, g);                 // oq kirish soyaboni
-    _b(13, 0.6, 2.4, 0xcfcfc9, 0, 0.3, 8.35, g);                  // zinapoya
-    _b(12, 15.5, 12, 0xdbdee1, 20, 7.75, -1.5, g);                // baland qanot (filologiya tipidagi)
-    g.add(_signBand(poi, 38, 1.42, 8.7, 7.26, '#f2b234', '#1d2733'));               // sariqda to'q yozuv
-    _flagPole(g, -13.5, 0, 11.5); _flagPole(g, 13.5, 0, 11.5);
-    _tree(g, -18, 9.5, 1.0); _tree(g, 6, 11.5, 0.95);
+    _plaza(g, 31, 0xc9c7bd);
+    _b(48, 14, 17, 0xe4d2ad, 0, 7, 0, g);                        // monumental cream academic block
+    _b(52, 1.1, 18.5, 0xf1e6d0, 0, 14.3, 0, g);                 // broad cornice
+    // Deep classical entrance portico, matching the photographed full-width facade.
+    _b(34, 1.1, 6.0, 0xf3eee3, 0, 12.2, 9.2, g);
+    for (const x of [-15, -10, -5, 0, 5, 10, 15]) {
+      _cyl(0.82, 1.05, 11.5, 0xf5f0e5, x, 6.3, 10.1, g, 12);
+      _b(1.9, 0.38, 1.9, 0xf5f0e5, x, 12.2, 10.1, g);
+    }
+    _b(33, 2.0, 1.1, 0xf5f0e5, 0, 13.35, 10.15, g);
+    // Recessed dark openings/windows, not a bright yellow sign band.
+    for (const x of [-20, -14, -8, 8, 14, 20]) {
+      for (const y of [4.0, 8.0]) _b(3.1, 2.5, 0.22, 0x43515a, x, y, 8.62, g);
+    }
+    _b(18, 0.8, 3.6, 0xc9c4b7, 0, 0.4, 12.2, g);
+    _b(28, 0.9, 5.8, 0xd5d0c3, 0, 0.45, 15.1, g);               // broad forecourt steps
+    g.add(_signBand(poi, 28, 1.25, 15.1, 10.0, '#e4d2ad', '#173e66'));
+    _flagPole(g, -21, 0, 12); _flagPole(g, 21, 0, 12);
+    _tree(g, -27, 14, 0.95); _tree(g, 27, 14, 0.95);
     return g;
   },
-  /* ---- poi-4 · INHA universiteti (Mirzo Ulug'bek)
-     Haqiqati: 2014; oq zamonaviy kampus, KIRISH — to'liq bo'yli ko'k shisha,
-     oq ustunlar qatori, oq tom qopqoq, ko'k harfli yozuv */
   'poi-4'(poi) {
     const g = new THREE.Group();
-    _plaza(g, 29, 0xd5d5d1);
-    _b(38, 12, 15, 0xfbfcfd, 0, 6, 0, g);                         // yorug' oq korpus
-    _b(20, 10.6, 0.7, 0x2e6da8, 0, 5.5, 7.6, g);                  // to'liq bo'yli ko'k shisha
-    for (const x of [-8.75, -5.25, -1.75, 1.75, 5.25, 8.75]) _cyl(0.55, 0.55, 11.3, 0xffffff, x, 5.65, 8.5, g, 10);
-    _b(41, 0.95, 17, 0xffffff, 0, 12.35, 0, g);                   // oq tom qopqoq
-    _b(40, 0.4, 16.2, 0x2e6da8, 0, 12.92, 0, g);                  // ko'k trim
-    _b(24, 0.7, 2.6, 0xd0d0cc, 0, 0.35, 9.7, g);                  // zinapoya
-    g.add(_signBand(poi, 34, 1.5, 11.2, 8.56, '#fbfcfd', '#1c4f86'));               // oqda ko'k yozuv (haqiqiysidagi kabi)
-    _flagPole(g, -12, 0, 12); _flagPole(g, 12, 0, 12);
-    _tree(g, -16.5, 10.5, 0.9); _tree(g, 16.5, 10.5, 0.9);
+    _plaza(g, 45, 0xd5d5d1);
+    _b(82, 20, 23, 0xf5f6f4, 0, 10, 0, g);                      // wide four-storey white campus
+    // Three broad glazed bays separated by white piers as in the official front elevation.
+    for (const x of [-26, 0, 26]) _b(22, 14, 0.55, 0x246184, x, 10.5, 11.78, g);
+    for (const x of [-37, -15, 15, 37]) _b(1.2, 20, 1.0, 0xf9f8f2, x, 10, 11.85, g);
+    _b(27, 4.0, 5.4, 0xf8f6ef, 0, 15.6, 14.4, g);               // raised central entrance canopy
+    for (const x of [-10, 10]) _cyl(0.7, 0.78, 4.6, 0xf8f6ef, x, 13.3, 15.9, g, 12);
+    _b(28, 8, 0.65, 0x1e3542, 0, 4.0, 11.86, g);                // dark full-height lobby glazing
+    _b(29, 1.2, 25, 0xffffff, 0, 20.6, 0, g);                   // roof cornice
+    _b(34, 0.7, 4.0, 0xd0d0cc, 0, 0.35, 15.0, g);
+    g.add(_signBand(poi, 25, 1.35, 16.0, 17.15, '#f8f6ef', '#1c4f86'));
+    _flagPole(g, -39, 0, 13); _flagPole(g, 39, 0, 13);
+    _tree(g, -43, 17, 0.9); _tree(g, 43, 17, 0.9);
     return g;
   },
-  /* ---- poi-5 · IT Park universiteti (Yashnobod, Maxtumquli)
-     Haqiqati: 2019; qora-kulrang texno-blok + TERAKOTTA (yog'och taxtalarsimon)
-     fasad qismi, yashil aksent (IT Park logo), yassi tom */
   'poi-5'(poi) {
     const g = new THREE.Group();
     _plaza(g, 26, 0xb5b3ae);
@@ -4542,57 +4577,61 @@ const POI_CUSTOM = {
      uchli gumbazli ARK kirish, 3 qavat, ichida hovli-bog' */
   'poi-8'(poi) {
     const g = new THREE.Group();
-    _plaza(g, 27, 0xcac0a6);
-    _b(34, 9.5, 13, 0xb99a6f, 0, 4.75, 0, g);                     // och sariq g'isht
-    for (const y of [2.6, 5.4, 8.2]) _b(34.35, 0.3, 13.3, 0x8f734e, 0, y, 0, g);   // g'isht choklari
-    _b(13, 11.6, 3, 0xa8835c, 0, 5.8, 6.8, g);                    // markaziy kirish pavilon(risalit)
-    _arch(g, -3.6, 2.15, 8.35, 2.5, 4.3, 0.5, 0x2e2418);          // 3 ta qora ark
-    _arch(g, 0, 2.15, 8.35, 2.5, 4.3, 0.5, 0x2e2418);
-    _arch(g, 3.6, 2.15, 8.35, 2.5, 4.3, 0.5, 0x2e2418);
-    const rw = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.5, 18), matFor(0x2e2418));
-    rw.rotation.x = Math.PI / 2; rw.position.set(0, 8.6, 8.35); g.add(rw);   // pavilon gumbazli oynasi
-    _b(34.6, 0.85, 13.5, 0x4a3f33, 0, 9.95, 0, g);                // to'q karniz
-    g.add(_signBand(poi, 11.5, 1.15, 10.55, 8.31, '#a8835c', '#f7efdd'));    // g'ishtda och yozuv
-    _flagPole(g, -11.5, 0, 11); _flagPole(g, 11.5, 0, 11);
-    _fountain(g, 0, 17, 1.5); _tree(g, -13, 12, 1.2); _tree(g, 13, 12, 1.2); _tree(g, -19, 5, 0.9); _tree(g, 19, 5, 0.9);
+    _plaza(g, 34, 0xcac0a6);
+    const brick = 0xb9a17c, trim = 0x79664f, glass = 0x35444c;
+    // 1912 girls' gymnasium reused by WIUT: three-storey historic U-shaped brick courtyard.
+    _b(38, 11, 13, brick, 0, 5.5, -14, g);                       // rear wing
+    _b(13, 10, 30, brick, -18.5, 5, 0, g);                      // left wing
+    _b(13, 10, 30, brick, 18.5, 5, 0, g);                       // right wing
+    for (const x of [-17, -10, -3, 3, 10, 17]) {
+      for (const y of [5.2, 8.4]) _b(2.3, 2.0, 0.25, glass, x, y, -7.35, g);
+    }
+    for (const side of [-1, 1]) {
+      for (const z of [-10, -3, 4, 11]) {
+        for (const y of [5.0, 8.0]) _b(0.25, 2.0, 2.4, glass, side * 25.15, y, z, g);
+        _b(0.45, 10.5, 0.7, trim, side * 25.0, 5.2, z, g);      // vertical historic piers
+      }
+      for (const z of [-10, -3, 4, 11]) _arch(g, side * 25.15, 1.7, z, 2.4, 3.6, 0.5, 0x332b24);
+    }
+    for (const y of [3.7, 7.2, 10.5]) _b(39, 0.28, 13.4, trim, 0, y, -14, g);
+    _b(12, 1.0, 3.0, 0x87765f, 0, 0.4, 5.0, g);                // courtyard entrance steps
+    _b(37.5, 0.8, 13.4, 0x554b3f, 0, 11.4, -14, g);            // simple parapet, no dome
+    g.add(_signBand(poi, 19, 1.15, 11.9, -7.3, '#b9a17c', '#f5ebd6'));
+    _tree(g, -9, 10, 0.9); _tree(g, 9, 10, 0.9);
     return g;
   },
-  /* ---- poi-9 · AKFA universiteti (Mirzo Ulug'bek, 2014)
-     Haqiqati: ikkita zamonaviy korpus — TRAVERTIN kolonnadali asosiy bino,
-     to'liq bo'yli ko'k-shisha devor, yassi tom, old maydonda QIZIL KATTA "U" belgisi */
   'poi-9'(poi) {
     const g = new THREE.Group();
-    _plaza(g, 33, 0xd2cec0);
-    _b(44, 3.1, 18, 0xcfc9ba, 0, 1.55, 0, g);                     // travertin podium
-    for (const x of [-15.75, -11.25, -6.75, -2.25, 2.25, 6.75, 11.25, 15.75])
-      _b(1.8, 11.6, 1.8, 0xd8d2c4, x, 6.9, 7.3, g);                // travertin kolonnadalar
-    _b(44, 11, 0.9, 0x35525e, 0, 5.5, 6.6, g);                    // to'liq bo'yli shisha parda
-    _b(46, 1.25, 19.4, 0xd8d2c4, 0, 12.6, 0, g);                  // yassi tom qopqoq
-    _b(22, 0.95, 4.4, 0xc4beb0, 0, 0.48, 11.6, g);                // keng zinapoya
-    const red = matFor(0xd0342c);                                  // AKFA belgisi — qizil burilgan plastinalar
-    const s1 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 9.5, 2.6), red);
-    s1.position.set(-1.6, 5.6, 14.6); s1.rotation.z = 0.22; g.add(s1);
-    const s2 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 6.8, 2.6), red);
-    s2.position.set(2.1, 4.2, 14.6); s2.rotation.z = -0.17; g.add(s2);
-    g.add(_signBand(poi, 40, 1.1, 12.62, 9.75, '#d8d2c4', '#8a2b1d'));       // travertin ustida qizil yozuv
-    _flagPole(g, -15, 0, 12.5); _flagPole(g, 15, 0, 12.5);
-    _tree(g, -19.5, 11, 1.0); _tree(g, 19.5, 11, 1.0);
+    _plaza(g, 36, 0xd2cec0);
+    _b(45, 12, 18, 0xe8e4da, 0, 6, 0, g);                       // pale three-storey academic wing
+    _b(18, 11, 17, 0xf0eee8, -17, 5.5, -16, g);                // courtyard side wing
+    _b(18, 11, 17, 0xf0eee8, 17, 5.5, -16, g);
+    _b(47, 0.9, 19, 0xf6f3eb, 0, 12.45, 0, g);                // flat parapet
+    // Deep terracotta vertical screens and punched glazing, as shown in campus-design imagery.
+    for (const x of [-20, -16, 16, 20]) _b(2.4, 10.5, 0.85, 0xa95e39, x, 6.1, 9.28, g);
+    for (const x of [-11, -5.5, 5.5, 11]) {
+      for (const y of [3.2, 6.5, 9.8]) _b(3.0, 2.1, 0.25, 0x385563, x, y, 9.25, g);
+    }
+    _b(15, 7.8, 0.7, 0x244b5d, 0, 4.0, 9.35, g);              // recessed glass entrance
+    _b(13, 0.7, 2.8, 0xd0c9b9, 0, 0.35, 11.0, g);
+    g.add(_signBand(poi, 27, 1.25, 12.1, 9.8, '#e8e4da', '#573b2a'));
+    _flagPole(g, -17, 0, 11); _flagPole(g, 17, 0, 11);
+    _tree(g, -24, 12, 1.0); _tree(g, 24, 12, 1.0);
     return g;
   },
-  /* ---- poi-10 · Turin politexnika universiteti (markaz, 2009)
-     Haqiqati: Politecnico di Torino filiali — oq zamonaviy korpus, fasadda OQ
-     vertikal plastinalar (finlar), to'liq bo'yli deraza kirish zali, yassi tom */
   'poi-10'(poi) {
     const g = new THREE.Group();
-    _plaza(g, 27, 0xd0d0cc);
-    _b(36, 12, 14, 0xf4f4f1, 0, 6, 0, g);                         // oq korpus
-    for (const x of [-13.5, -9, -4.5, 4.5, 9, 13.5]) _b(0.8, 12.4, 1.5, 0xffffff, x, 6.2, 7.1, g);   // oq plastinalar
-    _b(7.6, 11, 0.75, 0x4a6a80, 0, 5.5, 7.3, g);                  // to'liq bo'yli shisha kirish
-    _b(37.5, 0.9, 14.6, 0xffffff, 0, 12.3, 0, g);                 // oq tom qopqoq
-    _b(12, 0.65, 2.4, 0xcbcbc7, 0, 0.33, 8.4, g);                 // zinapoya
-    g.add(_signBand(poi, 30, 1.35, 11.25, 7.12, '#f4f4f1', '#8e1f1f'));             // oqda to'q qizil yozuv
-    _flagPole(g, -12, 0, 12, 0x009246); _flagPole(g, 12, 0, 12, 0xffffff);   // IT (yashil) + oq bayroq
-    _tree(g, -16, 9.5, 0.95); _tree(g, 16, 9.5, 0.95);
+    _plaza(g, 32, 0xd0d0cc);
+    _b(50, 14, 20, 0xdedfdc, 0, 7, 0, g);                        // four-storey academic volume
+    _b(34, 12, 1.0, 0x233039, 0, 7, 10.15, g);                  // deep charcoal entrance frame
+    _b(28, 8.5, 0.45, 0x315263, 0, 5.3, 10.9, g);              // broad glazed lobby
+    for (const x of [-10, -5, 0, 5, 10]) _b(0.25, 8.5, 0.55, 0xaeb9ba, x, 5.3, 11.15, g);
+    _b(39, 0.8, 22, 0xf4f4f1, 0, 14.4, 0, g);                  // flat light roof line
+    _b(34, 2.6, 0.8, 0x161d22, 0, 12.3, 10.9, g);              // dark sign band / projecting canopy
+    g.add(_signBand(poi, 30, 1.35, 12.4, 11.35, '#161d22', '#f5f4ef'));
+    _b(17, 0.7, 4.0, 0xcbcbc7, 0, 0.35, 12.7, g);
+    _flagPole(g, -25, 0, 12, 0x009246); _flagPole(g, 25, 0, 12, 0xffffff);
+    _tree(g, -28, 13.5, 0.95); _tree(g, 28, 13.5, 0.95);
     return g;
   },
 };
@@ -8835,14 +8874,15 @@ function sayrUpdate(dt) {
     const A_LAT = SAYR.mode === 'car' ? 13.0 : 12.0;          // yengilroq burilish, lekin tezlikda barqaror
     const YAW_CAP = SAYR.mode === 'car' ? 2.6 : 2.8;          // rad/s
     const vAbs = Math.abs(SAYR.vel);
-    const steerComfort = Math.atan(A_LAT * WB / Math.max(vAbs * vAbs, 9));
-    const steerEff = Math.min(STEER_GEO, steerComfort);
-    const steerTarget = turn * steerEff;
+    // Arcade-friendly steering: direct, predictable response. Bicycle model's v²
+    // comfort clamp made high-speed input feel like the car refused to turn.
+    const steerTarget = turn * STEER_GEO;
     const dSteer = steerTarget - SAYR.steer;
-    const steerRate = 5.6 - 1.8 * Math.min(1, vAbs / 40);     // klaviatura rulida tezroq, silliq javob
+    const steerRate = 7.0 - 1.0 * Math.min(1, vAbs / 45);
     SAYR.steer += Math.sign(dSteer) * Math.min(Math.abs(dSteer), steerRate * dt);
-    if (vAbs > 0.6) {
-      const yawRate = (SAYR.vel / WB) * Math.tan(SAYR.steer);
+    if (Math.abs(turn) > 0.015 && vAbs > 0.08) {
+      const speedFactor = 0.72 + 0.28 * Math.min(1, vAbs / 9);
+      const yawRate = turn * (SAYR.mode === 'car' ? 2.25 : 2.55) * speedFactor;
       SAYR.yaw += Math.sign(yawRate) * Math.min(Math.abs(yawRate), YAW_CAP) * dt;
     }
     const vx = Math.sin(SAYR.yaw) * SAYR.vel * dt;

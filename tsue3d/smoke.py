@@ -40,7 +40,7 @@ if not html:
     sys.exit(1)
 
 print('== 1) index.html asosiy ==')
-check('DIGITAL TWIN v0.32.2' in html, 'brand «DIGITAL TWIN v0.32.2»')
+check('DIGITAL TWIN v0.32.4' in html, 'brand «DIGITAL TWIN v0.32.4»')
 check('<title>KAMPUS · TDIU — Toshkent 3D digital twin</title>' in html, 'title')
 check('DIGITAL TWIN v0.15</span>' not in html and 'DIGITAL TWIN v0.14</span>' not in html and 'DIGITAL TWIN v0.7' not in html and 'DIGITAL TWIN v0.11' not in html and 'DIGITAL TWIN v0.12</span>' not in html and 'DIGITAL TWIN v0.13</span>' not in html, 'eski brand yoʻq')
 
@@ -121,7 +121,9 @@ check('buildCityLights' in html and 'otherRoadNear' in html, 'v0.28: chorrahasiz
 check('updateSnow' in html and 'SEASON' in html, 'v0.28: fasllar + qor')
 check('P_CROWN_MESH' in html and 'roofProps' in html, 'v0.28: tom detali (antenna/bak/vent)')
 check('SAYR.steer' in html, 'v0.28: velosiped ruli modeli')
-check('steerComfort' in html and 'YAW_CAP' in html, 'v0.29: rul — bicycle model (lateral g cheklangan)')
+check('speedFactor' in html and 'YAW_CAP' in html and 'steerComfort' not in html, 'v0.32.4: rul — tezlikka qaramay aniq va yengil javob')
+check('along <= step' in html and '_trackLYaw' in html, 'v0.32.4: shina izlari masofa bo‘yicha interpolatsiya')
+check('halfDiag' in html and '(lm.rx || 60) + halfDiag' in html, 'v0.32.4: landmark footprint bilan OSM takrorini yashirish')
 check('SNOW_LEVEL' in html, 'v0.29: qor to\'planadi (SNOW_LEVEL)')
 check('TOUR_LANDMARKS' in html and 'TOUR_N' in html and 'districtOf' in html, 'v0.29: sayyohat 71 stop (landmark + OSM)')
 check('tour-progress' in html, 'v0.29: sayyohat ingichka progress chiziq')
@@ -133,7 +135,7 @@ check('updateTracks' in html and 'TRACK_N' in html, 'v0.30: qorda izlar (TRACK r
 check('asphaltSnow' in html and 'ClampToEdgeWrapping' in html, 'v0.31: asfalt slush — qoraygan ho\'l qor + chetlarda qor')
 check('#efeeea' in html, 'v0.31: kampus binolari neytral (sariq palitra o\'chirildi)')
 check('0xfffdf7' in html, 'v0.31: quyosh deyarli neytral (sariq tus yo\'q)')
-check('DIGITAL TWIN v0.32.2' in html, 'v0.32.2: brand')
+check('DIGITAL TWIN v0.32.4' in html, 'v0.32.4: brand')
 check('POI_CUSTOM' in html and "'poi-0'" in html and "'poi-16'" in html, 'v0.32: har universitet/litsey ALOHIDA (17 custom bino)')
 check('keepTexture' in html and 'emissiveMap' in html, 'v0.32: fasad yozuvlari (keepTexture merge)')
 check('_signBand' in html, 'v0.32: fasad yozuvi (OSM nomli, canvas)')
@@ -220,7 +222,7 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/{path}', timeout=10) as r:
             return r.status, r.read()
     st, body = get('index.html')
-    check(st == 200 and b'DIGITAL TWIN v0.32.2' in body, 'index.html 200 + brand')
+    check(st == 200 and b'DIGITAL TWIN v0.32.4' in body, 'index.html 200 + brand')
     st, _ = get('data/roads.bin')
     check(st == 200, 'data/roads.bin 200')
     for k in dist['districts']:
@@ -240,7 +242,7 @@ sw_path = os.path.join(APP, 'sw.js')
 check(os.path.exists(sw_path), 'sw.js mavjud')
 if os.path.exists(sw_path):
     sw = open(sw_path, encoding='utf-8').read()
-    check('kampus-v0.32.2' in sw, 'sw.js: cache versiyasi v0.32.2')
+    check('kampus-v0.32.4' in sw, 'sw.js: cache versiyasi v0.32.4')
     check('/data/' in sw, 'sw.js: immutable data cache')
 for icon in ['assets/icon-192.png', 'assets/icon-512.png', 'assets/apple-touch-icon.png']:
     p = os.path.join(APP, icon)
