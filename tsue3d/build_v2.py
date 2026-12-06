@@ -107,6 +107,12 @@ print(f'lazy meta: {len(meta_json)/1024:.0f} KB | binolar jami {total} | roads p
 # --- kampus-app (Vercel) ----------------------------------------------------
 deploy = os.path.abspath(os.path.join(ROOT, '..', 'kampus-app'))
 if os.path.isdir(deploy):
+    # User-supplied motorcycle model, converted to GLB for the browser runtime.
+    moto_src = os.path.join(ROOT, 'assets', 'moto.glb')
+    if os.path.exists(moto_src):
+        assets_dir = os.path.join(deploy, 'assets')
+        os.makedirs(assets_dir, exist_ok=True)
+        shutil.copy2(moto_src, os.path.join(assets_dir, 'moto.glb'))
     data_dir = os.path.join(deploy, 'data')
     os.makedirs(data_dir, exist_ok=True)
     # eski d_*.bin / roads.bin ni tozalaymiz (o'chmaydigan begona fayllarni emas)

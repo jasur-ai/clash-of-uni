@@ -13532,6 +13532,43 @@ function buildCarMesh() {
 }
 
 function buildMotoMesh() {
+  const root = new THREE.Group();
+  root.name = 'userMotoModel';
+  root.userData.wheels = [];
+  root.userData.modelState = 'loading';
+  /* Tarmoq/model yuklanmasa sayr rejimi ishlashda qolishi uchun vaqtinchalik fallback. */
+  const fallback = buildMotoFallback();
+  fallback.name = 'motoFallback';
+  root.add(fallback);
+  if (!window.MOTO_MODEL_PROMISE) {
+    window.MOTO_MODEL_PROMISE = new Promise((resolve, reject) => {
+      if (!THREE.GLTFLoader) { reject(new Error('GLTFLoader mavjud emas')); return; }
+      new THREE.GLTFLoader().load('/assets/moto.glb', gltf => resolve(gltf.scene), undefined, reject);
+    });
+  }
+  window.MOTO_MODEL_PROMISE.then(source => {
+    const model = source.clone(true);
+    model.name = 'IZ49_Mesh';
+    const fit = new THREE.Group();
+    fit.name = 'motoModelFit';
+    fit.rotation.y = Math.PI / 2; // GLB oldinga +Z; o‘yin transporti oldinga +X.
+    fit.scale.setScalar(0.88);
+    fit.add(model);
+    fit.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(fit);
+    const center = bounds.getCenter(new THREE.Vector3());
+    fit.position.set(-center.x, -bounds.min.y, -center.z);
+    fallback.visible = false;
+    root.add(fit);
+    root.userData.modelState = 'loaded';
+  }).catch(error => {
+    root.userData.modelState = 'fallback';
+    console.warn('Moto modeli yuklanmadi; vaqtinchalik model ishlatiladi:', error.message);
+  });
+  return root;
+}
+
+function buildMotoFallback() {
   /* --- mototsikl: rama, bak, o'rindiq, vilka, g'ildiraklar --- */
   const g = new THREE.Group();
   const paint = new THREE.MeshPhongMaterial({ color: 0x1f5fa8, shininess: 130, specular: 0xffffff });
