@@ -225,6 +225,9 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
     check(st == 200 and b'DIGITAL TWIN v0.32.4' in body, 'index.html 200 + brand')
     st, _ = get('data/roads.bin')
     check(st == 200, 'data/roads.bin 200')
+    st, moto_body = get('assets/moto.glb')
+    check(st == 200 and moto_body[:4] == b'glTF' and len(moto_body) > 100_000,
+          'assets/moto.glb 200 + valid GLB')
     for k in dist['districts']:
         st, body = get(f'data/d_{k}.bin')
         check(st == 200 and len(body) == dist['districts'][k]['bytes'], f'data/d_{k}.bin 200 + size')
@@ -249,6 +252,14 @@ for icon in ['assets/icon-192.png', 'assets/icon-512.png', 'assets/apple-touch-i
     check(os.path.exists(p) and os.path.getsize(p) > 1000, f'{icon} mavjud (>1 KB)')
 
 print('== 5) vercel.json + api/ ==')
+moto_path = os.path.join(APP, 'assets', 'moto.glb')
+check(os.path.exists(moto_path) and os.path.getsize(moto_path) > 100_000, 'moto.glb exists and is non-empty')
+if os.path.exists(moto_path):
+    with open(moto_path, 'rb') as moto_file:
+        check(moto_file.read(4) == b'glTF', 'moto.glb has valid GLB signature')
+html_src = open(os.path.join(APP, 'index.html'), encoding='utf-8').read()
+check("'/assets/moto.glb'" in html_src and 'userMotoModel' in html_src,
+      'game loads supplied motorcycle GLB model')
 vj = json.load(open(os.path.join(APP, 'vercel.json'), encoding='utf-8'))
 hdrs = {h['source']: h['headers'] for h in vj.get('headers', [])}
 check('/data/(.*)' in hdrs and any(x['value'] == 'public, max-age=31536000, immutable' for x in hdrs['/data/(.*)']),
