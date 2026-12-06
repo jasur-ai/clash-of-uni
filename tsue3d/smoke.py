@@ -262,6 +262,7 @@ check("'/assets/moto.glb'" in html_src and 'userMotoModel' in html_src,
       'game loads supplied motorcycle GLB model')
 vj = json.load(open(os.path.join(APP, 'vercel.json'), encoding='utf-8'))
 hdrs = {h['source']: h['headers'] for h in vj.get('headers', [])}
+check(vj.get('outputDirectory') == '.', 'vercel.json: publish static files from project root')
 check('/data/(.*)' in hdrs and any(x['value'] == 'public, max-age=31536000, immutable' for x in hdrs['/data/(.*)']),
       'vercel.json: /data/(.*) → immutable cache')
 check('/index.html' in hdrs and any('must-revalidate' in x['value'] for x in hdrs['/index.html']),
