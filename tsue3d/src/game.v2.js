@@ -8256,6 +8256,16 @@ function buildCarMesh() {
   return g;
 }
 
+/* Haydovchi mototsiklning o‘z egari ustida: yon arava/yuk qismidan chetroqda. */
+const MOTO_RIDER_SEAT = { x: -0.18, y: 0, z: -0.34 };
+function placeMotoRider(moto, yaw) {
+  const { x, y, z } = MOTO_RIDER_SEAT;
+  SAYR.avatar.position.set(
+    moto.position.x + Math.cos(yaw) * x + Math.sin(yaw) * z,
+    moto.position.y + y,
+    moto.position.z - Math.sin(yaw) * x + Math.cos(yaw) * z
+  );
+}
 function buildMotoMesh() {
   const root = new THREE.Group();
   root.name = 'userMotoModel';
@@ -8268,7 +8278,44 @@ function buildMotoMesh() {
   if (!window.MOTO_MODEL_PROMISE) {
     window.MOTO_MODEL_PROMISE = new Promise((resolve, reject) => {
       if (!THREE.GLTFLoader) { reject(new Error('GLTFLoader mavjud emas')); return; }
-      new THREE.GLTFLoader().load('/assets/moto.glb', gltf => resolve(gltf.scene), undefined, reject);
+      new THREE.GLTFLoader().load('/assets/moto.glb', gltf => {
+        const textureLoader = new THREE.TextureLoader();
+        const materialMaps = {
+          LP_Body: 'body', LP_Cart: 'cart', LP_FChain: 'chain',
+          LP_SWhels: 'swheel', LP_Wheels: 'wheels',
+          LP_SWGlass: 'glass', LP_Glass: 'glass'
+        };
+        const channels = ['base', 'normal', 'rough', 'metal', 'ao'];
+        const loaded = {};
+        const loadTexture = (name, channel) => new Promise((res, rej) => {
+          textureLoader.load(`/assets/moto-textures/${name}-${channel}.webp`, tex => {
+            tex.flipY = false;
+            if (channel === 'base' && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+            tex.needsUpdate = true; res(tex);
+          }, undefined, rej);
+        });
+        Promise.all(Object.entries(materialMaps).flatMap(([part, name]) => channels
+          .filter(channel => name === 'glass' ? channel === 'normal' || channel === 'ao' : true)
+          .map(channel => loadTexture(name, channel).then(tex => { (loaded[part] ||= {})[channel] = tex; }))))
+          .then(() => {
+            gltf.scene.traverse(obj => {
+              const maps = loaded[obj.name];
+              if (!obj.isMesh || !maps) return;
+              if (obj.geometry.attributes.uv && !obj.geometry.attributes.uv2)
+                obj.geometry.setAttribute('uv2', obj.geometry.attributes.uv);
+              const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const mat of materials) {
+                if (maps.base) { mat.map = maps.base; if (mat.color) mat.color.set(0xffffff); }
+                if (maps.normal) mat.normalMap = maps.normal;
+                if (maps.rough) { mat.roughnessMap = maps.rough; mat.roughness = 1; }
+                if (maps.metal) { mat.metalnessMap = maps.metal; mat.metalness = 1; }
+                if (maps.ao) { mat.aoMap = maps.ao; mat.aoMapIntensity = 1; }
+                mat.needsUpdate = true;
+              }
+            });
+            resolve(gltf.scene);
+          }).catch(reject);
+      }, undefined, reject);
     });
   }
   window.MOTO_MODEL_PROMISE.then(source => {
@@ -8881,7 +8928,7 @@ function sayrUpdate(dt) {
     if (SAYR.mounted === SAYR.moto) {
       avatarAnim(dt, 'drive');
       sayrPoseSit(SAYR.avatar, 0.16);
-      SAYR.avatar.position.set(SAYR.moto.position.x, 0.22, SAYR.moto.position.z);
+      placeMotoRider(SAYR.moto, SAYR.yaw);
       SAYR.avatar.rotation.y = SAYR.yaw;
     } else {
       avatarAnim(dt, !moving ? 'idle' : (k.Shift ? 'sprint' : 'walk'));
@@ -8942,7 +8989,7 @@ function sayrUpdate(dt) {
       if (SAYR.mode === 'moto') {
         avatarAnim(dt, 'drive');
         sayrPoseSit(SAYR.avatar, 0.20 + Math.min(0.12, Math.abs(SAYR.vel) / 260));
-        SAYR.avatar.position.set(SAYR.pos.x, 0.22, SAYR.pos.z);
+        placeMotoRider(v, SAYR.yaw);
         SAYR.avatar.rotation.y = SAYR.yaw;
       }
     }

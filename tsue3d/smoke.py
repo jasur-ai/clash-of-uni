@@ -228,6 +228,10 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
     st, moto_body = get('assets/moto.glb')
     check(st == 200 and moto_body[:4] == b'glTF' and len(moto_body) > 100_000,
           'assets/moto.glb 200 + valid GLB')
+    for texture_name in sorted(os.listdir(os.path.join(ROOT, 'assets', 'moto-textures'))):
+        st, texture_body = get(f'assets/moto-textures/{texture_name}')
+        check(st == 200 and len(texture_body) > 1_000,
+              f'moto texture {texture_name} served')
     for k in dist['districts']:
         st, body = get(f'data/d_{k}.bin')
         check(st == 200 and len(body) == dist['districts'][k]['bytes'], f'data/d_{k}.bin 200 + size')
@@ -260,6 +264,10 @@ if os.path.exists(moto_path):
 html_src = open(os.path.join(APP, 'index.html'), encoding='utf-8').read()
 check("'/assets/moto.glb'" in html_src and 'userMotoModel' in html_src,
       'game loads supplied motorcycle GLB model')
+check('MOTO_RIDER_SEAT' in html_src and 'placeMotoRider(v, SAYR.yaw)' in html_src,
+      'motorcycle rider is placed at the driver saddle, not the sidecar')
+check('moto-textures/${name}-${channel}.webp' in html_src and 'mat.normalMap' in html_src and 'mat.metalnessMap' in html_src,
+      'game applies supplied motorcycle PBR maps')
 vj = json.load(open(os.path.join(APP, 'vercel.json'), encoding='utf-8'))
 hdrs = {h['source']: h['headers'] for h in vj.get('headers', [])}
 check(vj.get('outputDirectory') == '.', 'vercel.json: publish static files from project root')

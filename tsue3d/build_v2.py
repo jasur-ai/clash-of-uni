@@ -113,6 +113,16 @@ if os.path.isdir(deploy):
         assets_dir = os.path.join(deploy, 'assets')
         os.makedirs(assets_dir, exist_ok=True)
         shutil.copy2(moto_src, os.path.join(assets_dir, 'moto.glb'))
+        moto_tex_src = os.path.join(ROOT, 'assets', 'moto-textures')
+        moto_tex_dst = os.path.join(assets_dir, 'moto-textures')
+        if os.path.isdir(moto_tex_src):
+            os.makedirs(moto_tex_dst, exist_ok=True)
+            texture_names = set(os.listdir(moto_tex_src))
+            for stale_name in os.listdir(moto_tex_dst):
+                if stale_name not in texture_names and os.path.isfile(os.path.join(moto_tex_dst, stale_name)):
+                    os.remove(os.path.join(moto_tex_dst, stale_name))
+            for texture_name in sorted(texture_names):
+                shutil.copy2(os.path.join(moto_tex_src, texture_name), os.path.join(moto_tex_dst, texture_name))
     data_dir = os.path.join(deploy, 'data')
     os.makedirs(data_dir, exist_ok=True)
     # eski d_*.bin / roads.bin ni tozalaymiz (o'chmaydigan begona fayllarni emas)
