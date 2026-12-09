@@ -5791,7 +5791,7 @@ function applySeasonTints() {
     if (MAT && MAT.path) MAT.path.color.setHex(0xa8abac);
     if (typeof roofMaterial !== 'undefined') roofMaterial.color.setHex(0xffffff);
     if (typeof cityRoofMat !== 'undefined') cityRoofMat.color.setHex(0xffffff);
-    if (window.EXTRA_TREE_SET && window.EXTRA_TREE_SET.meshes) {
+    if (window.EXTRA_TREE_SET && window.EXTRA_TREE_SET.meshes && !window.EXTRA_TREE_SET.supplied) {
       const m = window.EXTRA_TREE_SET.meshes;
       if (m[1]) m[1].material.color.setHex(0xa5762e);
       if (m[2]) m[2].material.color.setHex(0x8f5f24);
@@ -5856,7 +5856,7 @@ function applySeasonTints() {
   }
   if (typeof cityRoofMat !== 'undefined') cityRoofMat.color.setHex(0xffffff);
   /* daraxt tojlari — qishda sarg'ish-kulrang (yalang'och daraxt ta'siri); qorda oqish tus oladi */
-  if (window.EXTRA_TREE_SET && window.EXTRA_TREE_SET.meshes) {
+  if (window.EXTRA_TREE_SET && window.EXTRA_TREE_SET.meshes && !window.EXTRA_TREE_SET.supplied) {
     const m = window.EXTRA_TREE_SET.meshes;
     if (m[1]) m[1].material.color.copy(mix(0x3e7443, 0x6f6046));
     if (m[2]) m[2].material.color.copy(mix(0x527f3f, 0x5d5142));
@@ -8186,6 +8186,8 @@ async function buildDistrictRoads() {
   if (window.refitFurnitureNearRoads) window.refitFurnitureNearRoads();
   buildCityLights(roadList);
 }
+// Erta deklaratsiya: async yo'l yuklanishi bino indeksidan oldin yakunlanishi mumkin.
+const BUILD_BOX = []; // [minX, minZ, maxX, maxZ, pts]
 buildDistrictRoads();
 
 /* ---------------------------------------------------------------- Shahar ekstralari: bogʻlar, daraxtlar, landmarklar */
@@ -8204,30 +8206,55 @@ if (EXTRA && Array.isArray(EXTRA.parks)) {
   }
 }
 
-/* protsedural tumanlardagi daraxtlar (instanced) — v0.22:
-   tuman yo'llari (roads.bin) asenkron yuklanadi, shuning uchun daraxtlar
-   avval chiziladi, keyin window.refitFurnitureNearRoads() chaqirilganda
-   yo'l ustida qolganlari nol-masshtab bilan yashiriladi. */
-const EXTRA_TREE_SET = { meshes: null, data: null };
+/* Drive'dan berilgan VF daraxti: geometriya va materiallar o'zgartirilmaydi.
+   Model yuklanmasa sahna crash qilmaydi; boshqa protsedural daraxt bilan almashtirilmaydi. */
+const EXTRA_TREE_SET = { meshes: null, data: null, supplied: true };
 window.EXTRA_TREE_SET = EXTRA_TREE_SET;
-if (EXTRA && Array.isArray(EXTRA.trees) && EXTRA.trees.length) {
-  const T = EXTRA.trees;
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.52, 3.6, 5), new THREE.MeshLambertMaterial({ color: 0x4a3826 }), T.length);
-  const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.9, 0), new THREE.MeshLambertMaterial({ color: 0x3e7443 }), T.length);
-  const crown2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.0, 0), new THREE.MeshLambertMaterial({ color: 0x527f3f }), T.length);
-  const d = new THREE.Object3D();
-  for (let i = 0; i < T.length; i++) {
-    const [x, z, s] = T[i];
-    d.rotation.set(0, (i * 2.399) % 6.283, 0);
-    d.scale.setScalar(s);
-    d.position.set(x, 1.8 * s, z); d.updateMatrix(); trunk.setMatrixAt(i, d.matrix);
-    d.position.set(x, 4.3 * s, z); d.updateMatrix(); crown.setMatrixAt(i, d.matrix);
-    d.position.set(x + 0.8 * s, 5.6 * s, z + 0.4 * s); d.updateMatrix(); crown2.setMatrixAt(i, d.matrix);
-  }
-  trunk.instanceMatrix.needsUpdate = crown.instanceMatrix.needsUpdate = crown2.instanceMatrix.needsUpdate = true;
-  world.add(trunk, crown, crown2);
-  EXTRA_TREE_SET.meshes = [trunk, crown, crown2];
-  EXTRA_TREE_SET.data = T.map(p => [p[0], p[1]]);
+if (EXTRA && Array.isArray(EXTRA.trees) && EXTRA.trees.length && THREE.GLTFLoader && typeof Request !== 'undefined') {
+  new THREE.GLTFLoader().load('/assets/tree-vf.glb', gltf => {
+    try {
+      const treeModel = gltf.scene;
+      const source = treeModel.getObjectByName('VF_Tree3');
+      if (!source) throw new Error('VF_Tree3 mesh GLB ichida topilmadi');
+      treeModel.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(source);
+      const size = new THREE.Vector3(); bounds.getSize(size);
+      if (!(size.y > 0)) throw new Error('VF daraxt balandligi aniqlanmadi');
+      const targetHeight = 7.0;
+      const unitScale = targetHeight / size.y;
+      const normalize = new THREE.Matrix4().makeScale(unitScale, unitScale, unitScale);
+      normalize.premultiply(new THREE.Matrix4().makeTranslation(0, -bounds.min.y * unitScale, 0));
+      const T = EXTRA.trees, instanced = [];
+      source.traverse(node => {
+        if (!node.isMesh || !node.geometry || !node.material) return;
+        const geo = node.geometry.clone();
+        geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(normalize, node.matrixWorld));
+        const im = new THREE.InstancedMesh(geo, node.material, T.length);
+        im.name = 'suppliedVFTree';
+        const d = new THREE.Object3D();
+        for (let i = 0; i < T.length; i++) {
+          const [x, z, s] = T[i];
+          d.position.set(x, 0, z);
+          d.rotation.set(0, (i * 2.399) % 6.283, 0);
+          d.scale.setScalar(s);
+          d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+        }
+        im.instanceMatrix.needsUpdate = true;
+        world.add(im); instanced.push(im);
+      });
+      if (!instanced.length) throw new Error('VF daraxt mesh geometriyasi topilmadi');
+      EXTRA_TREE_SET.meshes = instanced;
+      EXTRA_TREE_SET.data = T.map(p => [p[0], p[1]]);
+      if (window.ALL_CITY_ROADS && window.ALL_CITY_ROADS.length && window.refitFurnitureNearRoads) window.refitFurnitureNearRoads();
+      window.VF_TREE_READY = true;
+    } catch (err) {
+      window.VF_TREE_FAIL = String(err && err.message || err);
+      console.error('VF daraxt modeli qo\'shilmadi:', window.VF_TREE_FAIL);
+    }
+  }, undefined, err => {
+    window.VF_TREE_FAIL = String(err && err.message || err);
+    console.error('VF daraxt GLB yuklanmadi:', window.VF_TREE_FAIL);
+  });
 }
 
 /* landmark modellari */
@@ -10560,7 +10587,6 @@ function treeNearRoad(x, z, pad) {
   }
   return false;
 }
-const BUILD_BOX = [];      // [minX, minZ, maxX, maxZ, pts]
 for (const b of ALL_B) {
   if (!b.pts || !b.pts.length) continue;
   let mnX = 1e9, mxX = -1e9, mnZ = 1e9, mxZ = -1e9;
