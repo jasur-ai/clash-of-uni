@@ -113,6 +113,9 @@ if os.path.isdir(deploy):
         assets_dir = os.path.join(deploy, 'assets')
         os.makedirs(assets_dir, exist_ok=True)
         shutil.copy2(moto_src, os.path.join(assets_dir, 'moto.glb'))
+        avatar_src = os.path.join(ROOT, 'assets', 'avatar.glb')
+        if os.path.exists(avatar_src):
+            shutil.copy2(avatar_src, os.path.join(assets_dir, 'avatar.glb'))
         tree_src = os.path.join(ROOT, 'assets', 'tree-vf.glb')
         if os.path.exists(tree_src):
             shutil.copy2(tree_src, os.path.join(assets_dir, 'tree-vf.glb'))
