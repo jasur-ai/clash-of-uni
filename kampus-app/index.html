@@ -8210,7 +8210,7 @@ if (EXTRA && Array.isArray(EXTRA.parks)) {
    Model yuklanmasa sahna crash qilmaydi; boshqa protsedural daraxt bilan almashtirilmaydi. */
 const EXTRA_TREE_SET = { meshes: null, data: null, supplied: true };
 window.EXTRA_TREE_SET = EXTRA_TREE_SET;
-if (EXTRA && Array.isArray(EXTRA.trees) && EXTRA.trees.length && THREE.GLTFLoader && typeof Request !== 'undefined') {
+if (THREE.GLTFLoader && typeof Request !== 'undefined') {
   new THREE.GLTFLoader().load('/assets/tree-vf.glb', gltf => {
     try {
       const treeModel = gltf.scene;
@@ -8224,7 +8224,10 @@ if (EXTRA && Array.isArray(EXTRA.trees) && EXTRA.trees.length && THREE.GLTFLoade
       const unitScale = targetHeight / size.y;
       const normalize = new THREE.Matrix4().makeScale(unitScale, unitScale, unitScale);
       normalize.premultiply(new THREE.Matrix4().makeTranslation(0, -bounds.min.y * unitScale, 0));
-      const T = EXTRA.trees, instanced = [];
+      const T = (EXTRA && Array.isArray(EXTRA.trees) && EXTRA.trees.length)
+        ? EXTRA.trees : (Array.isArray(window.TREES) ? window.TREES : []);
+      if (!T.length) throw new Error('Daraxt joylashuvlari topilmadi');
+      const instanced = [];
       source.traverse(node => {
         if (!node.isMesh || !node.geometry || !node.material) return;
         const geo = node.geometry.clone();
@@ -10837,6 +10840,8 @@ function edgeDist(x, z, pts) {           // poligon chetigacha eng qisqa masofa
     }
   }
   trunk.frustumCulled = crown.frustumCulled = false;
+  // The supplied VF model is the only tree visual; do not show the legacy low-poly forest.
+  trunk.visible = crown.visible = false;
   scene.add(trunk, crown);
   writeInstances(data);
   /* tuman binolari keyinroq (lazy) yuklanadi — ular ustidagi daraxtlarni olib tashlaymiz */
@@ -13145,6 +13150,23 @@ function avatarAnim(dt, state) {
   if (!AV.ready) return false;
   avatarSetClip(state);
   AV.mixer.update(dt);
+  if (state === 'drive' && AV.rig) {
+    // Apply a seated/riding pose after the source animation has updated the skeleton.
+    const pose = (name, x, y, z) => {
+      const b = AV.rig[name];
+      if (!b) return;
+      b.quaternion.copy(b.userData.avatarBaseQ);
+      b.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)));
+    };
+    pose('mixamorig:LeftUpLeg', -0.95, 0, -0.12);
+    pose('mixamorig:RightUpLeg', -0.95, 0, 0.12);
+    pose('mixamorig:LeftLeg', 1.45, 0, 0);
+    pose('mixamorig:RightLeg', 1.45, 0, 0);
+    pose('mixamorig:LeftArm', 0, 0, -0.58);
+    pose('mixamorig:RightArm', 0, 0, 0.58);
+    pose('mixamorig:LeftForeArm', -0.85, 0, 0);
+    pose('mixamorig:RightForeArm', -0.85, 0, 0);
+  }
   if (AV.ground) { AV.ground = false; avatarGround(); }
   return true;
 }
@@ -13173,6 +13195,12 @@ function loadAvatarGLB(group) {
     group.add(root);
     AV.root = root;
     AV.mixer = new THREE.AnimationMixer(root);
+    AV.rig = {};
+    root.traverse(o => {
+      if (!o.isBone) return;
+      o.userData.avatarBaseQ = o.quaternion.clone();
+      AV.rig[o.name] = o;
+    });
     for (const c of g.animations) AV.actions[c.name] = AV.mixer.clipAction(c);
     // Source GLB provides t_pose and walking; map these source clips to game states.
     // The source's t_pose clip is literally arms-out; use a near-still walking pose for idle instead.
@@ -13182,7 +13210,11 @@ function loadAvatarGLB(group) {
     AV.actions.walk = AV.actions.walking;
     AV.actions.sprint = AV.actions.walking;
     AV.actions.sit = AV.actions.t_pose || AV.actions['t_pose.002'];
-    AV.actions.drive = AV.actions.t_pose || AV.actions['t_pose.002'];
+    // A motorcycle rider should not use the standing T-pose. Reuse the source walk cycle and
+    // add a seated skeletal pose procedurally while mounted (see avatarAnim).
+    AV.actions.drive = AV.actions.walking
+      ? AV.mixer.clipAction(AV.actions.walking.getClip().clone()) : null;
+    if (AV.actions.drive) AV.actions.drive.setEffectiveTimeScale(0.01);
     for (const k2 of ['walk', 'sprint', 'sit', 'drive', 'idle']) if (AV.actions[k2]) AV.actions[k2].setLoop(THREE.LoopRepeat, Infinity);
     avatarMeasureClips(['idle', 'walk', 'sprint', 'sit', 'drive']);
     AV.ready = true;
