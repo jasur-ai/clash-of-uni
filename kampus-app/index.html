@@ -5289,8 +5289,8 @@ THREE.GLTFLoader = GLTFLoader;
    • v0.16–v0.20 (autor tomonida, repoga port qilinmadi): zoomAt kursor-zoom, min-qavat (kampus 3/tuman 2),
      kichik ko'chalar (LANES) + avtoturargohlar, yer rangi 0x8f9278, HUD mobil qatlam (v0.20), joystik fiks,
      tun yoritish, 5 fasad uslubi, daraxtlar 805, Sayr zoomi, o'rta yoshli figura
-   • v0.22: Kenney "Blocky Characters" Character K (ko'zoynak, mo'ylov, 1.80 m) assets/avatar.glb (131 KB,
-     CC0) — idle/walk/sprint/sit/drive; 256 px fasad teksturasi; derazalar tunda yonadi
+   • Avatar: Drive'dagi russian-girl-west-animated manba modeli (original mesh/material/texture,
+     skeleton va t_pose/walking animatsiyalar GLB ichida); 256 px fasad teksturasi; derazalar tunda yonadi
      (~58 %, emissive glow maskalari); blob-soya avatar/transport ostida; real-vaqt soyasi o'chiq (siluet ishlatiladi);
      __DN_HOLD debug bayrog'i; HUD telefon qatlam (4 tugma, ajratilgan)
    • Finance kampusida ham ichki ko'rinish (foydalanuvchi qarori, v0.7.2 porta)
@@ -13080,54 +13080,10 @@ function sayrMesh(geo, mat, x, y, z) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m;
 }
 /* --- yumshoq qirrali "roblox" blok: Lp superellipsoid --- */
-function roundBoxGeo(w, h, d, round) {
-  const p = Math.max(2.2, Math.min(9, round === undefined ? 3.4 : round));
-  const geo = new THREE.SphereGeometry(1, 20, 14);
-  const pos = geo.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i).normalize();
-    const den = Math.pow(Math.abs(v.x), p) + Math.pow(Math.abs(v.y), p) + Math.pow(Math.abs(v.z), p);
-    const k = den > 0 ? Math.pow(den, -1 / p) : 1;
-    pos.setXYZ(i, v.x * k * w / 2, v.y * k * h / 2, v.z * k * d / 2);
-  }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/* yuz yamog'i — bosh yuzasiga yopishib turadi (superellipsoid bo'ylab) */
-function facePatchGeo(w, h, d, round, nu, nv) {
-  const p = Math.max(2.2, Math.min(9, round || 3));
-  const NX = nu || 10, NY = nv || 8;
-  const pos = [], uv = [], idx = [];
-  for (let j = 0; j <= NY; j++) {
-    const vy = (j / NY) * 2 - 1;
-    for (let i = 0; i <= NX; i++) {
-      const vx = (i / NX) * 2 - 1;
-      const ax = Math.abs(vx), ay = Math.abs(vy);
-      const rem = Math.max(0, 1 - Math.pow(ax, p) - Math.pow(ay, p));
-      const vz = Math.pow(rem, 1 / p) * 1.012;
-      pos.push(vx * w / 2, vy * h / 2, vz * d / 2);
-      uv.push(i / NX, j / NY);
-    }
-  }
-  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-    const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, dd = c + 1;
-    idx.push(a, b, dd, a, dd, c);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
-}
-
 /* ================================================================
-   v0.20 — AVATAR: web'dan yuklangan tayyor GLB model
-   Manba: Kenney "Blocky Characters" (CC0 1.0, 18 personaj, 27 animatsiya).
-   Fayl: assets/avatar.glb (126 KB) — tashqi tekstura GLB ichiga singdirilgan.
+   AVATAR: foydalanuvchi bergan rus qizining original GLB modeli
+   Manba: Drive russian-girl-west-animated.blend, Blender WASM orqali GLB eksport.
+   Fayl: assets/avatar.glb — manba mesh, material, tekstura va animatsiyalar saqlangan.
    Animatsiyalar: idle / walk / sprint / sit / drive
    ================================================================ */
 const AVATAR_URL = window.AVATAR_DATA_URI || 'assets/avatar.glb';   // inline build'da base64
@@ -13195,9 +13151,7 @@ function loadAvatarGLB(group) {
     const root = g.scene;
     root.traverse(o => {
       if (!o.isMesh) return;
-      const tex = o.material && o.material.map;
-      /* unlit -> Lambert: kun/tun yorug'ligi modelga ham ta'sir qilsin */
-      o.material = new THREE.MeshLambertMaterial({ map: tex || null, color: tex ? 0xffffff : 0xcfcfcf });
+      /* GLB materiallari/texturalarini o'zgartirmaymiz — source ko'rinishi saqlanadi. */
       o.castShadow = false; o.receiveShadow = false;
       o.frustumCulled = false;
     });
@@ -13216,7 +13170,13 @@ function loadAvatarGLB(group) {
     AV.root = root;
     AV.mixer = new THREE.AnimationMixer(root);
     for (const c of g.animations) AV.actions[c.name] = AV.mixer.clipAction(c);
-    for (const k2 of ['walk', 'sprint', 'sit', 'drive']) if (AV.actions[k2]) AV.actions[k2].setLoop(THREE.LoopRepeat, Infinity);
+    // Source GLB provides t_pose and walking; map these source clips to game states.
+    AV.actions.idle = AV.actions.t_pose || AV.actions['t_pose.002'];
+    AV.actions.walk = AV.actions.walking;
+    AV.actions.sprint = AV.actions.walking;
+    AV.actions.sit = AV.actions.t_pose || AV.actions['t_pose.002'];
+    AV.actions.drive = AV.actions.t_pose || AV.actions['t_pose.002'];
+    for (const k2 of ['walk', 'sprint', 'sit', 'drive', 'idle']) if (AV.actions[k2]) AV.actions[k2].setLoop(THREE.LoopRepeat, Infinity);
     avatarMeasureClips(['idle', 'walk', 'sprint', 'sit', 'drive']);
     AV.ready = true;
     window.AVATAR_READY = Object.keys(AV.actions);
@@ -13226,119 +13186,9 @@ function loadAvatarGLB(group) {
 }
 
 function buildPerson() {
-  /* v0.17 — "LEGO/Roblox" uslubidagi toza, blokli personaj (1,84 m).
-     Bo'g'inlar saqlanadi (hips/chest/head/arms/elbows/thighs/knees) —
-     sayrPose() animatsiyasi o'zgarishsiz ishlaydi. */
+  // Faqat foydalanuvchi bergan GLB; procedural/Roblox ko'rinishidagi fallback yo'q.
   const g = new THREE.Group();
-  const P = (c, sh, sp) => new THREE.MeshPhongMaterial({ color: c, shininess: sh === undefined ? 24 : sh,
-    specular: sp === undefined ? 0x2a2a2a : sp });
-  const skin  = P(0xd9a679, 18, 0x3a2418);
-  const shirt = P(0x2b6fa8, 34, 0x28455c);
-  const shirt2= P(0x235c8c, 30, 0x203a4e);
-  const pants = P(0x2a3440, 22, 0x161d24);
-  const shoe  = P(0x15191e, 60, 0x6a6a6a);      // yaltiroq krossovka
-  const sole  = P(0xe8eaec, 40, 0x888888);
-  const hair  = P(0x1c1410, 40, 0x3a2a1c);
-  const belt  = P(0x191d22, 30, 0x333333);
-  const pack  = P(0x394a5a, 20, 0x222222);      // ryukzak
-
-  /* yumshoq qirralar: har bir bo'lak Lp-superellipsoid (roblox uslubi) */
-  const box = (w, h, d, m, x, y, z, parent, rd) => {
-    const o = new THREE.Mesh(roundBoxGeo(w, h, d, rd === undefined ? 3.4 : rd), m);
-    o.position.set(x || 0, y || 0, z || 0); parent.add(o); return o;
-  };
-
-  /* --- tos --- */
-  const hips = new THREE.Group(); hips.position.y = 0.955; g.add(hips);
-  box(0.365, 0.235, 0.245, pants, 0, -0.04, 0, hips, 4.2);
-  box(0.37, 0.06, 0.25, belt, 0, 0.075, 0, hips, 4.6);
-
-  /* --- tana --- */
-  const chest = new THREE.Group(); chest.position.y = 0.085; hips.add(chest);
-  box(0.40, 0.50, 0.245, shirt, 0, 0.26, 0, chest, 4.8);          // ko'krak
-  box(0.395, 0.085, 0.243, shirt2, 0, 0.505, 0, chest, 4.4);          // yelka
-  box(0.155, 0.28, 0.014, shirt2, 0, 0.27, 0.125, chest, 6.0);       // ko'krak cho'ntagi
-  box(0.125, 0.11, 0.125, skin, 0, 0.59, 0, chest, 2.8);          // bo'yin
-  /* ryukzak */
-  box(0.30, 0.35, 0.15, pack, 0, 0.30, -0.185, chest, 4.0);
-  box(0.055, 0.30, 0.022, pack, -0.14, 0.32, 0.128, chest, 5.0);
-  box(0.055, 0.30, 0.022, pack, 0.14, 0.32, 0.128, chest, 5.0);
-
-  /* --- bosh + yuz --- */
-  const head = new THREE.Group(); head.position.y = 0.635; chest.add(head);
-  box(0.285, 0.315, 0.255, skin, 0, 0.15, 0, head, 3.0);
-  {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.30), hair);
-    cap.scale.set(0.300, 0.330, 0.272); cap.position.set(0, 0.238, -0.004); head.add(cap);
-    /* orqa tomon (ensa) — faqat orqada ko'rinadi */
-    const back = new THREE.Mesh(roundBoxGeo(0.29, 0.20, 0.13, 3.4), hair);
-    back.position.set(0, 0.145, -0.088); head.add(back);
-    const fringe = new THREE.Mesh(roundBoxGeo(0.30, 0.075, 0.16, 3.6), hair);
-    fringe.position.set(0, 0.288, 0.055); fringe.rotation.x = 0.12; head.add(fringe);
-  }         // soch
-  box(0.285, 0.11, 0.035, hair, 0, 0.245, -0.128, head, 4.0);      // ensa
-  for (const sx of [-1, 1]) box(0.04, 0.10, 0.065, skin, sx * 0.148, 0.145, 0, head, 2.6);  // quloq
-  /* yuz teksturasi (ko'z, qosh, og'iz) */
-  const fc = document.createElement('canvas'); fc.width = 256; fc.height = 256;
-  const cx2 = fc.getContext('2d');
-  cx2.fillStyle = '#d9a679'; cx2.fillRect(0, 0, 256, 256);
-  /* yonoq/shadow */
-  const gr = cx2.createRadialGradient(128, 150, 30, 128, 150, 150);
-  gr.addColorStop(0, 'rgba(255,225,200,0.35)'); gr.addColorStop(1, 'rgba(120,80,55,0.18)');
-  cx2.fillStyle = gr; cx2.fillRect(0, 0, 256, 256);
-  /* ko'zlar */
-  for (const ex of [86, 170]) {
-    cx2.fillStyle = '#fbfcfd'; cx2.beginPath(); cx2.ellipse(ex, 108, 26, 15, 0, 0, 6.283); cx2.fill();
-    cx2.fillStyle = '#3a2a1e'; cx2.beginPath(); cx2.arc(ex, 109, 10, 0, 6.283); cx2.fill();
-    cx2.fillStyle = '#0d0f12'; cx2.beginPath(); cx2.arc(ex, 109, 5.2, 0, 6.283); cx2.fill();
-    cx2.fillStyle = 'rgba(255,255,255,0.85)'; cx2.beginPath(); cx2.arc(ex - 3, 105, 2.6, 0, 6.283); cx2.fill();
-    cx2.strokeStyle = 'rgba(90,60,40,0.55)'; cx2.lineWidth = 2.5;
-    cx2.beginPath(); cx2.ellipse(ex, 108, 26, 15, 0, 0.15, Math.PI - 0.15); cx2.stroke();
-  }
-  /* qoshlar */
-  cx2.fillStyle = '#2b1d14';
-  cx2.beginPath(); cx2.roundRect ? cx2.roundRect(58, 78, 58, 9, 5) : cx2.rect(58, 78, 58, 9); cx2.fill();
-  cx2.beginPath(); cx2.roundRect ? cx2.roundRect(140, 78, 58, 9, 5) : cx2.rect(140, 78, 58, 9); cx2.fill();
-  /* burun */
-  cx2.fillStyle = 'rgba(150,95,70,0.45)';
-  cx2.beginPath(); cx2.ellipse(128, 158, 13, 20, 0, 0, 6.283); cx2.fill();
-  cx2.fillStyle = 'rgba(255,235,215,0.35)';
-  cx2.beginPath(); cx2.ellipse(128, 150, 8, 14, 0, 0, 6.283); cx2.fill();
-  /* og'iz + tabassum */
-  cx2.strokeStyle = '#8c4a3c'; cx2.lineWidth = 6; cx2.lineCap = 'round';
-  cx2.beginPath(); cx2.moveTo(104, 196); cx2.quadraticCurveTo(128, 212, 152, 196); cx2.stroke();
-  cx2.fillStyle = 'rgba(255,255,255,0.9)';
-  cx2.fillRect(112, 194, 32, 4);
-  const ftex = new THREE.CanvasTexture(fc); ftex.colorSpace = THREE.SRGBColorSpace;
-  const face = new THREE.Mesh(facePatchGeo(0.255, 0.235, 0.255, 3.0, 12, 10),
-    new THREE.MeshPhongMaterial({ map: ftex, shininess: 6 }));
-  face.position.set(0, 0.158, 0); head.add(face);
-
-  /* --- qo'llar: yelka -> tirsak --- */
-  const arms = [], elbows = [];
-  for (const sgn of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(sgn * 0.262, 0.487, 0); chest.add(sh);
-    box(0.145, 0.30, 0.152, shirt, 0, -0.145, 0, sh, 3.0);
-    const el = new THREE.Group(); el.position.y = -0.295; sh.add(el);
-    box(0.122, 0.27, 0.132, skin, 0, -0.135, 0, el, 2.7);
-    box(0.105, 0.13, 0.13, skin, 0, -0.312, 0, el, 2.3);            // qo'l
-    arms.push(sh); elbows.push(el);
-  }
-
-  /* --- oyoqlar: son -> tizza --- */
-  const thighs = [], knees = [];
-  for (const sgn of [-1, 1]) {
-    const th = new THREE.Group(); th.position.set(sgn * 0.105, -0.02, 0); hips.add(th);
-    box(0.195, 0.44, 0.205, pants, 0, -0.22, 0, th, 3.0);
-    const kn = new THREE.Group(); kn.position.y = -0.44; th.add(kn);
-    box(0.175, 0.40, 0.19, pants, 0, -0.20, 0, kn, 2.9);
-    box(0.165, 0.085, 0.31, shoe, 0, -0.425, 0.05, kn, 3.0);      // krossovka
-    box(0.17, 0.035, 0.32, sole, 0, -0.468, 0.05, kn, 4.0);        // taglik
-    thighs.push(th); knees.push(kn);
-  }
-
-  g.userData = { hips, chest, head, arms, elbows, thighs, knees, height: 1.84 };
-  loadAvatarGLB(g);                 // v0.20 — tayyor GLB model (animatsiyalar bilan)
+  loadAvatarGLB(g);
   return g;
 }
 

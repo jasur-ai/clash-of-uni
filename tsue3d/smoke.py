@@ -101,7 +101,24 @@ check(html.count("detail === true") >= 2 or html.count("'classic', true)") + htm
 check(html.count('GROUND_SHADOWS') >= 1, 'GROUND_SHADOWS (v0.15 kontakt-soya) mavjud')
 check(html.count('pedLamps') >= 1, 'pedLamps (v0.15 piyoda chiroqlari) mavjud')
 check(html.count('laneArrows') >= 1, 'laneArrows (v0.15 yoʻlakay strelkalar) mavjud')
-check(os.path.exists('kampus-app/assets/avatar.glb'), 'assets/avatar.glb mavjud (131 KB CC0)')
+avatar_path = os.path.join(APP, 'assets', 'avatar.glb')
+check(os.path.exists(avatar_path) and os.path.getsize(avatar_path) > 1_000_000,
+      'assets/avatar.glb mavjud (Drive qahramoni, toʻliq hajm)')
+if os.path.exists(avatar_path):
+    with open(avatar_path, 'rb') as avatar_file:
+        avatar_data = avatar_file.read()
+    check(avatar_data[:4] == b'glTF', 'avatar.glb valid GLB signature')
+    if avatar_data[:4] == b'glTF':
+        json_len = struct.unpack_from('<I', avatar_data, 12)[0]
+        avatar_json = json.loads(avatar_data[20:20 + json_len])
+        mesh_names = {mesh.get('name') for mesh in avatar_json.get('meshes', [])}
+        animation_names = {animation.get('name') for animation in avatar_json.get('animations', [])}
+        check({'body', 'top', 'bottom', 'hair', 'head'}.issubset(mesh_names),
+              'avatar GLB contains supplied human meshes')
+        check('walking' in animation_names and any(name.startswith('t_pose') for name in animation_names),
+              'avatar GLB contains source walk and idle animations')
+        check(len(avatar_json.get('skins', [])) > 0 and len(avatar_json.get('images', [])) > 0,
+              'avatar GLB includes skeleton and embedded textures')
 check(os.path.exists('tsue3d/vendor/GLTFLoader.js'), 'GLTFLoader vendor mavjud')
 check('data-v="sayr"' in html, 'nav: Sayr tugmasi')
 check('sayrJoy' in html, 'sayr: joystik DOM')
@@ -275,6 +292,10 @@ check("'/assets/tree-vf.glb'" in html_src and 'getObjectByName(\'VF_Tree3\')' in
       'game uses supplied VF tree GLB, without procedural tree fallback')
 check('new THREE.IcosahedronGeometry(2.9, 0)' not in html_src and 'new THREE.CylinderGeometry(0.34, 0.52, 3.6, 5)' not in html_src,
       'previous generated low-poly trees are removed')
+check('function buildPerson() {' in html_src and '// Faqat foydalanuvchi bergan GLB' in html_src,
+      'avatar uses only supplied GLB; no block-character fallback')
+check('roundBoxGeo' not in html_src and 'facePatchGeo' not in html_src,
+      'procedural Roblox-like body geometry removed')
 vj = json.load(open(os.path.join(APP, 'vercel.json'), encoding='utf-8'))
 hdrs = {h['source']: h['headers'] for h in vj.get('headers', [])}
 check(vj.get('outputDirectory') == '.', 'vercel.json: publish static files from project root')
