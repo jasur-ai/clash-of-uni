@@ -7811,7 +7811,7 @@ function sayrMesh(geo, mat, x, y, z) {
    Fayl: assets/avatar.glb — manba mesh, material, tekstura va animatsiyalar saqlangan.
    Animatsiyalar: idle / walk / sprint / sit / drive
    ================================================================ */
-const AVATAR_URL = window.AVATAR_DATA_URI || 'assets/avatar.glb';   // inline build'da base64
+const AVATAR_URL = window.AVATAR_DATA_URI || '/assets/avatar-russian.glb'; // unique URL busts stale avatar cache on already-installed service workers
 const AV = { ready: false, mixer: null, actions: {}, cur: '', url: AVATAR_URL, root: null, ground: false, yOff: {} };
 
 /* har bir klip uchun oyoq yerga tegadigan siljishni oldindan o'lchash */
