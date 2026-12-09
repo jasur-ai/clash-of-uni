@@ -248,6 +248,9 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
     st, tree_body = get('assets/tree-vf.glb')
     check(st == 200 and tree_body[:4] == b'glTF' and len(tree_body) > 100_000,
           'assets/tree-vf.glb 200 + valid GLB')
+    st, avatar_new_body = get('assets/avatar-russian.glb')
+    check(st == 200 and avatar_new_body[:4] == b'glTF' and len(avatar_new_body) > 1_000_000,
+          'assets/avatar-russian.glb served with fresh cache key')
     for texture_name in sorted(os.listdir(os.path.join(ROOT, 'assets', 'moto-textures'))):
         st, texture_body = get(f'assets/moto-textures/{texture_name}')
         check(st == 200 and len(texture_body) > 1_000,
@@ -292,6 +295,8 @@ check("'/assets/tree-vf.glb'" in html_src and 'getObjectByName(\'VF_Tree3\')' in
       'game uses supplied VF tree GLB, without procedural tree fallback')
 check('new THREE.IcosahedronGeometry(2.9, 0)' not in html_src and 'new THREE.CylinderGeometry(0.34, 0.52, 3.6, 5)' not in html_src,
       'previous generated low-poly trees are removed')
+check("window.AVATAR_DATA_URI || '/assets/avatar-russian.glb'" in html_src,
+      'site loads new versioned human GLB URL to bypass stale service-worker cache')
 check('function buildPerson() {' in html_src and '// Faqat foydalanuvchi bergan GLB' in html_src,
       'avatar uses only supplied GLB; no block-character fallback')
 check('roundBoxGeo' not in html_src and 'facePatchGeo' not in html_src,

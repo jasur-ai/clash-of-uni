@@ -116,6 +116,8 @@ if os.path.isdir(deploy):
         avatar_src = os.path.join(ROOT, 'assets', 'avatar.glb')
         if os.path.exists(avatar_src):
             shutil.copy2(avatar_src, os.path.join(assets_dir, 'avatar.glb'))
+            # New cache key: installed SWs may keep stale /assets/avatar.glb via stale-while-revalidate.
+            shutil.copy2(avatar_src, os.path.join(assets_dir, 'avatar-russian.glb'))
         tree_src = os.path.join(ROOT, 'assets', 'tree-vf.glb')
         if os.path.exists(tree_src):
             shutil.copy2(tree_src, os.path.join(assets_dir, 'tree-vf.glb'))
