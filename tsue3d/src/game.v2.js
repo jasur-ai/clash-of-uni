@@ -2970,6 +2970,9 @@ if (EXTRA && Array.isArray(EXTRA.trees) && EXTRA.trees.length && THREE.GLTFLoade
       if (!instanced.length) throw new Error('VF daraxt mesh geometriyasi topilmadi');
       EXTRA_TREE_SET.meshes = instanced;
       EXTRA_TREE_SET.data = T.map(p => [p[0], p[1]]);
+      // Remove the old procedural forest only after the supplied model loaded successfully.
+      const oldForest = [window.P_CROWN_MESH, window.P_TRUNK_MESH].filter(Boolean);
+      for (const mesh of oldForest) mesh.visible = false;
       if (window.ALL_CITY_ROADS && window.ALL_CITY_ROADS.length && window.refitFurnitureNearRoads) window.refitFurnitureNearRoads();
       window.VF_TREE_READY = true;
     } catch (err) {
@@ -5446,6 +5449,7 @@ function edgeDist(x, z, pts) {           // poligon chetigacha eng qisqa masofa
     new THREE.MeshLambertMaterial({ color: 0xffffff }), N * 3);
   const CROWN_COLS = [new THREE.Color(0x2f6a34), new THREE.Color(0x3d7c3c), new THREE.Color(0x519447)];
   window.P_CROWN_MESH = crown;   // v0.28 — fasliy tonlash uchun
+  window.P_TRUNK_MESH = trunk;
   let cn = 0;
   const d = new THREE.Object3D();
   const placed = [];                       // [x,z,r]
@@ -7896,7 +7900,10 @@ function loadAvatarGLB(group) {
     AV.mixer = new THREE.AnimationMixer(root);
     for (const c of g.animations) AV.actions[c.name] = AV.mixer.clipAction(c);
     // Source GLB provides t_pose and walking; map these source clips to game states.
-    AV.actions.idle = AV.actions.t_pose || AV.actions['t_pose.002'];
+    // The source's t_pose clip is literally arms-out; use a near-still walking pose for idle instead.
+    AV.actions.idle = AV.actions.walking
+      ? AV.mixer.clipAction(AV.actions.walking.getClip().clone()) : null;
+    if (AV.actions.idle) AV.actions.idle.setEffectiveTimeScale(0.01);
     AV.actions.walk = AV.actions.walking;
     AV.actions.sprint = AV.actions.walking;
     AV.actions.sit = AV.actions.t_pose || AV.actions['t_pose.002'];
