@@ -42,6 +42,18 @@ https://clash-of-uni.vercel.app/
 > `google_drive/` (Drive yuklamalar, image-search foto-referenslar ham shu yerga ko'chirilgan).
 > Ularning originali Google Drive'dagi `chat_for_game` arxivida saqlanadi.
 
+## Hujjatlar
+
+| Hujjat | Nima haqida |
+|---|---|
+| `ARCHITECTURE.md` | Tizim arxitekturasi, modullar, ma'lumot oqimi, deploy, keshlash |
+| `AUDIT.md` | Qisqacha professional audit: topilmalar, dalillar, tavsiyalar |
+| `SECURITY.md` | Xavfsizlik siyosati, env o'zgaruvchilari, cheklovlar |
+| `OWNERS.md` | Rollar, scope chegaralari, o'zgarish qabul qilish tartibi |
+| `CHANGELOG.md` | Versiyalar tarixi (v0.2 → v0.32.4) |
+| `DATA-PIPELINE.md` | OSM → build → binary formatlar → tekshiruvlar |
+| `CONTRIBUTING.md` | Lokal ish, build, tekshiruv va PR qoidalari |
+
 ## Lokal ishga tushirish
 
 ```bash
