@@ -16,29 +16,38 @@
 'use strict';
 
 const QS = new URLSearchParams(location.search);
-const URL_GLB = QS.get('glb') || '../out/toshkent_kvadrant.glb';
-const URL_LOD0 = QS.get('glb0') || '../out/toshkent_massa_lod0.glb';
+/* Xavfsizlik: URL paramlari bilan faqat shu sayt (same-origin) faylini yuklash mumkin.
+   Tashqi domen yoki boshqa protokol (javascript:, data:, https://evil) rad etiladi. */
+function mahalliyUrl(v, def) {
+  if (typeof v !== 'string' || !v) return def;
+  let u;
+  try { u = new URL(v, location.href); } catch (e) { return def; }
+  if (u.origin !== location.origin) return def;
+  return u.href;
+}
+const URL_GLB = mahalliyUrl(QS.get('glb'), '../out/toshkent_kvadrant.glb');
+const URL_LOD0 = mahalliyUrl(QS.get('glb0'), '../out/toshkent_massa_lod0.glb');
 const LOD_MAJBUR = QS.get('lod') === '0' ? 'lod0' : (QS.get('lod') === '2' ? 'lod2' : null);
 const INST_ON = QS.get('inst') !== '0';                 /* P4.4: instansiya (1 draw) */
 const INST_MAX = Math.max(0, Number(QS.get('instn') || 0)) || Infinity;
-const URL_INST = QS.get('instf') || '../out/instans_bin.bin';
+const URL_INST = mahalliyUrl(QS.get('instf'), '../out/instans_bin.bin');
 const IMP_ON = QS.get('imp') === '1';                    /* P4.5: 300 m+ impostor — standart HOLATDA O'CHIQ */
 const IMP_MASOFA = Math.max(50, Number(QS.get('impm') || 300));   /* chegara, metr */
-const URL_IMPA = QS.get('impf') || '../out/toshkent_kv_impostor.png';
-const URL_IMPJ = QS.get('impj') || '../data/curated/impostor_kv_xulosa.json';
+const URL_IMPA = mahalliyUrl(QS.get('impf'), '../out/toshkent_kv_impostor.png');
+const URL_IMPJ = mahalliyUrl(QS.get('impj'), '../data/curated/impostor_kv_xulosa.json');
 const YOL_ON = QS.get('yol') !== '0';                    /* P3.9: yo'l tarmog'i */
-const URL_YOL = QS.get('yolf') || '../out/roads.glb';
-const NAV_ON = QS.get('nav') !== '0';                  /* P5.3: navigatsiya grafigi */
-const DARAXT_ON = QS.get('daraxt') !== '0';            /* P3.10: yashillik */
+const URL_YOL = mahalliyUrl(QS.get('yolf'), '../out/roads.glb');
+const NAV_ON = QS.get('nav') !== '0';                    /* P5.3: navigatsiya grafigi */
+const DARAXT_ON = QS.get('daraxt') !== '0';              /* P3.10: yashillik */
 const MAT_BYUDJET = (+QS.get('matbudget') || 64) * 1048576;   /* P4.7: tekstura byudjeti */
-const URL_DARAXT = QS.get('daraxtf') || '../out/daraxtlar.bin';
-const URL_NAV = QS.get('navf') || '../out/nav_graf.bin';
+const URL_DARAXT = mahalliyUrl(QS.get('daraxtf'), '../out/daraxtlar.bin');
+const URL_NAV = mahalliyUrl(QS.get('navf'), '../out/nav_graf.bin');
 /* P5.4: kampus binolari (M1–M7) */
 const KAMPUS_ON = QS.get('kampus') !== '0';
-const URL_KAMPUS = QS.get('kampusf') || '../out/kampuslar.bin';
+const URL_KAMPUS = mahalliyUrl(QS.get('kampusf'), '../out/kampuslar.bin');
 /* P5.5: xarita + qidiruv + kartochka */
 const UI_ON = QS.get('ui') !== '0';
-const URL_QIDIRUV = QS.get('qidiruvf') || '../out/qidiruv.json';
+const URL_QIDIRUV = mahalliyUrl(QS.get('qidiruvf'), '../out/qidiruv.json');
 /* P5.6: holat havolasi — ?h=H1.… (yoki #h=H1.…) */
 const HOLAT_KOD = QS.get('h') || (location.hash.indexOf('#h=') === 0
   ? decodeURIComponent(location.hash.slice(3)) : null);
@@ -389,7 +398,7 @@ const KAM = (typeof KAMERA !== 'undefined') ? KAMERA.yarat({ z: 1.7 }) : null;
 const TUGMA = Object.create(null);
 let KOLB = null;          // yuklangan kolliziya to'plami
 let YURISH_ON = false;    // false = orbital ko'rinish (avvalgi xatti-harakat)
-const KAM_URL = QS.get('kolf') || '../out/kolliziya.bin';
+const KAM_URL = mahalliyUrl(QS.get('kolf'), '../out/kolliziya.bin');
 async function kolliziya_yukla() {
   if (typeof KOL === 'undefined' || !KAM) { holat.kol_holat = "yo'q"; return; }
   try {

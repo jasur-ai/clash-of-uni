@@ -169,35 +169,50 @@
     });
   }
 
+  function satr(tag, matn, stil) {
+    var el = document.createElement(tag);
+    if (stil) el.style.cssText = stil;
+    el.textContent = matn;
+    return el;
+  }
+
   function chiz() {
     if (!royxat) return;
-    royxat.innerHTML = '';
+    while (royxat.firstChild) royxat.removeChild(royxat.firstChild);
     natija.forEach(function (n, k) {
       var d = document.createElement('div');
       d.className = 'ui-natija';
       d.style.cssText = 'padding:5px 7px;border-radius:6px;cursor:pointer;font-size:12px;' +
         (k === tanlangan ? 'background:#e8f0fe' : '') +
         ';display:flex;justify-content:space-between;gap:8px';
-      d.innerHTML = '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
-        n.nom + '</span><span style="color:var(--ink3);flex:none">' + n.tur.slice(0, 12) + '</span>';
+      var chap = satr('span', n.nom, 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap');
+      var ong = satr('span', String(n.tur || '').slice(0, 12), 'color:var(--ink3);flex:none');
+      d.appendChild(chap);
+      d.appendChild(ong);
       d.addEventListener('click', function () { tanla(k); });
       royxat.appendChild(d);
     });
   }
 
+  function qator(matn, qiymat) {
+    var div = document.createElement('div');
+    div.appendChild(document.createTextNode(matn + ': '));
+    div.appendChild(satr('b', qiymat));
+    return div;
+  }
+
   function karta_chiz() {
     if (!kartab) return;
+    while (kartab.firstChild) kartab.removeChild(kartab.firstChild);
     if (!karta_) { kartab.textContent = 'Obyekt tanlanmagan'; return; }
     var k = karta_;
-    kartab.innerHTML =
-      '<div style="color:var(--ink);font-weight:600;font-size:12.5px;margin-bottom:3px">' +
-      k.nom + '</div>' +
-      '<div>Tur: <b>' + k.tur + '</b></div>' +
-      '<div>Qavat: <b>' + (k.qavat == null ? '—' : k.qavat) + '</b></div>' +
-      '<div>Maydon: <b>' + (k.maydon == null ? '—' : Math.round(k.maydon).toLocaleString('ru-RU') + ' m²') + '</b></div>' +
-      '<div>Koordinata: <b>' + k.x.toFixed(0) + ', ' + k.z.toFixed(0) + '</b></div>' +
-      '<div>3D qamrov: <b>' + (k.qamrovda ? 'bor' : "yo'q (faqat indeks)") + '</b></div>' +
-      '<div style="color:var(--ink3);font-size:11px;margin-top:3px">Manba: ' + k.manba + '</div>';
+    kartab.appendChild(satr('div', k.nom, 'color:var(--ink);font-weight:600;font-size:12.5px;margin-bottom:3px'));
+    kartab.appendChild(qator('Tur', k.tur));
+    kartab.appendChild(qator('Qavat', k.qavat == null ? '—' : k.qavat));
+    kartab.appendChild(qator('Maydon', k.maydon == null ? '—' : Math.round(k.maydon).toLocaleString('ru-RU') + ' m²'));
+    kartab.appendChild(qator('Koordinata', k.x.toFixed(0) + ', ' + k.z.toFixed(0)));
+    kartab.appendChild(qator('3D qamrov', k.qamrovda ? 'bor' : "yo'q (faqat indeks)"));
+    kartab.appendChild(satr('div', 'Manba: ' + k.manba, 'color:var(--ink3);font-size:11px;margin-top:3px'));
   }
 
   function mini_chiz() {

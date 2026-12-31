@@ -5379,6 +5379,12 @@ if (TG) {
 }
 window.TG_USER = TG_USER;
 
+/* HTML escape — OSM nomlari va boshqa tashqi matnlar innerHTML ga tushmasin */
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
 
 /* ---------------------------------------------------------------- SVG ikonlar (emoji oʻrniga) */
 const ICON_PATHS = {
@@ -5445,7 +5451,47 @@ const CAP = 10;
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem('tsue_campus_v2') || 'null');
-    if (s && s.v === G.v) Object.assign(G, s);
+    if (s && typeof s === 'object' && s.v === G.v) {
+      const num = (v, d, lo, hi) => { v = Number(v); if (!Number.isFinite(v)) return d; return Math.min(hi, Math.max(lo, v)); };
+      const res = s.res && typeof s.res === 'object' ? s.res : {};
+      G.res = {
+        mablag: num(res.mablag, 400, 0, 1e12),
+        bilim: num(res.bilim, 260, 0, 1e12),
+        nufuz: num(res.nufuz, 0, 0, 1e12),
+        energiya: num(res.energiya, 5, 0, 5),
+      };
+      if (s.lvl && typeof s.lvl === 'object') {
+        for (const k of Object.keys(s.lvl)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          G.lvl[k] = Math.round(num(s.lvl[k], 1, 1, CAP));
+        }
+      }
+      if (s.build && typeof s.build === 'object') {
+        const id = Number(s.build.id), st = Number(s.build.startedAt), en = Number(s.build.endsAt), tl = Number(s.build.toLvl);
+        if (Number.isFinite(id) && Number.isFinite(st) && Number.isFinite(en) && Number.isFinite(tl) && en >= st && tl >= 1 && tl <= CAP) {
+          G.build = { id, startedAt: st, endsAt: en, toLvl: tl };
+        }
+      }
+      if (s.visited && typeof s.visited === 'object') {
+        for (const k of Object.keys(s.visited)) if (k !== '__proto__' && s.visited[k]) G.visited[k] = true;
+      }
+      if (s.owner && typeof s.owner === 'object') {
+        for (const k of Object.keys(s.owner)) {
+          const v = Number(s.owner[k]);
+          if (k !== '__proto__' && Number.isInteger(v) && v >= 0 && v < 5) G.owner[k] = v;
+        }
+      }
+      G.faculty = Math.round(num(s.faculty, 0, 0, 4));
+      if (s.season && typeof s.season === 'object') {
+        const pts = Array.isArray(s.season.pts) ? s.season.pts.slice(0, 5).map(v => num(v, 0, 0, 1e12)) : [];
+        while (pts.length < 5) pts.push(0);
+        G.season = { pts, week: num(s.season.week, 0, 0, 1e6), last: num(s.season.last, 0, 0, 1e15) };
+      }
+      if (typeof s.campus === 'string' && /^[a-z0-9_-]{1,24}$/.test(s.campus)) G.campus = s.campus;
+      G.quizBest = Math.round(num(s.quizBest, 0, 0, 1000));
+      G.duelWin = Math.round(num(s.duelWin, 0, 0, 1e6));
+      G.duelLose = Math.round(num(s.duelLose, 0, 0, 1e6));
+    }
   } catch (e) {}
   for (const b of ALL_B) if (b.role && !G.lvl[b.id]) G.lvl[b.id] = 1;
   G.res.energiya = Math.min(5, G.res.energiya);
@@ -7666,7 +7712,7 @@ function buildOneDistrict(key) {
         for (const p of b.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
         halfDiag = Math.hypot(x1 - x0, z1 - z0) * 0.5;
       }
-      if (Math.hypot(b.cx - lm.x, b.cz - lm.z) < (lm.rx || 60) + halfDiag) { skip = true; break; }
+      if (Math.hypot(b.cx - lm.x, b.cz - lm.z) < (lm.rx || (lm.id === 'humo_arena' ? 170 : 60)) + halfDiag) { skip = true; break; }
     }
     if (skip) { skipSet.add(b); continue; }
     const DS = DIST_STYLE[key] || DIST_STYLE._default;
@@ -7840,7 +7886,8 @@ function scheduleDistricts(force) {
   const now = performance.now();
   if (!force && now - (scheduleDistricts._t || 0) < 900) return;
   scheduleDistricts._t = now;
-  const reach = Math.max(IS_MOBILE ? 2000 : 2600, cam.r * (IS_MOBILE ? 1.05 : 1.25));
+  /* telefonda birinchi kadr og'ir bo'lmasin: kamroq tuman darhol yuklanadi */
+  const reach = Math.max(IS_MOBILE ? 1200 : 1800, cam.r * (IS_MOBILE ? 1.05 : 1.25));
   for (const key of Object.keys(DIST_META)) {
     if (districtLoaded.has(key) || districtLoading.has(key)) continue;
     const bb = DIST_META[key].bbox;
@@ -8300,6 +8347,7 @@ if (EXTRA && Array.isArray(EXTRA.landmarks)) {
     else if (lm.id === 'hotel_uz') buildHotelUz(g);
     else if (lm.id === 'tv_tower') buildTVTower(g);
     else if (lm.id === 'humo_arena') buildHumoArena(g);
+    else if (lm.id === 'it_park') buildITPark(g);
     else if (lm.id === 'magic_city') buildMagicCity(g);
     else if (lm.id === 'ice_city') buildIceCity(g);
     lamGroup.add(g);
@@ -9228,6 +9276,29 @@ function mcStoneTex() {
   t.anisotropy = 4;
   return t;
 }
+function buildITPark(g) {
+  const glass = new THREE.MeshPhongMaterial({ color: 0x4a90d9, transparent: true, opacity: 0.55, shininess: 90, specular: 0x99ccff });
+  const frame = new THREE.MeshLambertMaterial({ color: 0x2c3e50 });
+  const ground = new THREE.MeshLambertMaterial({ color: 0x9aa3ad });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(200, 0.5, 120), ground);
+  base.position.y = 0.25;
+  g.add(base);
+  const sizes = [[24, 42, 20], [30, 58, 24], [20, 36, 18], [28, 50, 22], [16, 30, 16]];
+  const offsets = [[-60, 0, -30], [-10, 0, 10], [40, 0, -20], [70, 0, 20], [-30, 0, 30]];
+  for (let i = 0; i < sizes.length; i++) {
+    const [w, h, d] = sizes[i];
+    const [ox, , oz] = offsets[i];
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glass);
+    b.position.set(ox, h / 2, oz);
+    g.add(b);
+    // frame edges
+    const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d));
+    const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x1a2a3a }));
+    line.position.copy(b.position);
+    g.add(line);
+  }
+}
+
 function buildMagicCity(g) {
   const cream  = new THREE.MeshLambertMaterial({ color: 0xd8bd82 });   // qumtosh trim
   const creamD = new THREE.MeshLambertMaterial({ color: 0xbfa66d });   // soyali qumtosh
@@ -11288,12 +11359,12 @@ function selectPoi(poi) {
     <div class="p-head">
       <div class="p-icon${''}" style="border-color:${st.c}55;background:${st.c}1a;color:${st.c}">${ic(POI_CAT_IC[poi.cat] || 'pin', 22)}</div>
       <div>
-        <div class="p-title">${poi.name}</div>
-        <div class="p-sub"><b style="color:${st.c}">${poi.catName || 'Maskan'}</b> · Toshkent</div>
+        <div class="p-title">${escHtml(poi.name)}</div>
+        <div class="p-sub"><b style="color:${st.c}">${escHtml(poi.catName || 'Maskan')}</b> · Toshkent</div>
       </div>
       <button class="p-x" onclick="window.__close()">✕</button>
     </div>
-    <p class="p-desc">${poi.info || ''}</p>
+    <p class="p-desc">${escHtml(poi.info || '')}</p>
     <div class="kv"><span>Koordinata</span><b>${ll.lat.toFixed(4)}° N, ${ll.lon.toFixed(4)}° E</b></div>
     <div class="kv"><span>Joylashuv</span><b>taxminiy (oʻyin uchun)</b></div>
     <div class="p-row">
@@ -11560,7 +11631,7 @@ function interiorRoomHit(mesh) {
   roomRing.scale.setScalar(Math.max(r.w, r.d) * 0.62);
   roomRing.visible = true;
   const info = document.getElementById('room-info');
-  if (info) info.innerHTML = `<b>${r.name}</b> · ${r.w}×${r.d} m · ~${r.area} m² · ${r.floor}-qavat`;
+  if (info) info.innerHTML = `<b>${escHtml(r.name)}</b> · ${r.w}×${r.d} m · ~${r.area} m² · ${r.floor}-qavat`;
   if (TG && TG.HapticFeedback) TG.HapticFeedback.selectionChanged();
 }
 
@@ -11578,7 +11649,7 @@ function renderPanel() {
     <div class="p-head">
       <div class="p-icon">${ic(r.icon, 22)}</div>
       <div>
-        <div class="p-title">${r.name}</div>
+        <div class="p-title">${escHtml(r.name)}</div>
         <div class="p-sub">${b.levels} qavat · ${b.area} m² · <b>${lvl}-daraja</b>${owner !== undefined ? ` · <span style="color:${FACULTIES[owner].c}">${FACULTIES[owner].n}</span>` : ''}</div>
       </div>
       <button class="p-x" onclick="window.__close()">✕</button>
@@ -11602,7 +11673,7 @@ function renderPanel() {
       finance: 'Moliya instituti binosida · ~1969 · ~9 000 talaba',
     };
     body = `
-    <p class="p-desc">${r.desc || 'Kampus yadrosi — darajasi boshqa binolar chegarasini belgilaydi.'}</p>
+    <p class="p-desc">${escHtml(r.desc || 'Kampus yadrosi — darajasi boshqa binolar chegarasini belgilaydi.')}</p>
     <div class="kv"><span>Manzil</span><b>${FCTS[b.campus] || 'Toshkent'}</b></div>
     <div class="p-prod">${prod}</div>
     ${isBuilding ? `
@@ -11631,7 +11702,7 @@ function renderPanel() {
     let rows = '';
     for (let f = 1; f <= data.levels; f++) {
       const rooms = data.groups[f - 1].rooms;
-      const names = rooms.slice(0, 4).map(m => m.userData.room.name).join(' · ');
+      const names = escHtml(rooms.slice(0, 4).map(m => m.userData.room.name).join(' · '));
       rows += `<div class="room-row"><b>${f}-qavat</b><span>${rooms.length} xona — ${names}${rooms.length > 4 ? ' …' : ''}</span></div>`;
     }
     body = `<div class="rooms-list">${rows}</div>
@@ -11972,7 +12043,7 @@ function renderSeason() {
     const o = G.owner[b.id];
     return `<div class="ctrl-row">
       <span class="c-dot" style="background:${o !== undefined ? FACULTIES[o].c : 'rgba(255,255,255,.18)'}"></span>
-      <b>${b.roleData.name}</b>
+      <b>${escHtml(b.roleData.name)}</b>
       <span class="c-lvl">L${G.lvl[b.id]}</span>
       <button class="btn ghost c-btn" onclick="window.__claim(${b.id})">${o !== undefined ? '✓' : 'Egallash'}</button>
     </div>`;
@@ -13095,7 +13166,7 @@ function sayrMesh(geo, mat, x, y, z) {
    Fayl: assets/avatar.glb — manba mesh, material, tekstura va animatsiyalar saqlangan.
    Animatsiyalar: idle / walk / sprint / sit / drive
    ================================================================ */
-const AVATAR_URL = window.AVATAR_DATA_URI || '/assets/avatar-russian.glb'; // unique URL busts stale avatar cache on already-installed service workers
+const AVATAR_URL = window.AVATAR_DATA_URI || '/assets/avatar.glb?v=2'; // versioned URL busts stale avatar cache on installed service workers
 const AV = { ready: false, mixer: null, actions: {}, cur: '', url: AVATAR_URL, root: null, ground: false, yOff: {} };
 
 /* har bir klip uchun oyoq yerga tegadigan siljishni oldindan o'lchash */

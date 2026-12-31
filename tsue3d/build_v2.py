@@ -84,12 +84,16 @@ if os.path.exists(os.path.join(ROOT, 'assets', 'avatar.glb')):
     avatar_js = "window.AVATAR_DATA_URI = 'data:model/gltf-binary;base64," + avatar_b64 + "';"
 avatar_deploy_js = "window.AVATAR_DATA_URI = null;"
 
-campus = json.dumps(json.loads(read('build', 'campuses.json')), separators=(',', ':'), ensure_ascii=False)
+def json_script(obj):
+    """Inline <script> uchun xavfsiz JSON: '<' -> '\\u003c' (OSM nomlari 'script' tegi yopmasin)."""
+    return json.dumps(obj, separators=(',', ':'), ensure_ascii=False).replace('<', '\\u003c')
 
-meta_json = json.dumps(dist_meta, separators=(',', ':'), ensure_ascii=False)
-roads_ptr_json = json.dumps(roads_ptr, separators=(',', ':'), ensure_ascii=False)
-full_json = json.dumps(districts, separators=(',', ':'), ensure_ascii=False)
-roads_full_json = json.dumps(roads, separators=(',', ':'), ensure_ascii=False)
+campus = json_script(json.loads(read('build', 'campuses.json')))
+
+meta_json = json_script(dist_meta)
+roads_ptr_json = json_script(roads_ptr)
+full_json = json_script(districts)
+roads_full_json = json_script(roads)
 
 def render(dist_json, roads_json, avatar):
     return (tpl.replace('__CSS__', css)
@@ -116,8 +120,9 @@ if os.path.isdir(deploy):
         avatar_src = os.path.join(ROOT, 'assets', 'avatar.glb')
         if os.path.exists(avatar_src):
             shutil.copy2(avatar_src, os.path.join(assets_dir, 'avatar.glb'))
-            # New cache key: installed SWs may keep stale /assets/avatar.glb via stale-while-revalidate.
-            shutil.copy2(avatar_src, os.path.join(assets_dir, 'avatar-russian.glb'))
+        stale_avatar = os.path.join(assets_dir, 'avatar-russian.glb')
+        if os.path.exists(stale_avatar):
+            os.remove(stale_avatar)  # eski nusxa: endi /assets/avatar.glb?v=2 ishlatiladi
         tree_src = os.path.join(ROOT, 'assets', 'tree-vf.glb')
         if os.path.exists(tree_src):
             shutil.copy2(tree_src, os.path.join(assets_dir, 'tree-vf.glb'))

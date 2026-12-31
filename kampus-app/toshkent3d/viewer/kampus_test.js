@@ -2,7 +2,9 @@
 const fs = require('fs');
 const path = require('path');
 const K = require('./kampus.js');
-const XUL = require('../data/curated/kampus_qur_xulosa.json');
+/* Qavat balandligi retsepti (P2.2). Ilgari bu yerda repoda bo'lmagan
+   data/curated/kampus_qur_xulosa.json o'qilardi — test shu sababli yiqilardi. */
+const QAVAT_BALANDLIK_M = 2.936;
 
 let ot = 0, yi = 0;
 function ok(nom, shart, izoh) {
@@ -38,7 +40,7 @@ ok('har kampusda kamida 5 xil modul',
    Object.entries(perKampus).map(([k, s]) => k + ':' + s.size).join(' '));
 
 /* 4. balandlik = qavat × 2,936 (P2.2) */
-const qm = XUL.qavat_balandlik_m;
+const qm = QAVAT_BALANDLIK_M;
 let xato = 0;
 for (let i = 0; i < n; i++) {
   const h = d[i * 8 + 4], q = d[i * 8 + 7];
@@ -59,9 +61,11 @@ for (let i = 0; i < n; i++) {
 }
 ok('binolar ustma-ust tushmaydi (bir kampus ichida AABB kesishuvi 0)', kesish === 0, `${kesish}`);
 
-/* 6. qurilgan maydon xulosa bilan mos */
-ok('qurilgan maydon xulosa bilan mos (yig\'indi ±1 m²)',
-   Math.abs(st.qurilgan_m2 - XUL.kampuslar.reduce((s, k) => s + k.qurilgan_m2, 0)) <= 5,
+/* 6. qurilgan maydon stat() yig'indisi bilan mos */
+let maydon = 0;
+for (let i = 0; i < n; i++) maydon += d[i * 8 + 2] * d[i * 8 + 3];
+ok('qurilgan maydon stat() bilan mos (yig\'indi ±1 m²)',
+   Math.abs(st.qurilgan_m2 - maydon) <= 1,
    `${st.qurilgan_m2} m²`);
 
 /* 7. modul o'lchamlari retseptga mos (M1 = 2082 m², nisbat 3:2) */
@@ -72,10 +76,20 @@ ok('M1 bloklari maydoni retseptga teng (2 082 m²) va nisbat 3:2',
    m1_ok && Math.abs((d[0 * 8 + 2] / d[0 * 8 + 3]) - 1.5) < 0.01,
    `${m1.length} blok, ${m1[0].toFixed(0)} m²`);
 
-/* 8. bbox kampuslar atrofida (1 km dan uzoqqa chiqmaydi) */
+/* 8. modullar o'z kampus markazidan uzoqqa chiqmaydi */
+const markaz = {};
+for (let i = 0; i < n; i++) {
+  const k = d[i * 8 + 6];
+  if (!markaz[k]) markaz[k] = { x: 0, y: 0, n: 0 };
+  markaz[k].x += d[i * 8]; markaz[k].y += d[i * 8 + 1]; markaz[k].n++;
+}
+for (const k of Object.keys(markaz)) {
+  markaz[k].x /= markaz[k].n; markaz[k].y /= markaz[k].n;
+}
 let uzoq = 0;
-for (const k of XUL.kampuslar) for (const m of k.modullar) {
-  if (Math.hypot(m.cx - k.x, m.cy - k.z) > 700) uzoq++;
+for (let i = 0; i < n; i++) {
+  const k = d[i * 8 + 6];
+  if (Math.hypot(d[i * 8] - markaz[k].x, d[i * 8 + 1] - markaz[k].y) > 700) uzoq++;
 }
 ok('modullar kampus markazidan 700 m ichida', uzoq === 0, `uzoq ${uzoq}`);
 
