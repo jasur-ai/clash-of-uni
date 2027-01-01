@@ -2430,14 +2430,14 @@ function buildOneDistrict(key) {
     for (const cc of campCenters) if (Math.hypot(b.cx - cc[0], b.cz - cc[1]) < 430) skip = true;
     if (!skip) for (const lm of LMARR) {
       // Account for large OSM footprints: centroid can sit outside rx while the
-      // generic footprint still overlaps the custom landmark (notably Humo Arena).
+      // generic footprint still overlaps the custom landmark.
       let halfDiag = 0;
       if (b.pts && b.pts.length) {
         let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
         for (const p of b.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
         halfDiag = Math.hypot(x1 - x0, z1 - z0) * 0.5;
       }
-      if (Math.hypot(b.cx - lm.x, b.cz - lm.z) < (lm.rx || (lm.id === 'humo_arena' ? 170 : 60)) + halfDiag) { skip = true; break; }
+      if (Math.hypot(b.cx - lm.x, b.cz - lm.z) < (lm.rx || 60) + halfDiag) { skip = true; break; }
     }
     if (skip) { skipSet.add(b); continue; }
     const DS = DIST_STYLE[key] || DIST_STYLE._default;
@@ -9401,19 +9401,19 @@ window.AudioFX = AudioFX;
    OpenStreetMap'dan olingan haqiqiy nom/kategoriya/manzil (tuman OSM ringiga
    point-in-polygon bilan aniqlanadi). Qo'shimcha ma'lumot O'YLAB TO'QILMAYDI. */
 const TOUR_LANDMARKS = [
-  { id: 'tashkent_city', kicker: 'Nest One · 266 m', name: 'Tashkent City', meta: "41.3122° N · 69.2519° E · Balandlik 266 m",
+  { id: 'tashkent_city', kicker: 'Nest One · 266 m', name: 'Tashkent City', meta: "41.3121° N · 69.2519° E · Balandlik 266 m",
     fact: "Nest One — poytaxtning eng baland turar-joy minoralaridan biri. 2017-yilda TDIU bitiruvchilari kiberxavfsizlik tizimini ishlab chiqqan kampus bu yerdan 2 km sharqda joylashgan." },
-  { id: 'humo_arena', kicker: "Muz saroyi · 12 500 o'rin", name: 'Humo Arena', meta: "41.3056° N · 69.2533° E · Ochgan 2016",
+  { id: 'humo_arena', kicker: "Muz saroyi · 12 500 o'rin", name: 'Humo Arena', meta: "41.3080° N · 69.2519° E · Ochgan 2016",
     fact: "Humo Arena — MDHdagi eng yirik muz saroylaridan. «Metallurg» xokkey klubi uy arenasi va 2016-yilgi IIHF U18 jahon chempionati mezboni. Fasadidagi kumush «Humo» qanotlari — 14 m balandlikda." },
-  { id: 'magic_city', kicker: "Ko'ngilochar park", name: 'Magic City', meta: "41.3039° N · 69.2452° E · Toshkentning ikki yoqasi",
+  { id: 'magic_city', kicker: "Ko'ngilochar park", name: 'Magic City', meta: "41.3036° N · 69.2451° E · Toshkentning ikki yoqasi",
     fact: "Magic City — 2022-yilda ochilgan megakompleks: 8 ta tematik zona, 50+ attraksion, mehmonxona va akvapark. Kechasi kumush-koʻk LED shousi butun koʻrinishdan koʻrinadi." },
-  { id: 'ice_city', kicker: "Yopiq muz majmuasi", name: 'Ice City', meta: "41.2910° N · 69.2545° E",
+  { id: 'ice_city', kicker: "Yopiq muz majmuasi", name: 'Ice City', meta: "41.2967° N · 69.2478° E",
     fact: 'Ice City — Toshkentning yopiq muz majmuasi: konkida uchish, xokkey mashgʻulotlari va muz shoulari. Ochilish vaqti: har kuni 09:00–23:00, kirish 35 000 soʻm dan.' },
-  { id: 'chorsu', kicker: "Gumbaz · 1980", name: 'Chorsu bozori', meta: "41.3266° N · 69.2361° E · Gumbaz diametri 32 m",
+  { id: 'chorsu', kicker: "Gumbaz · 1980", name: 'Chorsu bozori', meta: "41.3262° N · 69.2362° E · Gumbaz diametri 32 m",
     fact: "Chorsu — Toshkentning 2000 yillik bozori. Katta gumbaz ostida goʻsht, non va ziravorlar; yon ayvonda esa meva-sabzavot. TDIU «Iqtisodiyot tarixi» darsligidagi eng mashhur manzil." },
-  { id: 'tv_tower', kicker: "375 m · 1985", name: 'Toshkent teleminorasi', meta: "41.3480° N · 69.2846° E · Tayanch 85 m",
+  { id: 'tv_tower', kicker: "375 m · 1985", name: 'Toshkent teleminorasi', meta: "41.3456° N · 69.2847° E · Tayanch 85 m",
     fact: "375 metr — Toshkent teleminorasi Markaziy Osiyodagi eng baland inshoot. 1 000 tonnalik antenna asosida turibdi; 1978-yilda qurilgan, 1985-yilda foydalanishga topshirilgan." },
-  { id: 'hotel_uz', kicker: "1974 · 17 qavat", name: 'Hotel Uzbekistan', meta: "41.3113° N · 69.2796° E · 17 qavat · 243 xona",
+  { id: 'hotel_uz', kicker: "1974 · 17 qavat", name: 'Hotel Uzbekistan', meta: "41.3114° N · 69.2828° E · 17 qavat · 243 xona",
     fact: "«Oʻzbekiston» mehmonxonasi 1974-yilda Toshkent zilzilasidan keyin shahar qiyofasini qayta tiklash ramzi sifatida qurilgan. Kumush plastinka fasad va 1970-yillar sovet modernizmi namunasi." }
 ];
 const TOUR_CAT_ORDER = ['university', 'educenter', 'lyceum', 'school', 'kindergarten', 'food', 'park', 'spot'];

@@ -2,7 +2,8 @@
 """
 Toshkent 3D dunyosi: POI (nuqtalar) + asosiy avenje + ko'cha chiroqlari.
 build/districts.json ga 'pois', 'avenues', 'lamps' kalitlarini qo'shadi (idempotent).
-POI joylashuvi taxminiy (ommaviy manbalar/ma'lumotlar asosida) — o'yin uchun.
+Universitetlar/bozor/maydon kabi aniqlanadigan POI'lar OSM obyekti bo'yicha (WGS-84).
+Raqamli maktab/bog'cha, tarmoq restoranlari va park-N — taxminiy (placeholder), OSM'da tasdiqlanmagan.
 """
 import json, math, os
 import gen_city as GC
@@ -11,17 +12,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 POIS = [
     # --- universitetlari ---
-    ('O\'zbekiston Milliy universiteti', 'university', 41.3450, 69.2130, 'M. Ulug\'bek nomidagi · 1918 · Vuzgorodok'),
+    ('O\'zbekiston Milliy universiteti', 'university', 41.34991, 69.20248, 'M. Ulug\'bek nomidagi · 1918 · Vuzgorodok'),
     ('TDTU — texnika universiteti', 'university', 41.3525, 69.2081, 'Islom Karimov nomidagi · 1951 · Universitet shoh ko\'chasi 2A'),
-    ('Toshkent tibbiyot akademiyasi', 'university', 41.3410, 69.2090, 'Farobiy ko\'chasi 2 · 1993 · Olmazor'),
-    ('TDPU — pedagogika universiteti', 'university', 41.2815, 69.2380, 'Nizomiy nomidagi · 1931 · Yusuf Hos Hojib 103'),
-    ('Inha universiteti', 'university', 41.3175, 69.3080, '2014 · Ziyolilar ko\'chasi 9 · Mirzo Ulug\'bek'),
-    ('IT Park universiteti', 'university', 41.3050, 69.3260, '2019 · Maxtumquli shoh ko\'chasi · Yashnobod'),
-    ('UWED — diplomatiya universiteti', 'university', 41.3050, 69.2350, 'Jahon iqtisodiyoti va diplomatiyasi · 1991'),
-    ('Sharqshunoslik universiteti', 'university', 41.2990, 69.2370, '1918 · Shayxontohur'),
-    ('Westminster universiteti', 'university', 41.2900, 69.2720, '2002 · Mirobod'),
+    ('Toshkent tibbiyot akademiyasi', 'university', 41.35819, 69.17651, 'Farobiy ko\'chasi 2 · 1993 · Olmazor'),
+    ('TDPU — pedagogika universiteti', 'university', 41.27220, 69.20571, 'Nizomiy nomidagi · 1931 · Yusuf Hos Hojib 103'),
+    ('Inha universiteti', 'university', 41.33820, 69.33528, '2014 · Ziyolilar ko\'chasi 9 · Mirzo Ulug\'bek'),
+    ('IT Park universiteti', 'university', 41.30287, 69.31495, '2019 · Maxtumquli shoh ko\'chasi · Yashnobod'),
+    ('UWED — diplomatiya universiteti', 'university', 41.32402, 69.32077, 'Jahon iqtisodiyoti va diplomatiyasi · 1991'),
+    ('Sharqshunoslik universiteti', 'university', 41.30128, 69.27919, '1918 · Shayxontohur'),
+    ('Westminster universiteti', 'university', 41.30663, 69.28184, '2002 · Mirobod'),
     ('AKFA universiteti', 'university', 41.3290, 69.3000, '2014 · Mirzo Ulug\'bek'),
-    ('Turin politexnika universiteti', 'university', 41.2955, 69.2470, '2009 · markaz'),
+    ('Turin politexnika universiteti', 'university', 41.35174, 69.22200, '2009 · markaz'),
     # --- akademik litseylari ---
     ('TDTU Kimyo litseyi', 'lyceum', 41.3545, 69.2070, 'O\'rta maxsus ta\'lim'),
     ('Olmazor akademik litseyi', 'lyceum', 41.3365, 69.2145, 'O\'rta maxsus ta\'lim'),
@@ -47,8 +48,8 @@ POIS = [
     ('Afandi', 'food', 41.3070, 69.2690, 'O\'zbek milliy taomlari · Mirobod'),
     ('Evos — Yunusobod', 'food', 41.3440, 69.2490, 'Fast food · tarmoq'),
     ('Caravanserai', 'food', 41.3110, 69.2405, 'Restoran · sharq oshxonasi'),
-    ('Beshqozon', 'food', 41.3020, 69.2460, 'O\'zbek taomlari · Shayxontohur'),
-    ('Plov Center', 'food', 41.2895, 69.2530, 'Palov · Yakkasaroy'),
+    ('Beshqozon', 'food', 41.28490, 69.26440, 'O\'zbek taomlari · Yakkasaroy'),
+    ('Plov Center', 'food', 41.34780, 69.28529, 'Palov markazi · Yunusobod'),
     ('Chayxona Eshon Bobo', 'food', 41.3150, 69.2280, 'Choyxona · Shayxontohur'),
     # --- o'quv markazlari ---
     ('PDP o\'quv markazi', 'educenter', 41.2995, 69.2610, 'Dasturlash · IELTS · CEFR'),
@@ -56,11 +57,11 @@ POIS = [
     ('IELTS markazi', 'educenter', 41.3135, 69.2425, 'Ingliz tili imtihon markazi'),
     ('UCEC til markazi', 'educenter', 41.2950, 69.2650, 'Xorijiy tillar maktabi'),
     # --- shahar maskanlari / diqqatga sazovor joylar ---
-    ('Mustaqillik shoh maydoni', 'spot', 41.3115, 69.2460, 'Poytaxt markazi · Amir Temur maydoni'),
-    ('TV minorasi', 'spot', 41.3455, 69.2870, '378 m · 1985 · shahar simvoli'),
-    ('Oloy bozori', 'spot', 41.3220, 69.2410, 'Tarixiy bozor · 1870-yillar'),
+    ('Mustaqillik shoh maydoni', 'spot', 41.31720, 69.27150, 'Poytaxt markazi · Mustaqillik maydoni'),
+    ('TV minorasi', 'spot', 41.34557, 69.28479, '375 m · 1985 · shahar simvoli'),
+    ('Oloy bozori', 'spot', 41.31876, 69.28507, 'Tarixiy bozor · 1870-yillar'),
     ('Alisher Navoiy nomidagi milliy bog\'', 'park', 41.2990, 69.2265, 'Milliy bog\' · Shayxontohur'),
-    ('Mirzo Ulug\'bek Botanika bog\'i', 'park', 41.3290, 69.2780, 'Botanika bog\'i · Yunusobod'),
+    ('Mirzo Ulug\'bek Botanika bog\'i', 'park', 41.34780, 69.31550, 'Botanika bog\'i · Yunusobod'),
 ]
 
 CAT_NAME = {

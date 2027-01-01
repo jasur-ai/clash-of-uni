@@ -162,9 +162,9 @@ Yangi modellashtirilgan binolar (hammasi `refs/` dagi foto asosida):
 
 | Landmark | Koordinata | Model |
 |---|---|---|
-| **Chorsu bozori** | 41.32656, 69.23611 | yassi ko'k gumbaz (r=38, 0.34 siqilgan), 16 qirrali baraban + kemerli tokchalar, g'isht galereya halqasi (r=56), tepa chiroq, markaziy ustun + favvora (ichki fotodan) |
-| **Toshkent teleminorasi** | 41.34797, 69.28464 | pastki pavilion (ko'k shisha + oq tasmalar, fotodagidek), **205 m panjara konstruksiya** (LineSegments — 1 draw call), 3 qavatli kuzatuv zallari, 150 m konus + qizil antenna, 375 m |
-| **Tashkent City / Nest One** | 41.3122, 69.2519 | 3 ta to'q shisha slab (168/138/96 m) vertikal qirralar, tom + mexanik qavat + antenna, konsol plita; **Nest One — 4 pog'onali, 266 m + shpil** |
+| **Chorsu bozori** | 41.326235, 69.236244 (OSM way 174498975) | yassi ko'k gumbaz (r=38, 0.34 siqilgan), 16 qirrali baraban + kemerli tokchalar, g'isht galereya halqasi (r=56), tepa chiroq, markaziy ustun + favvora (ichki fotodan) |
+| **Toshkent teleminorasi** | 41.345649, 69.284743 (OSM way 325125766) | pastki pavilion (ko'k shisha + oq tasmalar, fotodagidek), **205 m panjara konstruksiya** (LineSegments — 1 draw call), 3 qavatli kuzatuv zallari, 150 m konus + qizil antenna, 375 m |
+| **Tashkent City / Nest One** | 41.312068, 69.251947 (OSM way 878651866) | 3 ta to'q shisha slab (168/138/96 m) vertikal qirralar, tom + mexanik qavat + antenna, konsol plita; **Nest One — 4 pog'onali, 266 m + shpil** |
 | **Akademik litsey darvozasi** | kampus | g'isht ustunlar, temir panjara, oq lavha: "TOSHKENT DAVLAT IQTISODIYOT UNIVERSITETI / AKADEMIK LITSEYI" (foto: `tdiual.uz` darvoza rasmi) |
 | Humo Arena, Magic City, Ice City | avvaldan | saqlab qolindi |
 

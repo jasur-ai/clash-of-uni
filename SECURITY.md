@@ -20,8 +20,8 @@ Barcha sirlar Vercel → Settings → Environment Variables yoki GitHub Secrets 
 | Nomi | Majburiy | Izoh |
 |---|---|---|
 | `TELEGRAM_BOT_TOKEN` | /api uchun ha | BotFather tokeni |
-| `SETUP_KEY` | tavsiya etiladi | `/api/setup` kaliti — **default qiymatdan foydalanmang** (AUDIT H-1) |
-| `TELEGRAM_WEBHOOK_SECRET` | **majburiy qilinishi kerak** | Telegram `X-Telegram-Bot-Api-Secret-Token` tekshiruvi |
+| `SETUP_KEY` | **ha** (`/api/setup` uchun) | `POST` + `X-Setup-Key` header; default qiymat yo'q |
+| `TELEGRAM_WEBHOOK_SECRET` | **ha** | Telegram `X-Telegram-Bot-Api-Secret-Token`; `setWebhook` ga `secret_token` sifatida yoziladi |
 | `APP_URL` | ixtiyoriy | Bot tugmasidagi asosiy URL |
 | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | deploy uchun | GitHub Secrets |
 
@@ -29,16 +29,16 @@ Barcha sirlar Vercel → Settings → Environment Variables yoki GitHub Secrets 
 
 - CSP `frame-ancestors`: Telegram, Vercel, E2B domenlari.
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`.
-- `data/` immutable, `index.html`/`sw.js` qayta tekshiriladi.
-- Viewer tashqi so'rov yubormaydi (0 CDN, 0 analitika).
-- Webhook secret mavjud bo'lsa tekshiriladi.
+- `data/` qayta tekshiriladi (`must-revalidate`), `index.html`/`sw.js` `max-age=0`.
+- CSP: `default-src 'self'`, `script-src 'self' 'unsafe-inline'`, `connect-src 'self'`, `frame-ancestors` Telegram/Vercel.
+- Viewer tashqi so'rov yubormaydi (0 CDN, 0 analitika); URL parametrlari faqat shu sayt faylini yuklaydi.
+- `api/setup`: POST, majburiy `SETUP_KEY`, URL allowlist. `api/telegram`: webhook secret majburiy va vaqt-xavfsiz solishtiriladi.
+- Service Worker `/api/` javoblarini keshlanmaydi.
 
-## Ma'lum cheklovlar (batafsil: `AUDIT.md`)
+## Ma'lum cheklovlar
 
-- `/api/setup` default kaliti (H-1) va query-string kaliti (H-2).
-- Webhook secret ixtiyoriy (H-3).
-- Viewer `ui.js` da `innerHTML` (M-1).
-- Service Worker `/api/` GET javoblarini keshlashi mumkin (L-4).
+- O'yin holati hali ham `localStorage` da — server tomonda tekshiruv yo'q (cheat mumkin).
+- Qidiruv/obyekt matnlari `textContent` va HTML escape bilan chiqariladi; yangi joyda `innerHTML` qo'shsangiz, matnni escape qiling.
 
 ## Zaiflik haqida xabar berish
 

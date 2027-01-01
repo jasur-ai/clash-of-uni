@@ -50,5 +50,6 @@ kamera yaqin bo'lganda yuklanadi.
 
 1. `index.html` yoki `data/*.bin` ni qo'lda tahrirlamang — faqat `build_v2.py`.
 2. Yangi tuman qo'shilsa: `fetch_districts.py` → `build_v2.py` → `smoke.py` → commit.
+   `data/*.bin` nomida hash yo'q, shuning uchun keshi `must-revalidate` + SW network-first.
 3. OSM atributlari (balandlik, qavat) asl qiymatda saqlanadi; "yarim qavat" yo'q.
 4. Manba ma'lumotlari ODbL — qayta tarqatishda e'tirof talab qilinadi.

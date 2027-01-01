@@ -4,6 +4,12 @@
 > Usul: statik kod o'qish + mavjud tekshiruvlarni lokal ishga tushirish.
 > Brauzer/WebGL vizual sinov **o'tkazilmadi** (muhitda brauzer yo'q).
 
+> **2026-12-31 — tuzatishlar qo'llandi:** H-1/H-2/H-3 (setup + webhook), M-1 (viewer `innerHTML`),
+> M-2 (sinigan `kampus_test.js`, viewer testlari CI'da), M-3 (README smoke soni/versiya), M-4 (katta
+> dublikat/arxiv fayllar olib tashlandi), L-1 (o'lik deploy workflow), L-2 (catch log), L-4 (SW `/api/` + cache).
+> Qo'shimcha: viewer URL param allowlist, CSP `script-src`, game HTML escape, localStorage sanitize,
+> `data/` kesh siyosati. Server-side o'yin holati / `initData` tekshiruvi hali ochiq (yangi backend talab qiladi).
+
 ## 1. Tekshiruv natijalari
 
 | Tekshiruv | Buyruq | Natija |
@@ -11,7 +17,7 @@
 | Smoke | `python3 tsue3d/smoke.py` | **PASS** — 252 tekshiruv, 253 328 bino, 8 844 yo'l |
 | Port-check | `sh scripts/port-check.sh` | **PASS** — 6/6 (brand v0.32, Finance gate, header) |
 | Integratsiya | `node scripts/integ.js` | **PASS** — 0 xato, 12 kadr |
-| Viewer unit testlari | `node *_test.js` (11 fayl) | **10/11 PASS**, `kampus_test.js` **FAIL** |
+| Viewer unit testlari | `node *_test.js` (11 fayl) | **11/11 PASS** (2026-12-31 dan) |
 | Maxfiy token skaneri | regex (`ghp_`, `github_pat_`, `sk-`, bot token, `AIza`) | **0 topilma** |
 | `node --check` | viewer JS fayllari | **PASS** |
 

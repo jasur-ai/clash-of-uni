@@ -14,7 +14,7 @@ Tekshiruvlar:
     frame-ancestors → web.telegram.org, api/*.js functions) va api/ fayllar
   • TELEGRAM_BOT_TOKEN hech qayerda qattiq yozilmagan
 """
-import json, os, re, struct, sys, threading, functools, http.server, socketserver, urllib.request
+import json, math, os, re, struct, sys, threading, functools, http.server, socketserver, urllib.request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.abspath(os.path.join(ROOT, '..', 'kampus-app'))
@@ -180,6 +180,61 @@ check(lm['chorsu'].get('rx') == 78 and lm['tv_tower'].get('rx') == 95 and lm['ho
 check(lm['magic_city'].get('rx') == 95 and lm['ice_city'].get('rx') == 80,
       'magic_city/ice_city rx radius (v0.10)')
 check(all(lm[k]['x'] is not None and lm[k]['z'] is not None for k in lm), 'barcha landmark koordinatalari')
+# Landmark lat/lon va x/z bir-biriga mos bo'lishi shart (proyeksiya drift'i = noto'g'ri joy).
+_mlat = dist['meta']['lat0']; _mlon = dist['meta']['lon0']
+_klon = 111320.0 * math.cos(math.radians(_mlat))
+_proj_err = {}
+for k, v in lm.items():
+    _ex = (_mlon + v['x'] / _klon)
+    _ez = (_mlat - v['z'] / 110574.0)
+    _proj_err[k] = round(math.hypot((v['lon'] - _ex) * _klon, (v['lat'] - _ez) * 110574.0), 2)
+check(all(e <= 1.0 for e in _proj_err.values()),
+      f'landmark x/z <-> lat/lon mosligi <=1 m (xato: {_proj_err})')
+# Haqiqiy OSM obyektlari (WGS-84 markaz) — landmark modeli shu yerda turishi shart.
+_LM_OSM = {
+    'tashkent_city': (41.312068, 69.251947, 30),   # way 878651866 Nest One
+    'humo_arena':    (41.307971, 69.251900, 30),   # way 636288920
+    'magic_city':    (41.303622, 69.245058, 40),   # way 1054961278
+    'ice_city':      (41.296678, 69.247805, 40),   # way 34867570
+    'chorsu':        (41.326235, 69.236244, 40),   # way 174498975
+    'tv_tower':      (41.345649, 69.284743, 40),   # way 325125766
+    'hotel_uz':      (41.311368, 69.282770, 40),   # way 44491343
+}
+_osm_err = {}
+for k, (la, lo, tol) in _LM_OSM.items():
+    dn = (_mlat - lm[k]['z'] / 110574.0 - la) * 110574.0
+    de = (_mlon + lm[k]['x'] / _klon - lo) * _klon
+    _osm_err[k] = round(math.hypot(de, dn), 1)
+check(all(_osm_err[k] <= t for k, (_, _, t) in _LM_OSM.items()),
+      f'landmark real OSM joyida (xato m: {_osm_err})')
+# Aniqlanadigan POI'lar ham haqiqiy OSM obyekti joyida bo'lishi shart.
+# (Raqamli maktab/bog'cha, tarmoq restoranlari, park-N — placeholder, bu ro'yxatda YO'Q.)
+_POI_OSM = {
+    'poi-0':  (41.34991, 69.20248, 150),   # way 1501491817 O'zMU
+    'poi-2':  (41.35819, 69.17651, 150),   # Toshkent tibbiyot akademiyasi
+    'poi-3':  (41.27220, 69.20571, 150),   # Nizomiy nomidagi O'zMPU
+    'poi-4':  (41.33820, 69.33528, 150),   # Inha universiteti
+    'poi-5':  (41.30287, 69.31495, 150),   # IT Park University
+    'poi-6':  (41.32402, 69.32077, 150),   # UWED
+    'poi-7':  (41.30128, 69.27919, 150),   # relation 9585535 TDShU
+    'poi-8':  (41.30663, 69.28184, 150),   # relation 1752810 WIUT
+    'poi-10': (41.35174, 69.22200, 150),   # Turin politexnika
+    'poi-32': (41.28490, 69.26440, 120),   # Besh Qozon (filial)
+    'poi-33': (41.34780, 69.28529, 120),   # Palov markazi
+    'poi-39': (41.31720, 69.27150, 150),   # Mustaqillik maydoni
+    'poi-40': (41.34557, 69.28479, 120),   # Toshkent teleminorasi
+    'poi-41': (41.31876, 69.28507, 150),   # Oloy Bozori
+    'poi-43': (41.34780, 69.31550, 200),   # Botanika bog'i
+}
+_pmap = {p['id']: p for p in dist['pois']}
+_poi_err = {}
+for pid, (la, lo, tol) in _POI_OSM.items():
+    p = _pmap[pid]
+    dn = (_mlat - p['z'] / 110574.0 - la) * 110574.0
+    de = (_mlon + p['x'] / _klon - lo) * _klon
+    _poi_err[pid] = round(math.hypot(de, dn), 1)
+check(all(_poi_err[k] <= t for k, (_, _, t) in _POI_OSM.items()),
+      f'POI real OSM joyida (xato m: {_poi_err})')
 check(len(dist['parks']) == 20 and len(dist['trees']) == 1879
       and len(dist['pois']) == 64 and len(dist['avenues']) == 10 and len(dist['lamps']) == 1529,
       'parks/trees/pois/avenues/lamps sonlari')
@@ -248,9 +303,9 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
     st, tree_body = get('assets/tree-vf.glb')
     check(st == 200 and tree_body[:4] == b'glTF' and len(tree_body) > 100_000,
           'assets/tree-vf.glb 200 + valid GLB')
-    st, avatar_new_body = get('assets/avatar-russian.glb')
+    st, avatar_new_body = get('assets/avatar.glb?v=2')
     check(st == 200 and avatar_new_body[:4] == b'glTF' and len(avatar_new_body) > 1_000_000,
-          'assets/avatar-russian.glb served with fresh cache key')
+          'assets/avatar.glb?v=2 served')
     for texture_name in sorted(os.listdir(os.path.join(ROOT, 'assets', 'moto-textures'))):
         st, texture_body = get(f'assets/moto-textures/{texture_name}')
         check(st == 200 and len(texture_body) > 1_000,
@@ -273,7 +328,10 @@ check(os.path.exists(sw_path), 'sw.js mavjud')
 if os.path.exists(sw_path):
     sw = open(sw_path, encoding='utf-8').read()
     check('kampus-v0.32.4' in sw, 'sw.js: cache versiyasi v0.32.4')
-    check('/data/' in sw, 'sw.js: immutable data cache')
+    check('/data/' in sw, 'sw.js: /data/ keshi bor')
+    check("url.pathname.startsWith('/api/')" in sw, 'sw.js: /api/ keshlanmaydi')
+    check("url.pathname.startsWith('/data/')" in sw and 'caches.match(req)' in sw,
+          'sw.js: /data/ network-first (immutable emas)')
 for icon in ['assets/icon-192.png', 'assets/icon-512.png', 'assets/apple-touch-icon.png']:
     p = os.path.join(APP, icon)
     check(os.path.exists(p) and os.path.getsize(p) > 1000, f'{icon} mavjud (>1 KB)')
@@ -295,7 +353,7 @@ check("'/assets/tree-vf.glb'" in html_src and 'getObjectByName(\'VF_Tree3\')' in
       'game uses supplied VF tree GLB, without procedural tree fallback')
 check('new THREE.IcosahedronGeometry(2.9, 0)' not in html_src and 'new THREE.CylinderGeometry(0.34, 0.52, 3.6, 5)' not in html_src,
       'previous generated low-poly trees are removed')
-check("window.AVATAR_DATA_URI || '/assets/avatar-russian.glb'" in html_src,
+check("window.AVATAR_DATA_URI || '/assets/avatar.glb?v=2'" in html_src,
       'site loads new versioned human GLB URL to bypass stale service-worker cache')
 check('function buildPerson() {' in html_src and '// Faqat foydalanuvchi bergan GLB' in html_src,
       'avatar uses only supplied GLB; no block-character fallback')
@@ -304,13 +362,14 @@ check('roundBoxGeo' not in html_src and 'facePatchGeo' not in html_src,
 vj = json.load(open(os.path.join(APP, 'vercel.json'), encoding='utf-8'))
 hdrs = {h['source']: h['headers'] for h in vj.get('headers', [])}
 check(vj.get('outputDirectory') == '.', 'vercel.json: publish static files from project root')
-check('/data/(.*)' in hdrs and any(x['value'] == 'public, max-age=31536000, immutable' for x in hdrs['/data/(.*)']),
-      'vercel.json: /data/(.*) → immutable cache')
+check('/data/(.*)' in hdrs and any(x['value'] == 'public, max-age=0, must-revalidate' for x in hdrs['/data/(.*)']),
+      'vercel.json: /data/(.*) → revalidate (hashli nom yo\u02bbq)')
 check('/index.html' in hdrs and any('must-revalidate' in x['value'] for x in hdrs['/index.html']),
       'vercel.json: /index.html revalidate')
 all_hdr = {x['key']: x['value'] for h in vj.get('headers', []) for x in h['headers']}
 check(all_hdr.get('X-Content-Type-Options') == 'nosniff', 'vercel.json: nosniff')
 check('web.telegram.org' in all_hdr.get('Content-Security-Policy', ''), 'vercel.json: CSP frame-ancestors web.telegram.org')
+check("script-src 'self'" in all_hdr.get('Content-Security-Policy', ''), 'vercel.json: CSP script-src cheklovi')
 check('api/*.js' in vj.get('functions', {}), 'vercel.json: api/*.js functions')
 
 TOKEN_RE = re.compile(r'[0-9]{8,12}:[A-Za-z0-9_-]{30,}')
@@ -319,6 +378,7 @@ for fn in ['api/telegram.js', 'api/setup.js']:
     check(os.path.exists(p) and os.path.getsize(p) > 100, f'{fn} mavjud')
     src = open(p, encoding='utf-8').read()
     check('process.env.TELEGRAM_BOT_TOKEN' in src, f'{fn}: token env\'dan o\'qiladi')
+    check('process.env.TELEGRAM_WEBHOOK_SECRET' in src, f'{fn}: webhook secret env\'dan o\'qiladi')
     check(not TOKEN_RE.search(src), f'{fn}: qattiq token yoʻq')
 
 print()

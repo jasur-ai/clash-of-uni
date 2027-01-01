@@ -1,16 +1,50 @@
 // Bir marta ishga tushiriladigan sozlash: webhook + Menu Button + buyruqlar.
-// Foydalanish: https://<domen>/api/setup?key=<SETUP_KEY>&url=https://<domen>/
-// Env: TELEGRAM_BOT_TOKEN, SETUP_KEY
+// Foydalanish (POST):
+//   curl -X POST -H "X-Setup-Key: <SETUP_KEY>" -H "Content-Type: application/json" \
+//        -d '{"url":"https://<domen>/"}' https://<domen>/api/setup
+// Env (majburiy): TELEGRAM_BOT_TOKEN, SETUP_KEY, TELEGRAM_WEBHOOK_SECRET
+
+const crypto = require('crypto');
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const SETUP_KEY = process.env.SETUP_KEY || 'kampus-setup';
+const SETUP_KEY = process.env.SETUP_KEY;
+const WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
+
+function teng(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+function ruxsatUrl(kandidat, req) {
+  const ruxsat = [];
+  if (process.env.APP_URL) {
+    try { ruxsat.push(new URL(process.env.APP_URL).origin); } catch (e) { /* noto'g'ri APP_URL */ }
+  }
+  ruxsat.push(`https://${req.headers.host}`);
+  let u;
+  try { u = new URL(kandidat); } catch (e) { return null; }
+  if (u.protocol !== 'https:') return null;
+  if (!ruxsat.includes(u.origin)) return null;
+  return u.origin + '/';
+}
 
 module.exports = async (req, res) => {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ ok: false, error: 'faqat POST' });
+  }
   if (!TOKEN) return res.status(500).json({ ok: false, error: 'TELEGRAM_BOT_TOKEN yoq' });
-  const q = req.query || {};
-  if (q.key !== SETUP_KEY) return res.status(401).json({ ok: false, error: 'key xato' });
+  if (!SETUP_KEY) return res.status(500).json({ ok: false, error: 'SETUP_KEY yoq' });
+  if (!WEBHOOK_SECRET) return res.status(500).json({ ok: false, error: 'TELEGRAM_WEBHOOK_SECRET yoq' });
 
-  const base = q.url || `https://${req.headers.host}/`;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const kalit = req.headers['x-setup-key'] || body.key;
+  if (!kalit || !teng(kalit, SETUP_KEY)) return res.status(401).json({ ok: false, error: 'key xato' });
+
+  const soRovi = body.url || process.env.APP_URL || `https://${req.headers.host}/`;
+  const base = ruxsatUrl(soRovi, req);
+  if (!base) return res.status(400).json({ ok: false, error: 'url ruxsat etilmagan' });
   const hook = `${base.replace(/\/$/, '')}/api/telegram`;
 
   const post = (m, p) =>
@@ -23,6 +57,7 @@ module.exports = async (req, res) => {
   const out = {};
   out.webhook = await post('setWebhook', {
     url: hook,
+    secret_token: WEBHOOK_SECRET,
     allowed_updates: ['message', 'edited_message'],
     drop_pending_updates: true,
   });

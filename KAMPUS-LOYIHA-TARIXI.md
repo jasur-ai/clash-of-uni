@@ -985,7 +985,7 @@ build/campuses.json             109 811 B   (202 bino, 356 yo'l, 64 maydon)
 
 **Binary bino formati (`districts.json → districts.<tuman>.b64`):** uint32 count, keyin har bino: int16 x0,z0 (abs), uint8 cnt, uint8 h, undan keyin (cnt-1) marta int16 delta-px/pz. Dekoder — `decodeDistrict()`. Chunk merge: 950 m toʻr, 3 uslub chelasi (panel/classic/glass), har chunk uchun `faceMap=[{a,b,bIdx}]` (tri-indeks diapazonlari) + `userData.blds=[{cx,cz,h,key,hsh,style}]`.
 
-**districts.json (v0.4+v0.5, 1.87 MB):** `{meta, districts, parks, trees, landmarks, pois[64], avenues[10], lamps[1529]}`. `gen_pois.py` POI koordinatalarini qoʻlda yozilgan lat/lon → dunyo (x,z) formulaga o’giradi: `x = (lon−69.2499)*K_LON`, `z = −(lat−41.3093)*M_LAT`, K_LON=111 320·cos(41.3093°), M_LAT=110 574. **Koordinata taxminiy** — rasman emas.
+**districts.json (v0.4+v0.5, 1.87 MB):** `{meta, districts, parks, trees, landmarks, pois[64], avenues[10], lamps[1529]}`. `gen_pois.py` POI koordinatalarini qoʻlda yozilgan lat/lon → dunyo (x,z) formulaga o’giradi: `x = (lon−69.2499)*K_LON`, `z = −(lat−41.3093)*M_LAT`, K_LON=111 320·cos(41.3093°), M_LAT=110 574. **7 landmark koordinatasi OSM obyektining maydon-boʻyicha markazi bilan almashtirildi (WGS-84, way ID `gen_city.py` izohida) — 2027-01-01 tekshiruvda 0.1 m gacha mos.** POI koordinatalari hali **taxminiy** — rasman emas.
 
 **draw call byudjeti:** chunk merge (2 942 mesh), trees/lamps/cars InstancedMesh, farMode panorama 5 200 m. POI modellari ~10–25 mesh × 64 — mobil uchun esa sinov kerak, hali oʻlchanmagan.
 
@@ -1001,7 +1001,7 @@ build/campuses.json             109 811 B   (202 bino, 356 yo'l, 64 maydon)
 ### 16.4 Hali qilinmagan / keyingi qadamlar
 
 1. **10 ta tumanni real OSM’ga almashtirish** — `tsue3d/fetch_all_districts.py` ni internet-ulanadigan mashinada ishga tushiring, keyin `build_v2.py` + smoke + deploy.
-2. **POI koordinatalarini aniqlashtirish** (OSM/Google orqali) — hozirgi joylashuv taxminiy; `gen_pois.py` POI roʻyxatining yagona manbai.
+2. **POI koordinatalarini aniqlashtirish** (OSM/Google orqali) — hozirgi joylashuv taxminiy; `gen_pois.py` POI roʻyxatining yagona manbai. (7 landmark allaqachon OSM boʻyicha tekshirilgan — `smoke.py` dagi `_LM_OSM`.)
 3. Mobil performance’ni o’lchash (POI modellari draw call yuki); kerak boʻlsa POI’larni chunk/far-mode’ga solish yoki LOD.
 4. TDIU interyerlarini yanada boyitish (mebellar, eshiklar, lift/zamburugʻ joyi, qavat boʻyicha Navigator).
 5. `README.md` v0.5’ga yangilandi; `KAMPUS-LOYIHA-TARIXI.md` shu boʻlim bilan toʻldi.

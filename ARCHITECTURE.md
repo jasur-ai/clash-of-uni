@@ -93,8 +93,8 @@ Batafsil: `DATA-PIPELINE.md`.
 
 | Endpoint | Metod | Vazifa | Himoya |
 |---|---|---|---|
-| `/api/telegram` | POST | Telegram webhook: `/start`, `/help`, boshqa matn → inline tugma | `TELEGRAM_WEBHOOK_SECRET` (ixtiyoriy!), 200 qaytarish |
-| `/api/setup` | GET/POST | webhook + menu button + buyruqlarni o'rnatish | `?key=<SETUP_KEY>` (default `kampus-setup` — AUDIT H-1) |
+| `/api/telegram` | POST | Telegram webhook: `/start`, `/help`, boshqa matn → inline tugma | `TELEGRAM_WEBHOOK_SECRET` (majburiy, vaqt-xavfsiz solishtirish) |
+| `/api/setup` | POST | webhook + menu button + buyruqlarni o'rnatish | `X-Setup-Key: <SETUP_KEY>` (majburiy), URL allowlist, `secret_token` |
 
 Env: `TELEGRAM_BOT_TOKEN` (majburiy), `SETUP_KEY`, `APP_URL`, `TELEGRAM_WEBHOOK_SECRET`.
 Token repo'ga yozilmaydi; `smoke.py` buni tekshiradi.
@@ -103,13 +103,14 @@ Token repo'ga yozilmaydi; `smoke.py` buni tekshiradi.
 
 - **Vercel Git integratsiyasi**: `main` ga merge → production deploy.
 - **vercel.json**: `cleanUrls`, `trailingSlash:false`, `outputDirectory: "."`,
-  `/data/(.*)` immutable (1 yil), `/index.html` va `/sw.js` `max-age=0`,
+  `/data/(.*)` `max-age=0, must-revalidate` (fayl nomida hash yo'q), `/index.html` va `/sw.js` `max-age=0`,
+  CSP `default-src 'self'` + `script-src 'self' 'unsafe-inline'`,
   `/assets/(.*)` 7 kun, xavfsizlik headerlari (`nosniff`, `Referrer-Policy`,
   `CSP frame-ancestors` Telegram/vercel/e2b domenlari), `api/*.js` 256 MB / 10 s.
-- **Service Worker** (`sw.js`): cache nomi `kampus-v0.32.4`. `/data/` va `/toshkent3d/`
-  cache-first, `/assets/` stale-while-revalidate, navigatsiya network-first.
-- `kampus-app/.github/workflows/deploy.yml` mavjud, lekin subpapkada joylashgani uchun
-  GitHub Actions uni ishga tushirmaydi (AUDIT L-1).
+- **Service Worker** (`sw.js`): cache nomi `kampus-v0.32.4-r2`. `/api/` keshlanmaydi;
+  `/data/` network-first (offline fallback), `/toshkent3d/` va `/assets/` stale-while-revalidate,
+  navigatsiya network-first.
+- Eski `kampus-app/.github/workflows/deploy.yml` o'chirildi (GitHub uni baribir ishga tushirmasdi).
 
 ## 8. Sifat darvozalari (`ci.yml`)
 
@@ -117,13 +118,14 @@ Token repo'ga yozilmaydi; `smoke.py` buni tekshiradi.
 2. `python3 tsue3d/build_v2.py`
 3. **Drift-check**: build natijasi repodagi `index.html`/`data/` bilan bir xil bo'lishi shart
 4. `sh scripts/port-check.sh` — brand, Finance gate, eski header yo'qligi
-5. `python3 tsue3d/smoke.py` — 252 tekshiruv
+5. `python3 tsue3d/smoke.py` — 257 tekshiruv
 6. `node scripts/integ.js` — Node stub bilan sahna qurilishi runtime tekshiruvi
-7. Brand va hajm chegarasi (`< 1.5 MiB`)
+7. Viewer `*.js` sintaksis + `*_test.js` unit testlari (11 test)
+8. Brand va hajm chegarasi (`< 1.5 MiB`)
 
 ## 9. Cheklovlar
 
 - Server-side o'yin holati yo'q (faqat `localStorage`).
 - `index.html` hajm byudjeti deyarli to'lgan.
-- Viewer testlari CI'ga kirmagan; bittasi sinib turibdi.
+- Server-side o'yin holati yo'q: `localStorage` o'zgartirib resurslarni cheksiz qilish mumkin, kviz javoblari klientda.
 - Versiya raqami 4 joyda qo'lda takrorlanadi (`package.json`, `smoke.py`, `sw.js`, `game.v2.js` sarlavhasi).

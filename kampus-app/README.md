@@ -1,4 +1,4 @@
-# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.21)
+# KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.32.4)
 
 Bu papkada **tayyor Mini App** bor: `index.html` (≈1.0 MB — three.js + 3D kampus +
 o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
@@ -89,8 +89,8 @@ Vercel → **Add New → Project → Import** → **Deploy**. Har `git push` da 
 |---|---|---|
 | `TELEGRAM_BOT_TOKEN` | BotFather bergan yangi token | **ha** (bot uchun) |
 | `APP_URL` | `https://<loyiha>.vercel.app/` | tavsiya |
-| `SETUP_KEY` | o'zingiz o'ylagan parol | ixtiyoriy |
-| `TELEGRAM_WEBHOOK_SECRET` | tasodifiy satr | ixtiyoriy |
+| `SETUP_KEY` | o'zingiz o'ylagan uzun parol | **ha** (`/api/setup` uchun) |
+| `TELEGRAM_WEBHOOK_SECRET` | tasodifiy uzun satr | **ha** (webhook imzosi) |
 
 ---
 
@@ -115,12 +115,14 @@ BotFather → /newapp → @hudud_2x_bot → title: KAMPUS TDIU
 cd kampus-app
 TELEGRAM_BOT_TOKEN=<yangi-token> APP_URL=https://<loyiha>.vercel.app ./bot-setup.sh
 ```
-Skript 3 ish qiladi: `setWebhook` (`/api/telegram`), `setChatMenuButton`, `setMyCommands`
-va oxirida `getWebhookInfo` bilan holatni ko'rsatadi.
+Skript 3 ish qiladi: `setWebhook` (`/api/telegram`, `secret_token` bilan), `setChatMenuButton`,
+`setMyCommands` va oxirida `getWebhookInfo` bilan holatni ko'rsatadi.
 
-Yoki brauzerdan bir marta:
-```
-https://<loyiha>.vercel.app/api/setup?key=<SETUP_KEY>&url=https://<loyiha>.vercel.app/
+Yoki bitta POST so'rov (kalit header'da, FAQAT shu sayt URL'i qabul qilinadi):
+```bash
+curl -X POST https://<loyiha>.vercel.app/api/setup \
+  -H "X-Setup-Key: <SETUP_KEY>" -H 'Content-Type: application/json' \
+  -d '{"url":"https://<loyiha>.vercel.app/"}'
 ```
 
 ### 2.4 Bot nima qiladi
@@ -145,7 +147,7 @@ Manba kod: `../tsue3d/`
 ```bash
 cd ../tsue3d
 python3 build_v2.py           # -> ../kampus-app/index.html + ../kampus-app/data/*.bin (+ tsue-campus-v3.html)
-python3 smoke.py              # 79 ta tekshiruv (bin walk, HTTP, CSP, /data immutable)
+python3 smoke.py              # 257 ta tekshiruv (bin walk, HTTP, CSP, kesh, api)
 ```
 OSM tile'lar bilan to'liq qayta yig'ish faqat internetli mashinada: `fetch_districts.py`
 (binolar), `fetch_roads.py` (yo'llar), keyin `rebuild_real.py` — 12 tuman endi

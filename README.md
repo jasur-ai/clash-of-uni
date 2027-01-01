@@ -71,7 +71,7 @@ Brauzerda: <http://localhost:5173>
 ```bash
 python3 tsue3d/build_v2.py    # -> kampus-app/ (index.html + data/*.bin) + tsue-campus-v3.html
 sh scripts/port-check.sh       # 3 ta takrorlanuvchi regressiya (brand, Finance gate, header)
-python3 tsue3d/smoke.py       # 162 tekshiruv (bin walk, HTTP, CSP, header'lar, v0.21 cheklari)
+python3 tsue3d/smoke.py       # 257 tekshiruv (bin walk, HTTP, CSP, header'lar, api/kesh)
 ```
 
 ## Vercel'ga deploy

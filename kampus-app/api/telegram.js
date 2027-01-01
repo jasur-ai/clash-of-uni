@@ -1,9 +1,23 @@
 // Telegram webhook — @hudud_2x_bot uchun (Vercel serverless funksiya)
 // Vercel'da avtomatik /api/telegram manzilida ishlaydi.
-// Kerakli env: TELEGRAM_BOT_TOKEN, APP_URL (ixtiyoriy), TELEGRAM_WEBHOOK_SECRET (ixtiyoriy)
+// Kerakli env: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, APP_URL (tavsiya)
+
+const crypto = require('crypto');
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
 const APP_URL = process.env.APP_URL || '';
+
+function teng(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 async function call(method, payload) {
   const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, {
@@ -24,10 +38,10 @@ module.exports = async (req, res) => {
   // Telegram faqat POST yuboradi; boshqa so'rovlarga "ok" qaytaramiz
   if (req.method !== 'POST') return res.status(200).json({ ok: true, service: 'kampus-bot' });
   if (!TOKEN) return res.status(500).json({ ok: false, error: 'TELEGRAM_BOT_TOKEN yoq' });
+  if (!WEBHOOK_SECRET) return res.status(500).json({ ok: false, error: 'TELEGRAM_WEBHOOK_SECRET yoq' });
 
-  // ixtiyoriy xavfsizlik tekshiruvi
-  const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
-  if (secret && req.headers['x-telegram-bot-api-secret-token'] !== secret) {
+  const kelgan = req.headers['x-telegram-bot-api-secret-token'];
+  if (!kelgan || !teng(kelgan, WEBHOOK_SECRET)) {
     return res.status(401).json({ ok: false });
   }
 
@@ -40,7 +54,7 @@ module.exports = async (req, res) => {
 
   try {
     if (msg && msg.text && msg.text.trim().startsWith('/start')) {
-      const name = (msg.from && msg.from.first_name) || 'do‘stim';
+      const name = esc((msg.from && msg.from.first_name) || 'do‘stim');
       await call('sendMessage', {
         chat_id: msg.chat.id,
         parse_mode: 'HTML',
@@ -67,7 +81,8 @@ module.exports = async (req, res) => {
       });
     }
   } catch (e) {
-    // Telegram qayta yubormasligi uchun baribir 200
+    // Telegram qayta yubormasligi uchun baribir 200, lekin log qoldiramiz (tokensiz)
+    console.error('telegram webhook xatosi:', e && e.message ? e.message : e);
   }
   return res.status(200).json({ ok: true });
 };

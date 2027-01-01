@@ -44,6 +44,12 @@ jobs:
       - name: Integratsiya (Node stub — sahna qurilishi runtime)
         run: node scripts/integ.js
 
+      - name: Viewer sintaksis va unit testlari
+        run: |
+          for f in kampus-app/toshkent3d/viewer/*.js; do node --check "$f"; done
+          cd kampus-app/toshkent3d/viewer
+          for f in *_test.js; do node "$f"; done
+
       - name: Brand va hajm chegarasi
         run: |
           grep -o 'DIGITAL TWIN v[0-9.]*' kampus-app/index.html

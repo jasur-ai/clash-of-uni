@@ -69,25 +69,35 @@ BOUNDARY = [(69.115,41.285),(69.128,41.330),(69.155,41.362),(69.205,41.388),
 def ll(lat, lon):
     return proj(lat, lon)
 EXCLUSIONS = [
-    (ll(41.3122, 69.2519), 260),   # Tashkent City / Nest One
-    (ll(41.3056, 69.2533), 170),   # Humo Arena
-    (ll(41.3039, 69.2452), 150),   # Magic City
-    (ll(41.2910, 69.2545), 120),   # Ice City
+    (ll(41.312068, 69.251947), 260),   # Tashkent City / Nest One (OSM way 878651866)
+    (ll(41.307971, 69.251900), 170),   # Humo Arena (OSM way 636288920)
+    (ll(41.303622, 69.245058), 150),   # Magic City (OSM way 1054961278)
+    (ll(41.296678, 69.247805), 120),   # Ice City (OSM way 34867570)
+    (ll(41.326235, 69.236244), 120),   # Chorsu bozori (OSM way 174498975)
+    (ll(41.345649, 69.284743), 120),   # Toshkent teleminorasi (OSM way 325125766)
+    (ll(41.311368, 69.282770), 120),   # Hotel Uzbekistan (OSM way 44491343)
     ((0.0, 0.0), 430),             # TDIU Asosiy kampus
     (ll(41.3093, 69.2499), 0),     # same point (origin)
     (None, 0),                     # Finance kampus — to'ldiriladi pastda (kampuslar.json)
 ]
 
-# landmarklar (JS modellarida ishlatiladi)
+# landmarklar (JS modellarida ishlatiladi).
+# Koordinatalar — OSM obyektining maydon-bo'yicha markazi (WGS-84), obj ID izohda.
 LANDMARKS = [
-    {'id': 'tashkent_city', 'name': 'Tashkent City', 'sub': 'Nest One · 266 m',
-     'lat': 41.3122, 'lon': 69.2519, 'h': 266},
-    {'id': 'humo_arena', 'name': 'Humo Arena', 'sub': 'Markaziy muz saroyi · 12 500',
-     'lat': 41.3056, 'lon': 69.2533, 'h': 40},
-    {'id': 'magic_city', 'name': 'Magic City', 'sub': "Ko'ngilochar park",
-     'lat': 41.3039, 'lon': 69.2452, 'h': 52},
-    {'id': 'ice_city', 'name': 'Ice City', 'sub': "Yopiq muz majmuasi",
-     'lat': 41.2910, 'lon': 69.2545, 'h': 24},
+    {'id': 'tashkent_city', 'name': 'Tashkent City', 'sub': 'Nest One · 266 m',   # way 878651866
+     'lat': 41.312068, 'lon': 69.251947, 'h': 266},
+    {'id': 'humo_arena', 'name': 'Humo Arena', 'sub': 'Markaziy muz saroyi · 12 500',  # way 636288920
+     'lat': 41.307971, 'lon': 69.251900, 'h': 40},
+    {'id': 'magic_city', 'name': 'Magic City', 'sub': "Ko'ngilochar park",       # way 1054961278
+     'lat': 41.303622, 'lon': 69.245058, 'h': 52},
+    {'id': 'ice_city', 'name': 'Ice City', 'sub': "Yopiq muz majmuasi",          # way 34867570
+     'lat': 41.296678, 'lon': 69.247805, 'h': 24},
+    {'id': 'chorsu', 'name': 'Chorsu bozori', 'sub': 'Gumbaz · 1980',            # way 174498975
+     'lat': 41.326235, 'lon': 69.236244, 'h': 34},
+    {'id': 'tv_tower', 'name': 'Toshkent teleminorasi', 'sub': '375 m · 1985',   # way 325125766
+     'lat': 41.345649, 'lon': 69.284743, 'h': 375},
+    {'id': 'hotel_uz', 'name': 'Hotel Uzbekistan', 'sub': '1974 · 17 qavat',     # way 44491343
+     'lat': 41.311368, 'lon': 69.282770, 'h': 62},
 ]
 
 # ---------------------------------------------------------------- Voronoi

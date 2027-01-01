@@ -26,3 +26,8 @@ node_modules/
 __pycache__/
 
 image-search/
+
+# --- Regenerable / archived heavy files ---
+tsue3d/tsue-campus-v3.html
+tsue3d/tsue-campus-v2.html
+tsue3d/BUILDING-AUDIT-INVENTORY.csv
