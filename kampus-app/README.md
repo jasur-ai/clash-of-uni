@@ -1,13 +1,13 @@
 # KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.32.4)
 
-Bu papkada **tayyor Mini App** bor: `index.html` (≈1.0 MB — three.js + 3D kampus +
+Bu papkada **tayyor Mini App** bor: `index.html` (≈1.49 MB — three.js + 3D kampus +
 o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
 (`d_<tuman>.bin` × 12, 5.1 MB; `roads.bin` 124 KB — 8 844 ta haqiqiy ko'cha).
 Jami **253 328 ta haqiqiy OSM binosi** (12 tumanning hammasi haqiqiy relation chegaralari).
 Server shart emas; bot uchun `api/` papkasidagi 2 ta serverless funksiya bor.
 
 > **v0.21 da nima yangi:** v0.15 ustiga (v0.16–v0.20 avtor tomonida qilindi, repoga to'g'ridan-to'g'ri port qilinmadi — v0.21 yig'indi holat porte qilindi):
-> **Kenney "Blocky Characters" Character K** avatar (`assets/avatar.glb`, 131 KB, **CC0**, ko'zoynak+mo'ylov, 1.80 m; idle/walk/sprint/sit/drive) ·
+> **Avatar** — tashqi `assets/avatar.glb` (5.4 MB; build `../tsue3d/assets/` dan nusxalaydi), 1.80 m; idle/walk/sprint/sit/drive ·
 > **256 px fasad teksturasi** + derazalar tunda yonadi (~58 %, emissive glow) · **blob-soya** avatar/transport ostida ·
 > real-vaqt soyasi o'chiq, **siluet soya** ishlatiladi (sahna masshtabida to'g'ri) · HUD telefon qatlami (4 tugma, ajratilgan) ·
 > `__DN_HOLD` debug bayrog'i (test uchun tun vaqti qotiriladi) · joystik/minimap joyi to'g'rilandi.
@@ -135,7 +135,7 @@ curl -X POST https://<loyiha>.vercel.app/api/setup \
 - [ ] Havola **HTTPS** (Vercel beradi) — Telegram HTTP qabul qilmaydi.
 - [ ] Telefonda to'liq ekran (`expand()` kodda).
 - [ ] iPhone'da pastki safe-area (nav tugmalari) ko'rinadi.
-- [ ] Birinchi yuklanish: ≈1 MB `index.html` + Chilonzor/Yunusobod (~0.8 MB); boshqa tumanlar kamera yaqinlashganda lazy (har biri 0.2–0.7 MB).
+- [ ] Birinchi yuklanish: ≈1.5 MB `index.html` + Chilonzor/Yunusobod (~0.8 MB); boshqa tumanlar kamera yaqinlashganda lazy (har biri 0.2–0.7 MB).
 - [ ] `getWebhookInfo` da `last_error_message` yo'q.
 - [ ] Ochilganda tepada "KAMPUS · TDIU" va xarita ustida TDIU/MOLIYA yorliqlari ko'rinadi.
 
@@ -147,7 +147,7 @@ Manba kod: `../tsue3d/`
 ```bash
 cd ../tsue3d
 python3 build_v2.py           # -> ../kampus-app/index.html + ../kampus-app/data/*.bin (+ tsue-campus-v3.html)
-python3 smoke.py              # 257 ta tekshiruv (bin walk, HTTP, CSP, kesh, api)
+python3 smoke.py              # 265 ta tekshiruv (bin walk, HTTP, CSP, kesh, api)
 ```
 OSM tile'lar bilan to'liq qayta yig'ish faqat internetli mashinada: `fetch_districts.py`
 (binolar), `fetch_roads.py` (yo'llar), keyin `rebuild_real.py` — 12 tuman endi

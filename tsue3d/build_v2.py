@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KAMPUS v0.29 — build: lazy-loading deploy + standalone debug fayl (GLTFLoader + avatar bilan).
+"""KAMPUS v0.32.4 — build: lazy-loading deploy + standalone debug fayl (GLTFLoader + avatar bilan).
 
 Ikkita natija:
 
@@ -77,12 +77,19 @@ loader = read('vendor', 'GLTFLoader.js').replace('</script>', '<\\/script>')
 css = read('src', 'style.v2.css')
 game = read('src', 'game.v2.js').replace('</script>', '<\\/script>')
 # avatar: deploy'da 'assets/avatar.glb' tashqi fayl sifatida; standalone'da base64 inline
-avatar_js = "window.AVATAR_DATA_URI = null;"
+avatar_js = "window.AVATAR_DATA_URI = null; window.AVATAR_ANIMS_DATA_URI = null;"
 if os.path.exists(os.path.join(ROOT, 'assets', 'avatar.glb')):
     with open(os.path.join(ROOT, 'assets', 'avatar.glb'), 'rb') as f:
         avatar_b64 = base64.b64encode(f.read()).decode()
     avatar_js = "window.AVATAR_DATA_URI = 'data:model/gltf-binary;base64," + avatar_b64 + "';"
-avatar_deploy_js = "window.AVATAR_DATA_URI = null;"
+    anims_path = os.path.join(ROOT, 'assets', 'avatar-anims.glb')
+    if os.path.exists(anims_path):
+        with open(anims_path, 'rb') as f:
+            anims_b64 = base64.b64encode(f.read()).decode()
+        avatar_js += " window.AVATAR_ANIMS_DATA_URI = 'data:model/gltf-binary;base64," + anims_b64 + "';"
+    else:
+        avatar_js += " window.AVATAR_ANIMS_DATA_URI = null;"
+avatar_deploy_js = "window.AVATAR_DATA_URI = null; window.AVATAR_ANIMS_DATA_URI = null;"
 
 def json_script(obj):
     """Inline <script> uchun xavfsiz JSON: '<' -> '\\u003c' (OSM nomlari 'script' tegi yopmasin)."""
@@ -123,19 +130,15 @@ if os.path.isdir(deploy):
         stale_avatar = os.path.join(assets_dir, 'avatar-russian.glb')
         if os.path.exists(stale_avatar):
             os.remove(stale_avatar)  # eski nusxa: endi /assets/avatar.glb?v=2 ishlatiladi
+        anims_src = os.path.join(ROOT, 'assets', 'avatar-anims.glb')
+        if os.path.exists(anims_src):
+            shutil.copy2(anims_src, os.path.join(assets_dir, 'avatar-anims.glb'))
         tree_src = os.path.join(ROOT, 'assets', 'tree-vf.glb')
         if os.path.exists(tree_src):
             shutil.copy2(tree_src, os.path.join(assets_dir, 'tree-vf.glb'))
-        moto_tex_src = os.path.join(ROOT, 'assets', 'moto-textures')
-        moto_tex_dst = os.path.join(assets_dir, 'moto-textures')
-        if os.path.isdir(moto_tex_src):
-            os.makedirs(moto_tex_dst, exist_ok=True)
-            texture_names = set(os.listdir(moto_tex_src))
-            for stale_name in os.listdir(moto_tex_dst):
-                if stale_name not in texture_names and os.path.isfile(os.path.join(moto_tex_dst, stale_name)):
-                    os.remove(os.path.join(moto_tex_dst, stale_name))
-            for texture_name in sorted(texture_names):
-                shutil.copy2(os.path.join(moto_tex_src, texture_name), os.path.join(moto_tex_dst, texture_name))
+        stale_tex = os.path.join(assets_dir, 'moto-textures')
+        if os.path.isdir(stale_tex):
+            shutil.rmtree(stale_tex)  # eski moto tashqi teksturalari endi kerak emas
     data_dir = os.path.join(deploy, 'data')
     os.makedirs(data_dir, exist_ok=True)
     # eski d_*.bin / roads.bin ni tozalaymiz (o'chmaydigan begona fayllarni emas)

@@ -321,12 +321,16 @@ h1 { font-size: 0; margin: 0; }
 
 /* v0.20 — soat chipi telefonda: ikkinchi qatorga, chapga */
 @media (max-width: 760px) {
+  /* Ovoz tugmasi (40px, right:10) chip'lar ustiga tushmasin */
+  .topbar { padding-right: 56px; }
   #dnclock { top: calc(env(safe-area-inset-top, 0px) + 30px) !important; left: 8px !important;
     transform: none !important; padding: 3px 7px !important; font-size: 10px !important;
     gap: 4px !important; border-radius: 8px !important; z-index: 61 !important; }
   #dnclock span { font-size: 10px !important; }
-  .subbar { top: calc(env(safe-area-inset-top, 0px) + 30px) !important; left: 96px !important;
-    justify-content: flex-end; }
+  /* Soat va pill'lar bir qatorga sig'maydi: pill'lar uchinchi qatorga tushadi */
+  .subbar { top: calc(env(safe-area-inset-top, 0px) + 60px) !important; left: 8px !important;
+    right: 8px !important; justify-content: flex-start; flex-wrap: wrap; }
+  #queue { top: calc(env(safe-area-inset-top, 0px) + 96px); }
   .brand { font-size: 9.5px; }
   .chips { max-width: 74%; }
   .chip.hq { display: none; }

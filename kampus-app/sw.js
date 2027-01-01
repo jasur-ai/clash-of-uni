@@ -1,11 +1,13 @@
-/* KAMPUS TDIU service worker (v0.32.4-r2) — offline-first cache */
-const CACHE = 'kampus-v0.32.4-r2';
+/* KAMPUS TDIU service worker (v0.32.4-r4) — offline-first cache */
+const CACHE = 'kampus-v0.32.4-r4';
 const PRECACHE = ['/', '/manifest.webmanifest', '/assets/icon-192.png', '/assets/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(PRECACHE).catch(() => null))
-      .then(() => self.skipWaiting())
+    // Har fayl alohida: bitta 404 butun precache'ni to'xtatmaydi.
+    caches.open(CACHE).then(c => Promise.all(PRECACHE.map(u =>
+      fetch(u).then(r => (r.ok ? c.put(u, r) : null)).catch(() => null)
+    ))).then(() => self.skipWaiting())
   );
 });
 
@@ -34,7 +36,7 @@ self.addEventListener('fetch', e => {
           caches.open(CACHE).then(c => c.put(req, copy));
         }
         return res;
-      }).catch(() => caches.match(req))
+      }).catch(() => caches.match(req).then(hit => hit || Response.error()))
     );
     return;
   }
@@ -56,6 +58,9 @@ self.addEventListener('fetch', e => {
         caches.open(CACHE).then(c => c.put(req, copy));
       }
       return res;
-    }).catch(() => caches.match(req).then(hit => hit || caches.match('/')))
+    }).catch(() => caches.match(req)
+      .then(hit => hit || caches.match('/'))
+      .then(hit => hit || Response.error())
+    )
   );
 });

@@ -3,7 +3,11 @@
 Toshkent 3D dunyosi: POI (nuqtalar) + asosiy avenje + ko'cha chiroqlari.
 build/districts.json ga 'pois', 'avenues', 'lamps' kalitlarini qo'shadi (idempotent).
 Universitetlar/bozor/maydon kabi aniqlanadigan POI'lar OSM obyekti bo'yicha (WGS-84).
-Raqamli maktab/bog'cha, tarmoq restoranlari va park-N — taxminiy (placeholder), OSM'da tasdiqlanmagan.
+Raqamli maktab/bog'cha, tarmoq restoranlari, o'quv markazlari va protsedural bog'lar — taxminiy
+(placeholder), OSM'da tasdiqlanmagan; ularning info matniga «taxminiy» belgisi qo'shiladi.
+OSM obyekti bilan tasdiqlangan POI'lar (way/relation/node ID) `smoke.py` dagi _POI_OSM
+yorlig'ida mustaqil koordinatalar bilan saqlanadi — shu qiymatlarni o'zgartirsangiz,
+yorliqni ham OSM'dan qayta tekshiring.
 """
 import json, math, os
 import gen_city as GC
@@ -12,17 +16,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 POIS = [
     # --- universitetlari ---
-    ('O\'zbekiston Milliy universiteti', 'university', 41.34991, 69.20248, 'M. Ulug\'bek nomidagi · 1918 · Vuzgorodok'),
-    ('TDTU — texnika universiteti', 'university', 41.3525, 69.2081, 'Islom Karimov nomidagi · 1951 · Universitet shoh ko\'chasi 2A'),
-    ('Toshkent tibbiyot akademiyasi', 'university', 41.35819, 69.17651, 'Farobiy ko\'chasi 2 · 1993 · Olmazor'),
-    ('TDPU — pedagogika universiteti', 'university', 41.27220, 69.20571, 'Nizomiy nomidagi · 1931 · Yusuf Hos Hojib 103'),
-    ('Inha universiteti', 'university', 41.33820, 69.33528, '2014 · Ziyolilar ko\'chasi 9 · Mirzo Ulug\'bek'),
-    ('IT Park universiteti', 'university', 41.30287, 69.31495, '2019 · Maxtumquli shoh ko\'chasi · Yashnobod'),
-    ('UWED — diplomatiya universiteti', 'university', 41.32402, 69.32077, 'Jahon iqtisodiyoti va diplomatiyasi · 1991'),
-    ('Sharqshunoslik universiteti', 'university', 41.30128, 69.27919, '1918 · Shayxontohur'),
-    ('Westminster universiteti', 'university', 41.30663, 69.28184, '2002 · Mirobod'),
-    ('AKFA universiteti', 'university', 41.3290, 69.3000, '2014 · Mirzo Ulug\'bek'),
-    ('Turin politexnika universiteti', 'university', 41.35174, 69.22200, '2009 · markaz'),
+    ('O\'zbekiston Milliy universiteti', 'university', 41.35048, 69.20427, 'M. Ulug\'bek nomidagi · 1918 · Vuzgorodok'),
+    ('TDTU — texnika universiteti', 'university', 41.35325, 69.20516, 'Islom Karimov nomidagi · 1929 · Universitet shoh ko\'chasi 2A'),
+    ('Toshkent davlat tibbiyot universiteti', 'university', 41.35817, 69.17703, 'Farobiy ko\'chasi 2 · 2005-yildan akademiya · Olmazor'),
+    ('TDPU — pedagogika universiteti', 'university', 41.27217, 69.20570, 'Nizomiy nomidagi · 1935 · Yusuf Hos Hojib 103'),
+    ('Inha universiteti', 'university', 41.33821, 69.33464, '2014 · Ziyolilar ko\'chasi 9 · Mirzo Ulug\'bek'),
+    ('IT Park universiteti', 'university', 41.30287, 69.31495, '2022 · IT Park va EPAM · Yashnobod'),
+    ('UWED — diplomatiya universiteti', 'university', 41.32406, 69.32098, 'Jahon iqtisodiyoti va diplomatiyasi · 1992'),
+    ('Sharqshunoslik universiteti', 'university', 41.30129, 69.27924, '1918 · Shayxontohur'),
+    ('Westminster universiteti', 'university', 41.30661, 69.28182, '2002 · Mirobod'),
+    ('AKFA universiteti', 'university', 41.32830, 69.42799, '2014 · Mirzo Ulug\'bek'),
+    ('Turin politexnika universiteti', 'university', 41.35202, 69.22210, '2009 · markaz'),
     # --- akademik litseylari ---
     ('TDTU Kimyo litseyi', 'lyceum', 41.3545, 69.2070, 'O\'rta maxsus ta\'lim'),
     ('Olmazor akademik litseyi', 'lyceum', 41.3365, 69.2145, 'O\'rta maxsus ta\'lim'),
@@ -49,7 +53,7 @@ POIS = [
     ('Evos — Yunusobod', 'food', 41.3440, 69.2490, 'Fast food · tarmoq'),
     ('Caravanserai', 'food', 41.3110, 69.2405, 'Restoran · sharq oshxonasi'),
     ('Beshqozon', 'food', 41.28490, 69.26440, 'O\'zbek taomlari · Yakkasaroy'),
-    ('Plov Center', 'food', 41.34780, 69.28529, 'Palov markazi · Yunusobod'),
+    ('Plov Center', 'food', 41.34760, 69.28522, 'Palov markazi · Yunusobod'),
     ('Chayxona Eshon Bobo', 'food', 41.3150, 69.2280, 'Choyxona · Shayxontohur'),
     # --- o'quv markazlari ---
     ('PDP o\'quv markazi', 'educenter', 41.2995, 69.2610, 'Dasturlash · IELTS · CEFR'),
@@ -57,12 +61,16 @@ POIS = [
     ('IELTS markazi', 'educenter', 41.3135, 69.2425, 'Ingliz tili imtihon markazi'),
     ('UCEC til markazi', 'educenter', 41.2950, 69.2650, 'Xorijiy tillar maktabi'),
     # --- shahar maskanlari / diqqatga sazovor joylar ---
-    ('Mustaqillik shoh maydoni', 'spot', 41.31720, 69.27150, 'Poytaxt markazi · Mustaqillik maydoni'),
-    ('TV minorasi', 'spot', 41.34557, 69.28479, '375 m · 1985 · shahar simvoli'),
-    ('Oloy bozori', 'spot', 41.31876, 69.28507, 'Tarixiy bozor · 1870-yillar'),
-    ('Alisher Navoiy nomidagi milliy bog\'', 'park', 41.2990, 69.2265, 'Milliy bog\' · Shayxontohur'),
-    ('Mirzo Ulug\'bek Botanika bog\'i', 'park', 41.34780, 69.31550, 'Botanika bog\'i · Yunusobod'),
+    ('Mustaqillik shoh maydoni', 'spot', 41.31539, 69.26744, 'Poytaxt markazi · Mustaqillik maydoni'),
+    ('TV minorasi', 'spot', 41.34559, 69.28475, '375 m · 1985 · shahar simvoli'),
+    ('Oloy bozori', 'spot', 41.31878, 69.28511, 'Tarixiy bozor · 1870-yillar'),
+    ('Alisher Navoiy nomidagi milliy bog\'', 'park', 41.30148, 69.24124, 'Milliy bog\' · Shayxontohur'),
+    ('Mirzo Ulug\'bek Botanika bog\'i', 'park', 41.34447, 69.31660, 'Botanika bog\'i · Yunusobod'),
 ]
+
+# Taxminiy (OSM'da tasdiqlanmagan) POI indekslari: litseylar, maktablar, bog'chalar,
+# tarmoq restoranlari va o'quv markazlari. UI'da «taxminiy» belgisi bilan chiqadi.
+APPROX = set(range(11, 32)) | {34} | set(range(35, 39))
 
 CAT_NAME = {
     'university': 'Universitet', 'lyceum': 'Akademik litsey', 'school': 'Maktab',
@@ -77,18 +85,19 @@ def main():
     pois = []
     for i, (name, cat, lat, lon, info) in enumerate(POIS):
         x, z = GC.proj(lat, lon)
+        if i in APPROX:
+            info += ' · taxminiy'
         pois.append({'id': 'poi-' + str(i), 'name': name, 'cat': cat,
                      'catName': CAT_NAME[cat], 'x': round(x, 1), 'z': round(z, 1), 'info': info})
 
     # protsedural bog'larga nom berish + POI sifatida qo'shish
     tuman_nom = GC.NAMES
-    park_kinds = ["markaziy bog'", 'xiyoboni', "istirohat bog'i"]
     for i, pk in enumerate(d.get('parks', [])):
         t = tuman_nom.get(pk.get('tuman'), 'Tuman')
-        nm = f"{t} — {park_kinds[i % len(park_kinds)]}"
+        nm = f"{t} — yashil zona {i + 1}"
         pois.append({'id': f"park-{i}", 'name': nm, 'cat': 'park',
                      'catName': CAT_NAME['park'],
-                     'x': pk['x'], 'z': pk['z'], 'info': 'Yashil zona · istirohat'})
+                     'x': pk['x'], 'z': pk['z'], 'info': 'Protsedural yashil zona · taxminiy'})
 
     # har bir protsedural tumanga 1 ta asosiy avenje + chiroqlar
     boundary = [GC.proj(la, lo) for (lo, la) in GC.BOUNDARY]

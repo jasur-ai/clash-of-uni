@@ -30,4 +30,9 @@ image-search/
 # --- Regenerable / archived heavy files ---
 tsue3d/tsue-campus-v3.html
 tsue3d/tsue-campus-v2.html
+tsue3d/tsue-campus-game.html
 tsue3d/BUILDING-AUDIT-INVENTORY.csv
+tsue3d/build/*.bak
+
+# --- Xom Overpass dump (pipeline'dan tashqari, qayta olish mumkin) ---
+build_osm_pois.json

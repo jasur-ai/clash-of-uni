@@ -60,7 +60,7 @@ module.exports = async (req, res) => {
         parse_mode: 'HTML',
         text:
           `<b>Assalomu alaykum, ${name}!</b>\n\n` +
-          `Bu — <b>KAMPUS · TDIU</b>: Chilonzor va Yunusobod tumanlari raqamli egizagi.\n` +
+          `Bu — <b>KAMPUS · TDIU</b>: Toshkentning 12 tumani va TDIU kampuslari raqamli egizagi.\n` +
           `Universitet hududini bosib oling, binolarni kuchaytiring, talabalar bilan duelda bellashing.\n\n` +
           `Pastdagi tugmani bosing 👇`,
         reply_markup: mainKeyboard(appUrl),

@@ -46,7 +46,7 @@ Manba kod va build quvuri `tsue3d/` da; deploy qilinadigan natija `kampus-app/` 
 
 - **Self-contained**: three.js (`vendor/three.min.js`), `GLTFLoader`, CSS va `game.v2.js`
   build paytida bitta HTML ichiga inline qilinadi. Tashqi CDN yo'q.
-- **Hajm byudjeti**: CI chegarasi `1 572 864 B` (1.5 MiB). Joriy `1 486 676 B` (~94.5%).
+- **Hajm byudjeti**: CI chegarasi `1 572 864 B` (1.5 MiB). Joriy `1 491 910 B` (~94.8%).
 - **Lazy yuklash**: bino to'plamlari `data/d_<tuman>.bin` fayllarida
   (`Int16 delta + uint8 n + uint8 h` formati). `fetch('data/d_<key>.bin')`,
   kerak bo'lganda (kamera yaqinlashganda) chaqiriladi. Meta (`DISTRICTS`) inline,
@@ -96,7 +96,7 @@ Batafsil: `DATA-PIPELINE.md`.
 | `/api/telegram` | POST | Telegram webhook: `/start`, `/help`, boshqa matn → inline tugma | `TELEGRAM_WEBHOOK_SECRET` (majburiy, vaqt-xavfsiz solishtirish) |
 | `/api/setup` | POST | webhook + menu button + buyruqlarni o'rnatish | `X-Setup-Key: <SETUP_KEY>` (majburiy), URL allowlist, `secret_token` |
 
-Env: `TELEGRAM_BOT_TOKEN` (majburiy), `SETUP_KEY`, `APP_URL`, `TELEGRAM_WEBHOOK_SECRET`.
+Env: `TELEGRAM_BOT_TOKEN` (majburiy), `SETUP_KEY` (majburiy), `TELEGRAM_WEBHOOK_SECRET` (majburiy), `APP_URL` (majburiy — ruxsat etilgan yagona origin).
 Token repo'ga yozilmaydi; `smoke.py` buni tekshiradi.
 
 ## 7. Deploy va keshlash
@@ -118,7 +118,7 @@ Token repo'ga yozilmaydi; `smoke.py` buni tekshiradi.
 2. `python3 tsue3d/build_v2.py`
 3. **Drift-check**: build natijasi repodagi `index.html`/`data/` bilan bir xil bo'lishi shart
 4. `sh scripts/port-check.sh` — brand, Finance gate, eski header yo'qligi
-5. `python3 tsue3d/smoke.py` — 257 tekshiruv
+5. `python3 tsue3d/smoke.py` — 265 tekshiruv
 6. `node scripts/integ.js` — Node stub bilan sahna qurilishi runtime tekshiruvi
 7. Viewer `*.js` sintaksis + `*_test.js` unit testlari (11 test)
 8. Brand va hajm chegarasi (`< 1.5 MiB`)

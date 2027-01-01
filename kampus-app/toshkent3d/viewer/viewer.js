@@ -69,7 +69,7 @@ const holat = {
   byudjet_mb: BUF_MB, yuklash_ms: 0, olcham: [0, 0, 0], bosh_masofa: 2600,
   tri_chizilgan: 0, lod: 'lod2', lod_almash: 0, lod0_holat: 'kutmoqda', lod0_bayt: 0,
   lod0_draw: 0, inst_soni: 0, inst_draw: 0, inst_tri: 0, inst_holat: 'kutmoqda', inst_bayt: 0,
-  imp_soni: 0, imp_draw: 0, imp_holat: 'kutmoqda', imp_bayt: 0, imp_geo: 0,
+  imp_soni: 0, imp_draw: 0, imp_holat: IMP_ON ? 'kutmoqda' : "o'chiq", imp_bayt: 0, imp_geo: 0,
   nav_holat: NAV_ON ? 'kutmoqda' : "o'chiq", nav_tugun: 0, nav_qirra: 0, nav_bayt: 0,
   nav_marshrut_m: 0, nav_tugun_soni: 0, nav_vaqt: 0, nav_draw: 0,
   daraxt_holat: DARAXT_ON ? 'kutmoqda' : "o'chiq", daraxt_soni: 0, daraxt_draw: 0,
@@ -1852,7 +1852,7 @@ gl.clearColor(0.902, 0.929, 0.953, 1);
 gl.clear(gl.COLOR_BUFFER_BIT);
 yukla().then(() => {
   instans_yukla();
-  impostor_yukla();
+  if (IMP_ON) impostor_yukla();   /* fayl (?impj) faqat imp=1 da so'raladi — 404 bo'lmasin */
   if (YOL_ON) yol_yukla();
   if (NAV_ON) nav_yukla();
   if (DARAXT_ON) daraxt_yukla();

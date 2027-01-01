@@ -2,7 +2,8 @@
 // Foydalanish (POST):
 //   curl -X POST -H "X-Setup-Key: <SETUP_KEY>" -H "Content-Type: application/json" \
 //        -d '{"url":"https://<domen>/"}' https://<domen>/api/setup
-// Env (majburiy): TELEGRAM_BOT_TOKEN, SETUP_KEY, TELEGRAM_WEBHOOK_SECRET
+// Env (majburiy): TELEGRAM_BOT_TOKEN, SETUP_KEY, TELEGRAM_WEBHOOK_SECRET, APP_URL
+// Ruxsat etilgan origin faqat APP_URL dan olinadi (Host header ishonchsiz).
 
 const crypto = require('crypto');
 
@@ -16,12 +17,12 @@ function teng(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-function ruxsatUrl(kandidat, req) {
+function ruxsatUrl(kandidat) {
   const ruxsat = [];
   if (process.env.APP_URL) {
     try { ruxsat.push(new URL(process.env.APP_URL).origin); } catch (e) { /* noto'g'ri APP_URL */ }
   }
-  ruxsat.push(`https://${req.headers.host}`);
+  if (!ruxsat.length) return null;
   let u;
   try { u = new URL(kandidat); } catch (e) { return null; }
   if (u.protocol !== 'https:') return null;
@@ -37,13 +38,14 @@ module.exports = async (req, res) => {
   if (!TOKEN) return res.status(500).json({ ok: false, error: 'TELEGRAM_BOT_TOKEN yoq' });
   if (!SETUP_KEY) return res.status(500).json({ ok: false, error: 'SETUP_KEY yoq' });
   if (!WEBHOOK_SECRET) return res.status(500).json({ ok: false, error: 'TELEGRAM_WEBHOOK_SECRET yoq' });
+  if (!process.env.APP_URL) return res.status(500).json({ ok: false, error: 'APP_URL yoq' });
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const kalit = req.headers['x-setup-key'] || body.key;
+  const kalit = req.headers['x-setup-key'];
   if (!kalit || !teng(kalit, SETUP_KEY)) return res.status(401).json({ ok: false, error: 'key xato' });
 
-  const soRovi = body.url || process.env.APP_URL || `https://${req.headers.host}/`;
-  const base = ruxsatUrl(soRovi, req);
+  const soRovi = body.url || process.env.APP_URL;
+  const base = ruxsatUrl(soRovi);
   if (!base) return res.status(400).json({ ok: false, error: 'url ruxsat etilmagan' });
   const hook = `${base.replace(/\/$/, '')}/api/telegram`;
 

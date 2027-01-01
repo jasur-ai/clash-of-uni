@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KAMPUS v0.32.1 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
+"""KAMPUS v0.32.4 smoke test — kampus-app/ statik to'plami to'g'riligini tekshiradi.
 
 Ishlatish:  python3 tsue3d/smoke.py
 Chiqish kodi: 0 = SMOKE PASS, 1 = xato.
@@ -10,7 +10,7 @@ Tekshiruvlar:
   • window.CAMPUS / window.DISTRICTS / window.DISTRICT_ROADS inline JSON parse
   • data/d_*.bin — header'dagi bino soni == meta count; 12 tuman; jami 253 328
   • data/roads.bin — 8 844 yo'l, pointer bytes mos
-  • vercel.json (Cache-Control /data immutable, X-Content-Type-Options, CSP
+  • vercel.json (Cache-Control /data must-revalidate, X-Content-Type-Options, CSP
     frame-ancestors → web.telegram.org, api/*.js functions) va api/ fayllar
   • TELEGRAM_BOT_TOKEN hech qayerda qattiq yozilmagan
 """
@@ -111,14 +111,24 @@ if os.path.exists(avatar_path):
     if avatar_data[:4] == b'glTF':
         json_len = struct.unpack_from('<I', avatar_data, 12)[0]
         avatar_json = json.loads(avatar_data[20:20 + json_len])
-        mesh_names = {mesh.get('name') for mesh in avatar_json.get('meshes', [])}
-        animation_names = {animation.get('name') for animation in avatar_json.get('animations', [])}
-        check({'body', 'top', 'bottom', 'hair', 'head'}.issubset(mesh_names),
-              'avatar GLB contains supplied human meshes')
-        check('walking' in animation_names and any(name.startswith('t_pose') for name in animation_names),
-              'avatar GLB contains source walk and idle animations')
+        check(len(avatar_json.get('meshes', [])) >= 20,
+              'avatar GLB contains Fab Creative Character meshes')
         check(len(avatar_json.get('skins', [])) > 0 and len(avatar_json.get('images', [])) > 0,
               'avatar GLB includes skeleton and embedded textures')
+anims_path = os.path.join(APP, 'assets', 'avatar-anims.glb')
+check(os.path.exists(anims_path) and os.path.getsize(anims_path) > 500_000,
+      'assets/avatar-anims.glb mavjud (Fab Basic animatsiyalari)')
+if os.path.exists(anims_path):
+    with open(anims_path, 'rb') as anims_file:
+        anims_data = anims_file.read()
+    check(anims_data[:4] == b'glTF', 'avatar-anims.glb valid GLB signature')
+    if anims_data[:4] == b'glTF':
+        json_len = struct.unpack_from('<I', anims_data, 12)[0]
+        anims_json = json.loads(anims_data[20:20 + json_len])
+        an = {a.get('name') for a in anims_json.get('animations', [])}
+        check({'Walk_Forward', 'Run_Forward'}.issubset(an) and
+              any(n in an for n in ('Idle_Relaxed', 'Idle_Breathing')),
+              'avatar-anims GLB contains Idle/Walk/Run clips')
 check(os.path.exists('tsue3d/vendor/GLTFLoader.js'), 'GLTFLoader vendor mavjud')
 check('data-v="sayr"' in html, 'nav: Sayr tugmasi')
 check('sayrJoy' in html, 'sayr: joystik DOM')
@@ -209,35 +219,107 @@ check(all(_osm_err[k] <= t for k, (_, _, t) in _LM_OSM.items()),
       f'landmark real OSM joyida (xato m: {_osm_err})')
 # Aniqlanadigan POI'lar ham haqiqiy OSM obyekti joyida bo'lishi shart.
 # (Raqamli maktab/bog'cha, tarmoq restoranlari, park-N — placeholder, bu ro'yxatda YO'Q.)
+# Mustaqil manba: OSM obyektining o'zi (way/relation/node) — koordinata Nominatim lookup
+# orqali 2027-01-01 da olingan. Bu qiymatlar gen_pois.py dan ko'chirilmagan; yer siljisa,
+# test yiqiladi.
+#   poi-id: (OSM turi + ID, markaz lat, markaz lon, ruxsat etilgan xato m)
 _POI_OSM = {
-    'poi-0':  (41.34991, 69.20248, 150),   # way 1501491817 O'zMU
-    'poi-2':  (41.35819, 69.17651, 150),   # Toshkent tibbiyot akademiyasi
-    'poi-3':  (41.27220, 69.20571, 150),   # Nizomiy nomidagi O'zMPU
-    'poi-4':  (41.33820, 69.33528, 150),   # Inha universiteti
-    'poi-5':  (41.30287, 69.31495, 150),   # IT Park University
-    'poi-6':  (41.32402, 69.32077, 150),   # UWED
-    'poi-7':  (41.30128, 69.27919, 150),   # relation 9585535 TDShU
-    'poi-8':  (41.30663, 69.28184, 150),   # relation 1752810 WIUT
-    'poi-10': (41.35174, 69.22200, 150),   # Turin politexnika
-    'poi-32': (41.28490, 69.26440, 120),   # Besh Qozon (filial)
-    'poi-33': (41.34780, 69.28529, 120),   # Palov markazi
-    'poi-39': (41.31720, 69.27150, 150),   # Mustaqillik maydoni
-    'poi-40': (41.34557, 69.28479, 120),   # Toshkent teleminorasi
-    'poi-41': (41.31876, 69.28507, 150),   # Oloy Bozori
-    'poi-43': (41.34780, 69.31550, 200),   # Botanika bog'i
+    'poi-0':  ('way/1501491817',   41.35048, 69.20427, 50),   # O'zMU
+    'poi-1':  ('way/1501506144',   41.35325, 69.20516, 50),   # TDTU
+    'poi-2':  ('relation/4113356', 41.35817, 69.17703, 50),   # Toshkent tibbiyot akademiyasi
+    'poi-3':  ('relation/7390576', 41.27217, 69.20570, 50),   # Nizomiy nomidagi O'zMPU
+    'poi-4':  ('way/1507999905',   41.33821, 69.33464, 50),   # Inha universiteti
+    'poi-5':  ('node/10168052773', 41.30287, 69.31495, 50),   # IT Park University
+    'poi-6':  ('way/130006920',    41.32406, 69.32098, 50),   # UWED
+    'poi-7':  ('relation/9585535', 41.30129, 69.27924, 50),   # TDSHU
+    'poi-8':  ('relation/1752810', 41.30661, 69.28182, 50),   # WIUT
+    'poi-9':  ('way/1031957069',   41.32830, 69.42799, 50),   # AKFA / Central Asian University (264 Milliy bog)
+    'poi-10': ('way/341828486',    41.35202, 69.22210, 50),   # Turin politexnika
+    'poi-32': ('node/9812702417',  41.28490, 69.26440, 50),   # Besh Qozon (Glinka)
+    'poi-33': ('node/13395472959', 41.34760, 69.28522, 50),   # Palov markazi
+    'poi-39': ('node/1857704645',  41.31539, 69.26744, 50),   # Mustaqillik maydoni (maydon markazi; metro emas)
+    'poi-40': ('way/325125766',    41.34559, 69.28475, 50),   # Toshkent teleminorasi
+    'poi-41': ('way/31961842',     41.31878, 69.28511, 50),   # Oloy Bozori
+    'poi-42': ('way/32003705',     41.30148, 69.24124, 100),  # O'zbekiston milliy bog'i (poligon markazi)
+    'poi-43': ('relation/2529374', 41.34447, 69.31660, 100),  # Botanika bog'i (poligon markazi)
 }
 _pmap = {p['id']: p for p in dist['pois']}
 _poi_err = {}
-for pid, (la, lo, tol) in _POI_OSM.items():
+for pid, (_ref, la, lo, tol) in _POI_OSM.items():
     p = _pmap[pid]
     dn = (_mlat - p['z'] / 110574.0 - la) * 110574.0
     de = (_mlon + p['x'] / _klon - lo) * _klon
     _poi_err[pid] = round(math.hypot(de, dn), 1)
-check(all(_poi_err[k] <= t for k, (_, _, t) in _POI_OSM.items()),
-      f'POI real OSM joyida (xato m: {_poi_err})')
+check(all(_poi_err[k] <= t for k, (_, _, _, t) in _POI_OSM.items()),
+      f'POI real OSM obyekti markazida (xato m: {_poi_err})')
+
+# Ikkinchi mustaqil manba: Google Maps (2027-01-01, Chrome orqali olingan nuqtalar).
+# Yandex Maps bot tekshiruviga yopiq edi. Katta maydonlar (bozor, bog', maydon) uchun
+# Google pin kirish nuqtasida bo'ladi — shuning uchun chegara kengroq.
+_LM_GM = {  # landmark id: (Google lat, Google lon, tol m)
+    'tashkent_city': (41.3120115, 69.2527619, 100),   # Nest One
+    'humo_arena':    (41.3077545, 69.2521083, 80),
+    'magic_city':    (41.3040548, 69.2446519, 100),
+    'ice_city':      (41.2966934, 69.2476620, 80),
+    'chorsu':        (41.3267357, 69.2350318, 150),
+    'tv_tower':      (41.3458023, 69.2847058, 80),
+    'hotel_uz':      (41.3113642, 69.2826782, 80),
+}
+_lm_gm_err = {}
+for k, (la, lo, tol) in _LM_GM.items():
+    dn = (_mlat - lm[k]['z'] / 110574.0 - la) * 110574.0
+    de = (_mlon + lm[k]['x'] / _klon - lo) * _klon
+    _lm_gm_err[k] = round(math.hypot(de, dn), 1)
+check(all(_lm_gm_err[k] <= t for k, (_, _, t) in _LM_GM.items()),
+      f'landmark Google Maps nuqtasida (xato m: {_lm_gm_err})')
+_POI_GM = {  # poi id: (Google lat, Google lon, tol m)
+    'poi-0':  (41.3503720, 69.2057274, 150),
+    'poi-1':  (41.3525405, 69.2067382, 200),
+    'poi-2':  (41.3574180, 69.1760290, 150),
+    'poi-4':  (41.3385250, 69.3345300, 100),
+    'poi-5':  (41.3031369, 69.3142289, 100),
+    'poi-6':  (41.3245987, 69.3217229, 120),
+    'poi-7':  (41.3017623, 69.2789644, 100),
+    'poi-8':  (41.3069797, 69.2833793, 150),
+    'poi-9':  (41.3284744, 69.4282954, 100),
+    'poi-10': (41.3507034, 69.2210652, 200),
+    'poi-32': (41.2848434, 69.2644052, 50),
+    'poi-39': (41.3152564, 69.2666269, 100),
+    'poi-40': (41.3458023, 69.2847058, 50),
+    'poi-41': (41.3193617, 69.2853387, 100),
+    'poi-42': (41.3040132, 69.2409455, 350),
+    'poi-43': (41.3448377, 69.3106849, 600),
+}
+_poi_gm_err = {}
+for pid, (la, lo, tol) in _POI_GM.items():
+    p = _pmap[pid]
+    dn = (_mlat - p['z'] / 110574.0 - la) * 110574.0
+    de = (_mlon + p['x'] / _klon - lo) * _klon
+    _poi_gm_err[pid] = round(math.hypot(de, dn), 1)
+check(all(_poi_gm_err[k] <= t for k, (_, _, t) in _POI_GM.items()),
+      f'POI Google Maps nuqtasida (xato m: {_poi_gm_err})')
 check(len(dist['parks']) == 20 and len(dist['trees']) == 1879
       and len(dist['pois']) == 64 and len(dist['avenues']) == 10 and len(dist['lamps']) == 1529,
       'parks/trees/pois/avenues/lamps sonlari')
+
+# Sayyohat faktlari (2027-01-01 da manbalar bilan tekshirilgan) — eski xato matnlar
+# qaytib kelmasligi va tuzatilganlari joyida turishi kerak.
+_BAD_FACTS = ['TDIU bitiruvchilari', '«Metallurg» xokkey', '2016-yilgi IIHF',
+              '«Iqtisodiyot tarixi» darsligidagi', 'Gumbaz diametri 32 m', 'Tayanch 85 m',
+              'Ochgan 2016', '2022-yilda ochilgan megakompleks']
+_bad_found = [x for x in _BAD_FACTS if x in html]
+check(not _bad_found, f'sayyohat faktlarida eski xato yoʻq (topildi: {_bad_found})')
+_GOOD_FACTS = ['Ochilgan 2019', '2021-yil 1-iyunda ochilgan', 'Gumbaz diametri ~86 m',
+               'Oyoqlari 93 m', '266,5 m, 51 qavat', '1985-yil 15-yanvarda ishga tushgan']
+_missing_facts = [x for x in _GOOD_FACTS if x not in html]
+check(not _missing_facts, f'tuzatilgan faktlar html da (yetishmadi: {_missing_facts})')
+# Taxminiy (OSM'da tasdiqlanmagan) POI lar UI'da «taxminiy» deb belgilangan bo'lishi shart.
+_approx = [p['id'] for p in dist['pois'] if p['id'].startswith('poi-') and 'taxminiy' in p['info']]
+_proc_parks = [p['id'] for p in dist['pois'] if 'yashil zona' in p['name']]
+check(len(_approx) == 26 and not (set(_approx) & set(_POI_OSM))
+      and len(_proc_parks) == 20
+      and all(_pmap[i]['info'].startswith('Protsedural') for i in _proc_parks),
+      f'taxminiy POI lar belgilangan ({len(_approx)} ta) va 20 protsedural park')
 for k, v in dist['districts'].items():
     xs = [p[0] for p in v['ring']]; zs = [p[1] for p in v['ring']]
     rb = [min(xs), min(zs), max(xs), max(zs)]
@@ -303,13 +385,12 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
     st, tree_body = get('assets/tree-vf.glb')
     check(st == 200 and tree_body[:4] == b'glTF' and len(tree_body) > 100_000,
           'assets/tree-vf.glb 200 + valid GLB')
-    st, avatar_new_body = get('assets/avatar.glb?v=2')
+    st, avatar_new_body = get('assets/avatar.glb?v=3')
     check(st == 200 and avatar_new_body[:4] == b'glTF' and len(avatar_new_body) > 1_000_000,
-          'assets/avatar.glb?v=2 served')
-    for texture_name in sorted(os.listdir(os.path.join(ROOT, 'assets', 'moto-textures'))):
-        st, texture_body = get(f'assets/moto-textures/{texture_name}')
-        check(st == 200 and len(texture_body) > 1_000,
-              f'moto texture {texture_name} served')
+          'assets/avatar.glb?v=3 served')
+    st, anims_body = get('assets/avatar-anims.glb?v=1')
+    check(st == 200 and anims_body[:4] == b'glTF' and len(anims_body) > 500_000,
+          'assets/avatar-anims.glb?v=1 served')
     for k in dist['districts']:
         st, body = get(f'data/d_{k}.bin')
         check(st == 200 and len(body) == dist['districts'][k]['bytes'], f'data/d_{k}.bin 200 + size')
@@ -347,14 +428,14 @@ check("'/assets/moto.glb'" in html_src and 'userMotoModel' in html_src,
       'game loads supplied motorcycle GLB model')
 check('MOTO_RIDER_SEAT' in html_src and 'placeMotoRider(v, SAYR.yaw)' in html_src,
       'motorcycle rider is placed at the driver saddle, not the sidecar')
-check('moto-textures/${name}-${channel}.webp' in html_src and 'mat.normalMap' in html_src and 'mat.metalnessMap' in html_src,
-      'game applies supplied motorcycle PBR maps')
-check("'/assets/tree-vf.glb'" in html_src and 'getObjectByName(\'VF_Tree3\')' in html_src and 'supplied: true' in html_src,
-      'game uses supplied VF tree GLB, without procedural tree fallback')
+check('moto-textures' not in html_src and "model.name = 'vintage_scooter'" in html_src,
+      'game uses Fab Vintage Scooter GLB with embedded materials')
+check("'/assets/tree-vf.glb'" in html_src and "getObjectByName('Lowpoly_Tree_06')" in html_src and 'supplied: true' in html_src,
+      'game uses Fab Low Poly Tree Set variant, without procedural tree fallback')
 check('new THREE.IcosahedronGeometry(2.9, 0)' not in html_src and 'new THREE.CylinderGeometry(0.34, 0.52, 3.6, 5)' not in html_src,
       'previous generated low-poly trees are removed')
-check("window.AVATAR_DATA_URI || '/assets/avatar.glb?v=2'" in html_src,
-      'site loads new versioned human GLB URL to bypass stale service-worker cache')
+check("window.AVATAR_DATA_URI || '/assets/avatar.glb?v=3'" in html_src and 'avatar-anims.glb?v=1' in html_src,
+      'site loads versioned Fab avatar + animation GLBs to bypass stale service-worker cache')
 check('function buildPerson() {' in html_src and '// Faqat foydalanuvchi bergan GLB' in html_src,
       'avatar uses only supplied GLB; no block-character fallback')
 check('roundBoxGeo' not in html_src and 'facePatchGeo' not in html_src,

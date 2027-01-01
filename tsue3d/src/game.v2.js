@@ -249,8 +249,19 @@ const IS_MOBILE = (Math.min(window.innerWidth, window.innerHeight) < 820 && (nav
   || /Android|iPhone|iPad|iPod|Mobile|Opera Mini/i.test(navigator.userAgent);
 window.IS_MOBILE = IS_MOBILE;
 const DPR_MAX = IS_MOBILE ? 1.35 : 2;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE, powerPreference: 'high-performance',
-  logarithmicDepthBuffer: !IS_MOBILE });   // v0.20 — telefonda logarifmik chuqurlik juda qimmat
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE, powerPreference: 'high-performance',
+    logarithmicDepthBuffer: !IS_MOBILE });   // v0.20 — telefonda logarifmik chuqurlik juda qimmat
+} catch (e) {
+  /* WebGL yo'q — qora/bo'sh ekran o'rniga tushunarli xabar */
+  const nogl = document.createElement('div');
+  nogl.id = 'nogl';
+  nogl.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:#0b1220;color:#e7eefc;font:15px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif';
+  nogl.textContent = '3D xarita uchun brauzeringizda WebGL kerak. Sahifani yangilang yoki boshqa brauzerda oching.';
+  document.body.appendChild(nogl);
+  throw new Error('WebGL mavjud emas');
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_MAX));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -2986,16 +2997,20 @@ if (THREE.GLTFLoader && typeof Request !== 'undefined') {
   new THREE.GLTFLoader().load('/assets/tree-vf.glb', gltf => {
     try {
       const treeModel = gltf.scene;
-      const source = treeModel.getObjectByName('VF_Tree3');
-      if (!source) throw new Error('VF_Tree3 mesh GLB ichida topilmadi');
+      // Fab "Low Poly Tree Set" ichidan bitta keng soyabonli daraxt tanlanadi.
+      const treeRoot = treeModel.getObjectByName('RootNode') || treeModel;
+      const variants = treeRoot.children.filter(o => /^Lowpoly_Tree_/.test(o.name));
+      const source = treeModel.getObjectByName('Lowpoly_Tree_06') || variants[0];
+      if (!source) throw new Error('Lowpoly_Tree varianti GLB ichida topilmadi');
       treeModel.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(source);
       const size = new THREE.Vector3(); bounds.getSize(size);
-      if (!(size.y > 0)) throw new Error('VF daraxt balandligi aniqlanmadi');
+      const center = new THREE.Vector3(); bounds.getCenter(center);
+      if (!(size.y > 0)) throw new Error('Daraxt balandligi aniqlanmadi');
       const targetHeight = 7.0;
       const unitScale = targetHeight / size.y;
       const normalize = new THREE.Matrix4().makeScale(unitScale, unitScale, unitScale);
-      normalize.premultiply(new THREE.Matrix4().makeTranslation(0, -bounds.min.y * unitScale, 0));
+      normalize.premultiply(new THREE.Matrix4().makeTranslation(-center.x * unitScale, -bounds.min.y * unitScale, -center.z * unitScale));
       const T = (EXTRA && Array.isArray(EXTRA.trees) && EXTRA.trees.length)
         ? EXTRA.trees : (Array.isArray(window.TREES) ? window.TREES : []);
       if (!T.length) throw new Error('Daraxt joylashuvlari topilmadi');
@@ -3020,6 +3035,11 @@ if (THREE.GLTFLoader && typeof Request !== 'undefined') {
       if (!instanced.length) throw new Error('VF daraxt mesh geometriyasi topilmadi');
       EXTRA_TREE_SET.meshes = instanced;
       EXTRA_TREE_SET.data = T.map(p => [p[0], p[1]]);
+      { const g0 = instanced[0].geometry; g0.computeBoundingBox();
+        window.TREE_DEBUG = { source: source.name, partH: +(size.y).toFixed(2), unitScale: +unitScale.toFixed(2),
+          geoMinY: +g0.boundingBox.min.y.toFixed(2), geoMaxY: +g0.boundingBox.max.y.toFixed(2),
+          parts: instanced.length, firstT: T[0], mat: instanced[0].material.name,
+          transparent: !!instanced[0].material.transparent, opacity: instanced[0].material.opacity }; }
       // Remove the old procedural forest only after the supplied model loaded successfully.
       const oldForest = [window.P_CROWN_MESH, window.P_TRUNK_MESH].filter(Boolean);
       for (const mesh of oldForest) mesh.visible = false;
@@ -7891,7 +7911,8 @@ function sayrMesh(geo, mat, x, y, z) {
    Fayl: assets/avatar.glb — manba mesh, material, tekstura va animatsiyalar saqlangan.
    Animatsiyalar: idle / walk / sprint / sit / drive
    ================================================================ */
-const AVATAR_URL = window.AVATAR_DATA_URI || '/assets/avatar.glb?v=2'; // versioned URL busts stale avatar cache on installed service workers
+const AVATAR_URL = window.AVATAR_DATA_URI || '/assets/avatar.glb?v=3';
+const AVATAR_ANIMS_URL = window.AVATAR_ANIMS_DATA_URI || '/assets/avatar-anims.glb?v=1'; // versioned URL busts stale avatar cache on installed service workers
 const AV = { ready: false, mixer: null, actions: {}, cur: '', url: AVATAR_URL, root: null, ground: false, yOff: {} };
 
 /* har bir klip uchun oyoq yerga tegadigan siljishni oldindan o'lchash */
@@ -7949,7 +7970,8 @@ function avatarAnim(dt, state) {
   if (state === 'drive' && AV.rig) {
     // Apply a seated/riding pose after the source animation has updated the skeleton.
     const pose = (name, x, y, z) => {
-      const b = AV.rig[name];
+      const short = name.replace(/^mixamorig:/, '');
+      const b = AV.rig[name] || AV.rig[short] || AV.rig['mixamorig:' + short];
       if (!b) return;
       b.quaternion.copy(b.userData.avatarBaseQ);
       b.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)));
@@ -7997,26 +8019,33 @@ function loadAvatarGLB(group) {
       o.userData.avatarBaseQ = o.quaternion.clone();
       AV.rig[o.name] = o;
     });
-    for (const c of g.animations) AV.actions[c.name] = AV.mixer.clipAction(c);
-    // Source GLB provides t_pose and walking; map these source clips to game states.
-    // The source's t_pose clip is literally arms-out; use a near-still walking pose for idle instead.
-    AV.actions.idle = AV.actions.walking
-      ? AV.mixer.clipAction(AV.actions.walking.getClip().clone()) : null;
-    if (AV.actions.idle) AV.actions.idle.setEffectiveTimeScale(0.01);
-    AV.actions.walk = AV.actions.walking;
-    AV.actions.sprint = AV.actions.walking;
-    AV.actions.sit = AV.actions.t_pose || AV.actions['t_pose.002'];
-    // A motorcycle rider should not use the standing T-pose. Reuse the source walk cycle and
-    // add a seated skeletal pose procedurally while mounted (see avatarAnim).
-    AV.actions.drive = AV.actions.walking
-      ? AV.mixer.clipAction(AV.actions.walking.getClip().clone()) : null;
-    if (AV.actions.drive) AV.actions.drive.setEffectiveTimeScale(0.01);
-    for (const k2 of ['walk', 'sprint', 'sit', 'drive', 'idle']) if (AV.actions[k2]) AV.actions[k2].setLoop(THREE.LoopRepeat, Infinity);
-    avatarMeasureClips(['idle', 'walk', 'sprint', 'sit', 'drive']);
-    AV.ready = true;
-    window.AVATAR_READY = Object.keys(AV.actions);
-    window.AVATAR_YOFF = AV.yOff;
-    avatarSetClip('idle', 0);
+    const bindAvatarAnims = (clipsSrc) => {
+      const clips = clipsSrc || [];
+      const pick = (...names) => clips.find(c => names.includes(c.name));
+      const idleClip = pick('Idle_Relaxed', 'Idle_Breathing', 'Idle_Look_Around');
+      const walkClip = pick('Walk_Forward');
+      const runClip = pick('Run_Forward') || walkClip;
+      const mk = (clip) => clip ? AV.mixer.clipAction(clip) : null;
+      AV.actions = {};
+      AV.actions.idle = mk(idleClip);
+      AV.actions.walk = mk(walkClip);
+      AV.actions.sprint = mk(runClip);
+      AV.actions.sit = mk(pick('Idle_Relaxed')) || AV.actions.idle;
+      // A motorcycle rider uses a seated skeletal pose applied after the idle clip (see avatarAnim).
+      AV.actions.drive = idleClip ? AV.mixer.clipAction(idleClip.clone()) : null;
+      if (AV.actions.drive) AV.actions.drive.setEffectiveTimeScale(0.01);
+      for (const k2 of ['walk', 'sprint', 'sit', 'drive', 'idle']) if (AV.actions[k2]) AV.actions[k2].setLoop(THREE.LoopRepeat, Infinity);
+      avatarMeasureClips(['idle', 'walk', 'sprint', 'sit', 'drive']);
+      AV.ready = true;
+      window.AVATAR_READY = Object.keys(AV.actions).filter(k => AV.actions[k]);
+      window.AVATAR_YOFF = AV.yOff;
+      avatarSetClip('idle', 0);
+    };
+    // Asosiy GLB faqat qahramon mesh/skeletini beradi; animatsiyalar alohida Fab paketidan.
+    new THREE.GLTFLoader().load(AVATAR_ANIMS_URL, ag => bindAvatarAnims(ag.animations), undefined, err => {
+      window.AVATAR_ANIMS_FAIL = String(err && err.message || err);
+      bindAvatarAnims(g.animations);
+    });
   }, undefined, err => { window.AVATAR_FAIL = String(err && err.message || err); });
 }
 
@@ -8265,52 +8294,21 @@ function buildMotoMesh() {
     window.MOTO_MODEL_PROMISE = new Promise((resolve, reject) => {
       if (!THREE.GLTFLoader) { reject(new Error('GLTFLoader mavjud emas')); return; }
       new THREE.GLTFLoader().load('/assets/moto.glb', gltf => {
-        const textureLoader = new THREE.TextureLoader();
-        const materialMaps = {
-          LP_Body: 'body', LP_Cart: 'cart', LP_FChain: 'chain',
-          LP_SWhels: 'swheel', LP_Wheels: 'wheels',
-          LP_SWGlass: 'glass', LP_Glass: 'glass'
-        };
-        const channels = ['base', 'normal', 'rough', 'metal', 'ao'];
-        const loaded = {};
-        const loadTexture = (name, channel) => new Promise((res, rej) => {
-          textureLoader.load(`/assets/moto-textures/${name}-${channel}.webp`, tex => {
-            tex.flipY = false;
-            if (channel === 'base' && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-            tex.needsUpdate = true; res(tex);
-          }, undefined, rej);
+        gltf.scene.traverse(obj => {
+          if (!obj.isMesh) return;
+          obj.castShadow = false; obj.receiveShadow = true;
         });
-        Promise.all(Object.entries(materialMaps).flatMap(([part, name]) => channels
-          .filter(channel => name === 'glass' ? channel === 'normal' || channel === 'ao' : true)
-          .map(channel => loadTexture(name, channel).then(tex => { (loaded[part] ||= {})[channel] = tex; }))))
-          .then(() => {
-            gltf.scene.traverse(obj => {
-              const maps = loaded[obj.name];
-              if (!obj.isMesh || !maps) return;
-              if (obj.geometry.attributes.uv && !obj.geometry.attributes.uv2)
-                obj.geometry.setAttribute('uv2', obj.geometry.attributes.uv);
-              const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
-              for (const mat of materials) {
-                if (maps.base) { mat.map = maps.base; if (mat.color) mat.color.set(0xffffff); }
-                if (maps.normal) mat.normalMap = maps.normal;
-                if (maps.rough) { mat.roughnessMap = maps.rough; mat.roughness = 1; }
-                if (maps.metal) { mat.metalnessMap = maps.metal; mat.metalness = 1; }
-                if (maps.ao) { mat.aoMap = maps.ao; mat.aoMapIntensity = 1; }
-                mat.needsUpdate = true;
-              }
-            });
-            resolve(gltf.scene);
-          }).catch(reject);
+        resolve(gltf.scene);
       }, undefined, reject);
     });
   }
   window.MOTO_MODEL_PROMISE.then(source => {
     const model = source.clone(true);
-    model.name = 'IZ49_Mesh';
+    model.name = 'vintage_scooter';
     const fit = new THREE.Group();
     fit.name = 'motoModelFit';
-    fit.rotation.y = Math.PI / 2; // GLB oldinga +Z; o‘yin transporti oldinga +X.
-    fit.scale.setScalar(0.88);
+    fit.rotation.y = Math.PI / 2; // Fab "Vintage Scooter": old tomoni +Z; o'yin transporti oldinga +X.
+    fit.scale.setScalar(1.95 / 6.22); // model uzunligi ~6.22 birlik -> ~1.95 m
     fit.add(model);
     fit.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(fit);
@@ -8319,8 +8317,10 @@ function buildMotoMesh() {
     fallback.visible = false;
     root.add(fit);
     root.userData.modelState = 'loaded';
+    window.MOTO_MODEL_STATE = 'loaded';
   }).catch(error => {
     root.userData.modelState = 'fallback';
+    window.MOTO_MODEL_STATE = 'fallback';
     console.warn('Moto modeli yuklanmadi; vaqtinchalik model ishlatiladi:', error.message);
   });
   return root;
@@ -9396,25 +9396,26 @@ window.AudioFX = AudioFX;
   btn.addEventListener('click', () => { AudioFX.setMuted(!AudioFX.isMuted()); paint(); AudioFX.click(); });
 })();
 
-/* ---- Sayyohat (v0.29 — 71 stop: 7 landmark + 64 OSM nuqta) ----
-   Landmarklar — to'plangan (kuratsiya qilingan) ma'lumot; 64 OSM nuqtasi —
-   OpenStreetMap'dan olingan haqiqiy nom/kategoriya/manzil (tuman OSM ringiga
-   point-in-polygon bilan aniqlanadi). Qo'shimcha ma'lumot O'YLAB TO'QILMAYDI. */
+/* ---- Sayyohat (71 stop: 7 landmark + 64 nuqta) ----
+   7 landmark — manbalar bilan tekshirilgan faktlar (README/AUDIT ga qarang).
+   64 nuqta: 18 tasi OSM/Google obyekti bilan tasdiqlangan; 26 tasi taxminiy
+   (litsey/maktab/bog'cha/tarmoq restoran/o'quv markazi; info'sida «taxminiy»
+   belgisi bor) va 20 tasi protsedural yashil zona. Yozuv ko'rsatiladi: */
 const TOUR_LANDMARKS = [
-  { id: 'tashkent_city', kicker: 'Nest One · 266 m', name: 'Tashkent City', meta: "41.3121° N · 69.2519° E · Balandlik 266 m",
-    fact: "Nest One — poytaxtning eng baland turar-joy minoralaridan biri. 2017-yilda TDIU bitiruvchilari kiberxavfsizlik tizimini ishlab chiqqan kampus bu yerdan 2 km sharqda joylashgan." },
-  { id: 'humo_arena', kicker: "Muz saroyi · 12 500 o'rin", name: 'Humo Arena', meta: "41.3080° N · 69.2519° E · Ochgan 2016",
-    fact: "Humo Arena — MDHdagi eng yirik muz saroylaridan. «Metallurg» xokkey klubi uy arenasi va 2016-yilgi IIHF U18 jahon chempionati mezboni. Fasadidagi kumush «Humo» qanotlari — 14 m balandlikda." },
-  { id: 'magic_city', kicker: "Ko'ngilochar park", name: 'Magic City', meta: "41.3036° N · 69.2451° E · Toshkentning ikki yoqasi",
-    fact: "Magic City — 2022-yilda ochilgan megakompleks: 8 ta tematik zona, 50+ attraksion, mehmonxona va akvapark. Kechasi kumush-koʻk LED shousi butun koʻrinishdan koʻrinadi." },
+  { id: 'tashkent_city', kicker: 'Nest One · 266 m', name: 'Tashkent City', meta: "41.3121° N · 69.2519° E · 266,5 m · 51 qavat",
+    fact: "Nest One — Oʻzbekistonning eng baland binosi: 266,5 m, 51 qavat. Qurilish 2019-yilda boshlangan, bino 2023-yilda ochilgan." },
+  { id: 'humo_arena', kicker: "Muz saroyi · 12 500 o'rin", name: 'Humo Arena', meta: "41.3080° N · 69.2519° E · Ochilgan 2019",
+    fact: "Humo Arena — 2019-yil 15-martda ochilgan, 12 500 oʻrinli muz saroyi. «Humo» xokkey klubi uy arenasi; 2024-yilda IIHF U18 Osiyo va Okeaniya chempionatiga mezbonlik qilgan." },
+  { id: 'magic_city', kicker: "Ko'ngilochar park", name: 'Magic City', meta: "41.3036° N · 69.2451° E · Besh-Yogʻoch · Chilonzor",
+    fact: "Magic City — 2021-yil 1-iyunda ochilgan, 21 gektarli park: 11 tematik koʻcha, 40+ attraksion, akvarium va 57 m balandlikdagi qalʼa. Har kuni kechqurun musiqali favvora shousi boʻladi." },
   { id: 'ice_city', kicker: "Yopiq muz majmuasi", name: 'Ice City', meta: "41.2967° N · 69.2478° E",
-    fact: 'Ice City — Toshkentning yopiq muz majmuasi: konkida uchish, xokkey mashgʻulotlari va muz shoulari. Ochilish vaqti: har kuni 09:00–23:00, kirish 35 000 soʻm dan.' },
-  { id: 'chorsu', kicker: "Gumbaz · 1980", name: 'Chorsu bozori', meta: "41.3262° N · 69.2362° E · Gumbaz diametri 32 m",
-    fact: "Chorsu — Toshkentning 2000 yillik bozori. Katta gumbaz ostida goʻsht, non va ziravorlar; yon ayvonda esa meva-sabzavot. TDIU «Iqtisodiyot tarixi» darsligidagi eng mashhur manzil." },
-  { id: 'tv_tower', kicker: "375 m · 1985", name: 'Toshkent teleminorasi', meta: "41.3456° N · 69.2847° E · Tayanch 85 m",
-    fact: "375 metr — Toshkent teleminorasi Markaziy Osiyodagi eng baland inshoot. 1 000 tonnalik antenna asosida turibdi; 1978-yilda qurilgan, 1985-yilda foydalanishga topshirilgan." },
-  { id: 'hotel_uz', kicker: "1974 · 17 qavat", name: 'Hotel Uzbekistan', meta: "41.3114° N · 69.2828° E · 17 qavat · 243 xona",
-    fact: "«Oʻzbekiston» mehmonxonasi 1974-yilda Toshkent zilzilasidan keyin shahar qiyofasini qayta tiklash ramzi sifatida qurilgan. Kumush plastinka fasad va 1970-yillar sovet modernizmi namunasi." }
+    fact: 'Ice City — Toshkentning yopiq muz majmuasi: konkida uchish, xokkey mashgʻulotlari va muz shoulari. Ish vaqti va narxlar oʻzgaradi — joyida tekshiring.' },
+  { id: 'chorsu', kicker: "Gumbaz · 1990", name: 'Chorsu bozori', meta: "41.3262° N · 69.2362° E · Gumbaz diametri ~86 m",
+    fact: "Chorsu — Toshkentning eng qadimiy bozori; savdo tarixi 2000 yildan ortiq. Zamonaviy gumbaz 1985–1990-yillarda qurilgan (diametri ~86 m); 2026-yil iyulda Toshkent modernizmi tarkibida UNESCO roʻyxatiga kiritilgan." },
+  { id: 'tv_tower', kicker: "375 m · 1985", name: 'Toshkent teleminorasi', meta: "41.3456° N · 69.2847° E · Oyoqlari 93 m",
+    fact: "375 metr — Toshkent teleminorasi Markaziy Osiyodagi eng baland inshootlardan biri. Qurilish 1978-yilda boshlangan, minora 1985-yil 15-yanvarda ishga tushgan; uchta 93 m konus oyoq ustida turadi." },
+  { id: 'hotel_uz', kicker: "1974 · 17 qavat", name: 'Hotel Uzbekistan', meta: "41.3114° N · 69.2828° E · 17 qavat",
+    fact: "«Oʻzbekiston» mehmonxonasi 1974-yilda ochilgan. 1966-yilgi zilziladan soʻng loyiha 17 qavatga qisqartirilib, seysmik mustahkamlikka alohida eʼtibor berilgan; fasadida panjara naqshli quyoshdan himoya panellari bor." }
 ];
 const TOUR_CAT_ORDER = ['university', 'educenter', 'lyceum', 'school', 'kindergarten', 'food', 'park', 'spot'];
 const TOUR_CAT_UZ = {
