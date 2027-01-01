@@ -1,9 +1,10 @@
-# 3D aktivlar provenance (Fab, 2027-01-01)
+# 3D aktivlar provenance
 
-Barcha uchta o'yin aktivlari Fab.com dan **bepul** (Fab Standard License) yuklab olindi.
-Akkaunt va to'lov ishlatilmadi (guest download). Eski litsenziyasi noma'lum arxivlar
-(`russian-girl-west-animated.zip`, `moto.zip` / `IZ49_Mesh.fbx`, noma'lum `tree-vf.glb`)
-va `moto-textures/` olib tashlandi.
+Moto va daraxt aktivlari Fab.com dan **bepul** (Fab Standard License) yuklab olindi
+(2027-01-01, guest download, akkaunt va to'lovsiz). Eski `moto.zip` / `IZ49_Mesh.fbx`,
+noma'lum `tree-vf.glb` va `moto-textures/` olib tashlandi.
+**Personaj** esa foydalanuvchi talabiga ko'ra uning o'z eski `avatar.glb` fayliga
+qaytarildi (rus qizi modeli, 5.43 MB, `walking` + `t_pose` kliplari).
 
 ## Mototsikl — `moto.glb`
 
@@ -19,22 +20,17 @@ va `moto-textures/` olib tashlandi.
 - Geometriya o'yin haydash boshqaruvi uchun faqat yo'naltirilib masshtablandi; shakl
   qayta qurilmadi.
 
-## Avatar — `avatar.glb` + `avatar-anims.glb`
+## Avatar — `avatar.glb`
 
-- Fab listing: **Creative Characters FREE — Animated Low Poly 3D Models** by **ithappy**
-  — https://www.fab.com/listings/94fd60a2-5659-4fc4-af1d-a8cdd2681c2e
-- Litsenziya: Fab Standard License (Free). Yuklangan: 2027-01-01.
-- `avatar.glb` (1.75 MB): listingdagi `Creative_Character_free.glb` — 32 mesh, 44 suyakli
-  humanoid rig (`Root`, `Hips`, `LeftUpLeg`, `LeftLeg`, `LeftArm`, ... `mixamorig:` prefiksi
-  yo'q), bitta tekstura, 2 material. GLB ning o'zida animatsiya klipi yo'q.
-- `avatar-anims.glb` (876 KB): listingning Unity paketidagi `Aminset_Basic.fbx` dan
-  FBX2glTF 0.9.7 bilan GLB ga aylantirilgan 29 ta klip. O'yin `Idle_Relaxed` → `idle`,
-  `Walk_Forward` → `walk`, `Run_Forward` → `sprint`, `sit`/`drive` — `Idle_Relaxed`
-  (haydashda protsedural o'tirish pozasi) klip xaritasi orqali ishlatiladi.
-- Suyak nomlari yangi rigga moslashtirildi (`pose()` `mixamorig:` prefiksli va prefikssiz
-  nomlarni topadi). Materiallar/teksturalar GLB ichidan o'zgartirilmasdan ishlatiladi.
-- Standalone `tsue-campus-v3.html` uchun ikkala GLB base64 inline qilinadi
-  (`window.AVATAR_DATA_URI`, `window.AVATAR_ANIMS_DATA_URI`).
+- Manba: foydalanuvchi bergan eski model (rus qizi, `russian-girl-west-animated.zip` dan
+  ilgari tayyorlangan `avatar.glb`), commit `e161c1d` dan tiklandi (2027-01-01).
+- Fayl: 5.43 MB, 10 mesh, 15 tekstura, bitta skeleton (`mixamorig*` suyaklari) va
+  ichki kliplar: `walking`, `t_pose`, `t_pose.002`.
+- Yuklovchi: `idle`/`drive` — `walking` klipining sekinlashtirilgan nusxasi,
+  `walk`/`sprint` — `walking`, `sit` — `t_pose`. Haydashda protsedural o'tirish pozasi
+  qo'llanadi; `pose()` suyak nomlarini `mixamorig:`/`mixamorig`/prefikssiz ko'rinishda topadi.
+- Standalone `tsue-campus-v3.html` uchun GLB base64 inline qilinadi (`window.AVATAR_DATA_URI`).
+- Fab varianti (`Creative Characters FREE` + `avatar-anims.glb`) ishlatilmaydi.
 
 ## Daraxt — `tree-vf.glb`
 

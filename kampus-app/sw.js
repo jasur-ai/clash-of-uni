@@ -1,5 +1,5 @@
-/* KAMPUS TDIU service worker (v0.32.4-r4) — offline-first cache */
-const CACHE = 'kampus-v0.32.4-r4';
+/* KAMPUS TDIU service worker (v0.32.4-r5) — offline-first cache */
+const CACHE = 'kampus-v0.32.4-r5';
 const PRECACHE = ['/', '/manifest.webmanifest', '/assets/icon-192.png', '/assets/icon-512.png'];
 
 self.addEventListener('install', e => {

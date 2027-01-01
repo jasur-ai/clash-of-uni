@@ -1,7 +1,42 @@
 # Changelog — Clash of Uni (KAMPUS: TDIU)
 
 Barcha muhim o'zgarishlar. Versiya manbasi: `kampus-app/package.json`.
-Joriy versiya: **v0.32.4**.
+Joriy versiya: **v0.32.4-r5**.
+
+## [2027-01-01] — Personaj eski holatga qaytarildi; moto boshqaruvi va chavandoz pozasi tuzatildi (v0.32.4-r5)
+- **Avatar:** Fab o'yinchoq personaji o'rniga foydalanuvchining eski rus qizi modeli
+  (`e161c1d` dagi `avatar.glb`, 5.43 MB, ichki `walking`/`t_pose` kliplari) qaytarildi.
+  `avatar-anims.glb` olib tashlandi; yuklovchi `walking` nusxasidan `idle`/`drive` klipini
+  yasaydi. `AVATAR_URL` → `?v=4`, `sw.js` keshi `r5`.
+- **Moto o'tirish pozasi:** suyak nomlari `mixamorigLeftUpLeg` ko'rinishida bo'lgani uchun
+  ilgari poza umuman qo'llanmayotgan edi; qidiruv endi `mixamorig:`/`mixamorig`/prefikssiz
+  nomlarni topadi. Chavandoz egarda o'tiradi, qo'llar rulda, oyoqlar polga tayanadi
+  (`MOTO_RIDER_SEAT = {x:-0.42, y:-0.22, z:0}`).
+- **Moto boshqaruvi:** maksimal tezlik 240 → **110 km/soat** (30.5 m/s), tezlanish 5.5 m/s²,
+  burilish 3.0 rad/s (yaw cap 3.2), kichikroq kollision radiusi (0.85 m) va to'siq oldida
+  avtomatik yon tomonga sirg'alish; daraxt tekshiruvi radiusi `r+1.0` → `r+0.45`.
+- Skuter modelining ikkala g'ildiragi endi tezlikka mos aylanadi (lokal Y o'qi);
+  zaxira model g'ildiraklari ham root.userData.wheels ga ulandi.
+- Sayr boshlanishida personaj oldinda daraxt/bino bo'lmagan eng ochiq yo'nalishga qaraydi
+  (16 yo'nalish ichidan 44 m gacha ochiqligi tekshiriladi).
+- Qayta ko'rik: tushgandan keyin poza to'g'ri tik holatga qaytadi, Sayyohat 1/71 ochiladi,
+  0 page/console error. `smoke.py` PASS; README, kampus-app README, LICENSES,
+  FAB-PLAN va moto-attribution yangilandi.
+
+## [2027-01-01] — O'yin va egallash funksiyalari olib tashlandi (faqat 3D model, Sayr, Sayyohat qoldi)
+- UI: **Sinov**, **Darvoza (1v1)**, **Mavsum**, **QR check-in**, **Egallash**, **Yangilash /
+  Tezlashtirish**, resurs HUD (Mablag'/Bilim/Nufuz/Energiya), bino darajasi, navbat paneli va
+  fakultet tanlash olib tashlandi. Nav endi 3 tugma: **Kampus**, **Sayr**, **Sayyohat**.
+- Kod: quiz, duel, season, claim, checkin, upgrade, resurs oqimi va ularning
+  `localStorage` maydonlari olib tashlandi; holat `tsue_campus_v3` (faqat tanlangan kampus).
+  Binolar endi to'liq balandlikda turadi (daraja bo'yicha o'sish yo'q), yorliqlarda faqat
+  bino nomi. Bino kartochkasi: **Ma'lumot / Xonalar / Ichki ko'rinish** (tavsif, manzil,
+  qavatlar, maydon).
+- Sayr va Sayyohat to'liq saqlanadi; Sayyohat yakunida resurs mukofoti olib tashlandi.
+- `smoke.py`: 256 tekshiruv PASS — o'yinchilik DOM id'lari va funksiyalari yo'qligi uchun
+  yangi gate'lar qo'shildi. `port-check.sh` OK, `integ.js` 0 xato; brauzer (headless Chrome):
+  nav 3 tugma, bino kartochkasi + interyer, Sayr va Sayyohat ishlaydi, 0 page/console error.
+- `index.html` 1 462 778 B; README/ARCHITECTURE/kampus-app README yangilandi.
 
 ## [2027-01-01] — Litsenziyasiz 3D aktivlar Fab bepul aktivlariga almashtirildi
 - Barcha uchta aktiv Fab.com dan **bepul** (Fab Standard License, guest download — akkaunt

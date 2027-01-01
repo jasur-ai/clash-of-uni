@@ -1,10 +1,10 @@
 # Fab.com aktiv rejasi — faqat BEPUL variantlar (2027-01-01)
 
-> **BAJARILDI (2027-01-01).** Uchala aktiv ham Fab'dan bepul (guest download, akkauntsiz)
-> yuklab olindi va o'yinga ulandi: `Creative Characters FREE` (avatar + `Aminset_Basic`
-> animatsiyalari), `Vintage Scooter` (moto), `Low Poly Tree Set` (`Lowpoly_Tree_06`).
-> Eski litsenziyasiz fayllar va `moto-textures/` o'chirildi. `kampus-app/assets/` jami
-> **5.9 MB** (avatarsiz 9.7 MB edi), qo'shimcha `avatar-anims.glb` 876 KB.
+> **BAJARILDI (2027-01-01), keyin AVATAR QAYTARILDI.** Fab'dan bepul (guest download,
+> akkauntsiz) `Vintage Scooter` (moto) va `Low Poly Tree Set` (`Lowpoly_Tree_06`) olindi
+> va o'yinda qoldi. Foydalanuvchi talabiga ko'ra personaj eski `avatar.glb` (5.43 MB,
+> `walking`/`t_pose` kliprlari) ga qaytarildi; Fab avatar + `avatar-anims.glb` olib tashlandi.
+> `kampus-app/assets/` jami **8.6 MB**.
 > Batafsil: `LICENSES.md`, `tsue3d/assets/moto-model-attribution.md`.
 
 Maqsad: litsenziyasi tasdiqlanmagan `avatar.glb`, `moto.glb`, `tree-vf.glb` ni

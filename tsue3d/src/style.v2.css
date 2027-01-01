@@ -101,6 +101,9 @@ h1 { font-size: 0; margin: 0; }
 .p-sub b { color: #6ee7ff; }
 .p-x { margin-left: auto; color: #7f93b8; font-size: 15px; padding: 6px 8px; border-radius: 10px; }
 .p-desc { font-size: 12px; color: #9db0d1; line-height: 1.5; margin: 10px 0 8px; }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 12px; border-bottom: 1px solid rgba(120,160,230,.1); }
+.kv span { color: #8ba0c6; flex: none; }
+.kv b { color: #e7eefc; font-weight: 600; text-align: right; }
 .p-prod {
   display: inline-block; font-size: 12px; font-weight: 800; color: #8ee6a8;
   background: rgba(142,230,168,.1); border: 1px solid rgba(142,230,168,.25);

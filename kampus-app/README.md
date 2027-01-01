@@ -1,13 +1,13 @@
 # KAMPUS: TDIU — deploy + bot qo'llanmasi (v0.32.4)
 
-Bu papkada **tayyor Mini App** bor: `index.html` (≈1.49 MB — three.js + 3D kampus +
-o'yin mantiqi ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
+Bu papkada **tayyor Mini App** bor: `index.html` (≈1.40 MB — three.js + 3D kampus +
+ilova mantig'i ichida) + **`data/` — 12 tuman geometriyasi lazy-load qilinadi**
 (`d_<tuman>.bin` × 12, 5.1 MB; `roads.bin` 124 KB — 8 844 ta haqiqiy ko'cha).
 Jami **253 328 ta haqiqiy OSM binosi** (12 tumanning hammasi haqiqiy relation chegaralari).
 Server shart emas; bot uchun `api/` papkasidagi 2 ta serverless funksiya bor.
 
 > **v0.21 da nima yangi:** v0.15 ustiga (v0.16–v0.20 avtor tomonida qilindi, repoga to'g'ridan-to'g'ri port qilinmadi — v0.21 yig'indi holat porte qilindi):
-> **Avatar** — tashqi `assets/avatar.glb` (5.4 MB; build `../tsue3d/assets/` dan nusxalaydi), 1.80 m; idle/walk/sprint/sit/drive ·
+> **Avatar** — tashqi `assets/avatar.glb` (5.43 MB, foydalanuvchi bergan eski personaj; ichida `walking`/`t_pose` kliprlar, build `../tsue3d/assets/` dan nusxalaydi), 1.80 m; idle/walk/sprint/sit/drive · haydashda o'tirish pozasi (qo'llar rulda, oyoqlar polga tayanadi) ·
 > **256 px fasad teksturasi** + derazalar tunda yonadi (~58 %, emissive glow) · **blob-soya** avatar/transport ostida ·
 > real-vaqt soyasi o'chiq, **siluet soya** ishlatiladi (sahna masshtabida to'g'ri) · HUD telefon qatlami (4 tugma, ajratilgan) ·
 > `__DN_HOLD` debug bayrog'i (test uchun tun vaqti qotiriladi) · joystik/minimap joyi to'g'rilandi.
@@ -40,7 +40,7 @@ Server shart emas; bot uchun `api/` papkasidagi 2 ta serverless funksiya bor.
 > `E` bilan chiqish. **Google-Maps-uslubidagi kamera**: chap sudrash orbit, o'ng/o'rta/Shift pan, g'ildirak/pinch zoom,
 > `#mapctl` pad (▲◀▶▼ +⌂⟲), `MAP_BOUND` 15 000 m — butun Toshkent bo'ylab erkin. **Sayr HUD**: 184×184 minimap,
 > eng yaqin landmarkka strelka+masofa, km/soat spidometr. **26 svetofor** (11 s sikl, 5 draw call). Mashina **220 km/soat**,
-> moto **240 km/soat**. DoubleSide + polygonOffset (jitter va bir tomonlama devorlar tuzatildi). Anti-stuck 0.45 s.
+> moto **110 km/soat** (yengil burilish, to'siq yoniga sirg'alish). DoubleSide + polygonOffset (jitter va bir tomonlama devorlar tuzatildi). Anti-stuck 0.45 s.
 > Deploy: `.github/workflows/deploy.yml` OLIB TASHLANDI — production `main`'ga merge orqali Vercel git integratsiyasida.
 > Finance kampusida ham ichki ko'rinish. Batafsil: `../tsue3d/KAMPUS-v0.7-yangilanish.md` (9–12 bo'limlar).
 
@@ -159,10 +159,8 @@ point-in-poly (relation ringlar); Voronoi faqat zaxira variant.
 
 | Vazifa | Nega kerak |
 |---|---|
-| Server + `initData` HMAC tekshiruvi | Hozir progress `localStorage`da — cheat mumkin |
-| Postgres + lazy tick | Reytinni hamma o'yinchi uchun umumiy qilish |
-| Real savol banki (5 000) | Hozir 16 ta demo savol |
-| Telegram Stars to'lovlari | Mavsum pass / kosmetika |
+| Server-side saqlash | Hozir faqat `localStorage` (tanlangan kampus) |
+| Telegram `initData` HMAC tekshiruvi | Bot integratsiyasi uchun |
 
 Batafsil: `../tsue3d/KAMPUS-TDIU-tahlil.md` (7-bo'lim: yo'l xaritasi va byudjet).
 Ma'lumot manbasi: **© OpenStreetMap contributors (ODbL)** — atributsiya o'yin ichida ko'rsatilgan.

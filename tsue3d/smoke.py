@@ -41,7 +41,7 @@ if not html:
 
 print('== 1) index.html asosiy ==')
 check('DIGITAL TWIN v0.32.4' in html, 'brand «DIGITAL TWIN v0.32.4»')
-check('<title>KAMPUS · TDIU — Toshkent 3D digital twin</title>' in html, 'title')
+check('<title>KAMPUS · TDIU — Toshkent 3D raqamli egizak</title>' in html, 'title')
 check('DIGITAL TWIN v0.15</span>' not in html and 'DIGITAL TWIN v0.14</span>' not in html and 'DIGITAL TWIN v0.7' not in html and 'DIGITAL TWIN v0.11' not in html and 'DIGITAL TWIN v0.12</span>' not in html and 'DIGITAL TWIN v0.13</span>' not in html, 'eski brand yoʻq')
 
 EMOJI = re.compile('['
@@ -56,15 +56,20 @@ EMOJI = re.compile('['
 bad_emoji = [m.group(0) for m in EMOJI.finditer(html)]
 check(not bad_emoji, f'emoji yoʻq (topildi: {bad_emoji[:5]})')
 
-REQUIRED_IDS = ['hud', 'quiz', 'duel', 'season', 'campus', 'checkin', 'toast',
-                'r-mablag', 'r-bilim', 'r-nufuz', 'r-energy', 'hq-lvl',
-                'fac-name', 'campus-name', 'queue', 'q-name', 'q-time', 'q-bar',
-                'q-text', 'q-opts', 'd-text', 'd-opts', 'd-hp-p', 'd-hp-o',
-                'season-list', 'poi-groups', 'checkin-code', 'checkin-go',
+REQUIRED_IDS = ['scene', 'hud', 'campus', 'panel', 'toast', 'campus-name', 'poi-groups',
                 'snd-toggle', 'tour-card', 'tour-name', 'tour-fact', 'tour-meta',
                 'tour-step', 'tour-dots', 'tour-next', 'tour-prev', 'tour-close', 'tour-kicker']
 missing = [i for i in REQUIRED_IDS if f'id="{i}"' not in html]
 check(not missing, f'DOM id\'lar ({len(REQUIRED_IDS)} ta)' + (f' — YETISHMADI: {missing}' if missing else ''))
+REMOVED_IDS = ['quiz', 'duel', 'season', 'checkin', 'queue', 'r-mablag', 'r-bilim',
+               'r-nufuz', 'r-energy', 'hq-lvl', 'fac-name', 'season-list',
+               'checkin-code', 'checkin-go']
+left = [i for i in REMOVED_IDS if f'id="{i}"' in html]
+check(not left, f'o\'yin/egallash DOM id\'lari olib tashlangan' + (f' — QOLDI: {left}' if left else ''))
+for frag in ['__claim', '__upgrade', '__checkin', 'startQuiz', 'startDuel', 'renderSeason',
+             'QBANK', 'seasonTick', 'Bilim sinovi', 'Darvoza — 1v1', 'Fakultetlar mavsumi',
+             'Egallash', 'QR check-in', 'Nazorat ro\'yxati']:
+    check(frag not in html, f'o\'yinchilik funksiyasi olib tashlangan: {frag}')
 
 def inline_json(marker, html_text=html):
     i = html_text.find(marker)
@@ -89,7 +94,7 @@ for frag in ['buildChorsu', 'buildTVTower', 'AKADEMIK LITSEYI', 'LMARR', 'hasInt
              'AVATAR_URL', 'loadCADURL', 'GLTFLoader']:
     check(frag in html, f'game: {frag}')
 check("b.campus === 'main'\n    ?" not in html, 'Finance-interior gate olib tashlangan (qaror)')
-check(html.count("b.campus === 'main'") >= 2, 'ichki koʻrinish gate main+finance')
+check("b.campus === 'main' || b.campus === 'finance'" in html and 'hasInterior' in html, 'ichki koʻrinish gate main+finance')
 check(html.count('withUV') >= 2, 'mergeGeos UV (withUV) mavjud')
 check(html.count('mapPan') >= 2, 'mapPan (pan boshqaruvi) mavjud')
 check(html.count('sayrNavBox') >= 2, 'sayrNavBox (Sayr HUD) mavjud')
@@ -111,24 +116,14 @@ if os.path.exists(avatar_path):
     if avatar_data[:4] == b'glTF':
         json_len = struct.unpack_from('<I', avatar_data, 12)[0]
         avatar_json = json.loads(avatar_data[20:20 + json_len])
-        check(len(avatar_json.get('meshes', [])) >= 20,
-              'avatar GLB contains Fab Creative Character meshes')
+        mesh_names = {mesh.get('name') for mesh in avatar_json.get('meshes', [])}
+        animation_names = {animation.get('name') for animation in avatar_json.get('animations', [])}
+        check({'body', 'top', 'bottom', 'hair', 'head'}.issubset(mesh_names),
+              'avatar GLB contains supplied human meshes')
+        check('walking' in animation_names and any(name.startswith('t_pose') for name in animation_names),
+              'avatar GLB contains source walk and idle animations')
         check(len(avatar_json.get('skins', [])) > 0 and len(avatar_json.get('images', [])) > 0,
               'avatar GLB includes skeleton and embedded textures')
-anims_path = os.path.join(APP, 'assets', 'avatar-anims.glb')
-check(os.path.exists(anims_path) and os.path.getsize(anims_path) > 500_000,
-      'assets/avatar-anims.glb mavjud (Fab Basic animatsiyalari)')
-if os.path.exists(anims_path):
-    with open(anims_path, 'rb') as anims_file:
-        anims_data = anims_file.read()
-    check(anims_data[:4] == b'glTF', 'avatar-anims.glb valid GLB signature')
-    if anims_data[:4] == b'glTF':
-        json_len = struct.unpack_from('<I', anims_data, 12)[0]
-        anims_json = json.loads(anims_data[20:20 + json_len])
-        an = {a.get('name') for a in anims_json.get('animations', [])}
-        check({'Walk_Forward', 'Run_Forward'}.issubset(an) and
-              any(n in an for n in ('Idle_Relaxed', 'Idle_Breathing')),
-              'avatar-anims GLB contains Idle/Walk/Run clips')
 check(os.path.exists('tsue3d/vendor/GLTFLoader.js'), 'GLTFLoader vendor mavjud')
 check('data-v="sayr"' in html, 'nav: Sayr tugmasi')
 check('sayrJoy' in html, 'sayr: joystik DOM')
@@ -385,12 +380,9 @@ with socketserver.TCPServer(('127.0.0.1', 0), handler) as httpd:
     st, tree_body = get('assets/tree-vf.glb')
     check(st == 200 and tree_body[:4] == b'glTF' and len(tree_body) > 100_000,
           'assets/tree-vf.glb 200 + valid GLB')
-    st, avatar_new_body = get('assets/avatar.glb?v=3')
+    st, avatar_new_body = get('assets/avatar.glb?v=4')
     check(st == 200 and avatar_new_body[:4] == b'glTF' and len(avatar_new_body) > 1_000_000,
-          'assets/avatar.glb?v=3 served')
-    st, anims_body = get('assets/avatar-anims.glb?v=1')
-    check(st == 200 and anims_body[:4] == b'glTF' and len(anims_body) > 500_000,
-          'assets/avatar-anims.glb?v=1 served')
+          'assets/avatar.glb?v=4 served')
     for k in dist['districts']:
         st, body = get(f'data/d_{k}.bin')
         check(st == 200 and len(body) == dist['districts'][k]['bytes'], f'data/d_{k}.bin 200 + size')
@@ -434,8 +426,8 @@ check("'/assets/tree-vf.glb'" in html_src and "getObjectByName('Lowpoly_Tree_06'
       'game uses Fab Low Poly Tree Set variant, without procedural tree fallback')
 check('new THREE.IcosahedronGeometry(2.9, 0)' not in html_src and 'new THREE.CylinderGeometry(0.34, 0.52, 3.6, 5)' not in html_src,
       'previous generated low-poly trees are removed')
-check("window.AVATAR_DATA_URI || '/assets/avatar.glb?v=3'" in html_src and 'avatar-anims.glb?v=1' in html_src,
-      'site loads versioned Fab avatar + animation GLBs to bypass stale service-worker cache')
+check("window.AVATAR_DATA_URI || '/assets/avatar.glb?v=4'" in html_src and 'avatar-anims' not in html_src,
+      'site loads versioned woman avatar GLB (embedded animations), bypasses stale cache')
 check('function buildPerson() {' in html_src and '// Faqat foydalanuvchi bergan GLB' in html_src,
       'avatar uses only supplied GLB; no block-character fallback')
 check('roundBoxGeo' not in html_src and 'facePatchGeo' not in html_src,

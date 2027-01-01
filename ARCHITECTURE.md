@@ -6,7 +6,7 @@
 
 ## 1. Umumiy ko'rinish
 
-Loyiha — **Telegram Mini App** ko'rinishidagi 3D "digital twin" o'yini:
+Loyiha — **Telegram Mini App** ko'rinishidagi 3D "digital twin" (raqamli egizak) ilovasi:
 Toshkentning 12 tumani (real OpenStreetMap binolari va ko'chalari) + TDIU
 kampuslari + 17 ta universitet/litsey POI + 7 ta shahar landmarki.
 
@@ -14,7 +14,7 @@ kampuslari + 17 ta universitet/litsey POI + 7 ta shahar landmarki.
 Foydalanuvchi (Telegram / brauzer)
    │
    ├── https://clash-of-uni.vercel.app/         ← kampus-app/ (statik PWA)
-   │      ├── index.html                        ← three.js + o'yin (inline, ~1.42 MiB)
+   │      ├── index.html                        ← three.js + ilova (inline, ~1.40 MiB)
    │      ├── data/d_<tuman>.bin × 12           ← lazy-load binolar (Int16 delta)
    │      ├── data/roads.bin                    ← 8 844 yo'l geometriyasi
    │      ├── assets/*.glb                      ← avatar, moto, daraxt (tashqi fayl)
@@ -33,7 +33,7 @@ Manba kod va build quvuri `tsue3d/` da; deploy qilinadigan natija `kampus-app/` 
 | Qatlam | Yo'l | Vazifa |
 |---|---|---|
 | Deploy ilova | `kampus-app/` | `index.html`, `data/`, `assets/`, `vercel.json`, `sw.js`, `api/` |
-| O'yin manbasi | `tsue3d/src/` | `game.v2.js` (~9 470 qator), `style.v2.css`, `index.v2.template.html` |
+| Ilova manbasi | `tsue3d/src/` | `game.v2.js` (~9 100 qator), `style.v2.css`, `index.v2.template.html` |
 | Build | `tsue3d/build_v2.py` | `game.v2.js` + three.js + CSS + JSON → inline `kampus-app/index.html`, `data/*.bin`, `tsue-campus-v3.html` |
 | OSM pipeline | `tsue3d/fetch_*.py`, `build_*.py`, `gen_*.py`, `osm_to_campus.py`, `rebuild_real.py` | OSM xom ma'lumoti → `tsue3d/build/*.json` → `data/*.bin` |
 | 3D viewer | `kampus-app/toshkent3d/viewer/` | 12 ta modul (WebGL2, three.js'siz), 10 ta `*_test.js` |
@@ -42,7 +42,7 @@ Manba kod va build quvuri `tsue3d/` da; deploy qilinadigan natija `kampus-app/` 
 | Sifat darvozalari | `.github/workflows/ci.yml`, `scripts/`, `tsue3d/smoke.py` | sintaksis, build drift, brand, smoke, integ, hajm |
 | Hujjatlar | `*.md`, `tsue3d/*.md` | arxitektura, tarix, audit, rejalar |
 
-## 3. O'yin ilovasi (`kampus-app/index.html`)
+## 3. Ilova (`kampus-app/index.html`)
 
 - **Self-contained**: three.js (`vendor/three.min.js`), `GLTFLoader`, CSS va `game.v2.js`
   build paytida bitta HTML ichiga inline qilinadi. Tashqi CDN yo'q.
@@ -54,9 +54,10 @@ Manba kod va build quvuri `tsue3d/` da; deploy qilinadigan natija `kampus-app/` 
 - **Yo'llar**: `data/roads.bin` + inline pointer `DISTRICT_ROADS`.
 - **Landmarklar**: 7 shahar landmarki alohida geometriya; 11 universitet + 6 litsey
   alohida modellar; qolgan 253 328 bino — protsedural OSM footprint geometriyasi.
-- **Holat**: `localStorage` kalitlari — `tsue_campus_v2` (o'yin holati),
+- **Holat**: `localStorage` kalitlari — `tsue_campus_v3` (tanlangan kampus),
   `kampus_snd_muted` (ovoz), `TOUR_KEY` (qo'llanma flagi). Server-side saqlash yo'q.
-- **Rejimlar**: Quiz, Duel, Mavsum, Kampus, Check-in (QR), Sayr (personaj/transport/interyer).
+- **Rejimlar**: Kampus 3D (binolar, xonalar, ichki ko'rinish), Sayr (personaj/transport/interyer),
+  Sayyohat (71 stop), Xarita & landmarklar, kun/tun va fasllar. O'yin/egallash funksiyalari yo'q.
 
 ## 4. 3D viewer (`kampus-app/toshkent3d/viewer/`)
 
@@ -118,14 +119,13 @@ Token repo'ga yozilmaydi; `smoke.py` buni tekshiradi.
 2. `python3 tsue3d/build_v2.py`
 3. **Drift-check**: build natijasi repodagi `index.html`/`data/` bilan bir xil bo'lishi shart
 4. `sh scripts/port-check.sh` — brand, Finance gate, eski header yo'qligi
-5. `python3 tsue3d/smoke.py` — 265 tekshiruv
+5. `python3 tsue3d/smoke.py` — 256 tekshiruv
 6. `node scripts/integ.js` — Node stub bilan sahna qurilishi runtime tekshiruvi
 7. Viewer `*.js` sintaksis + `*_test.js` unit testlari (11 test)
 8. Brand va hajm chegarasi (`< 1.5 MiB`)
 
 ## 9. Cheklovlar
 
-- Server-side o'yin holati yo'q (faqat `localStorage`).
+- Server-side foydalanuvchi holati yo'q (faqat `localStorage`da tanlangan kampus).
 - `index.html` hajm byudjeti deyarli to'lgan.
-- Server-side o'yin holati yo'q: `localStorage` o'zgartirib resurslarni cheksiz qilish mumkin, kviz javoblari klientda.
 - Versiya raqami 4 joyda qo'lda takrorlanadi (`package.json`, `smoke.py`, `sw.js`, `game.v2.js` sarlavhasi).

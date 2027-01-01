@@ -77,19 +77,12 @@ loader = read('vendor', 'GLTFLoader.js').replace('</script>', '<\\/script>')
 css = read('src', 'style.v2.css')
 game = read('src', 'game.v2.js').replace('</script>', '<\\/script>')
 # avatar: deploy'da 'assets/avatar.glb' tashqi fayl sifatida; standalone'da base64 inline
-avatar_js = "window.AVATAR_DATA_URI = null; window.AVATAR_ANIMS_DATA_URI = null;"
+avatar_js = "window.AVATAR_DATA_URI = null;"
 if os.path.exists(os.path.join(ROOT, 'assets', 'avatar.glb')):
     with open(os.path.join(ROOT, 'assets', 'avatar.glb'), 'rb') as f:
         avatar_b64 = base64.b64encode(f.read()).decode()
     avatar_js = "window.AVATAR_DATA_URI = 'data:model/gltf-binary;base64," + avatar_b64 + "';"
-    anims_path = os.path.join(ROOT, 'assets', 'avatar-anims.glb')
-    if os.path.exists(anims_path):
-        with open(anims_path, 'rb') as f:
-            anims_b64 = base64.b64encode(f.read()).decode()
-        avatar_js += " window.AVATAR_ANIMS_DATA_URI = 'data:model/gltf-binary;base64," + anims_b64 + "';"
-    else:
-        avatar_js += " window.AVATAR_ANIMS_DATA_URI = null;"
-avatar_deploy_js = "window.AVATAR_DATA_URI = null; window.AVATAR_ANIMS_DATA_URI = null;"
+avatar_deploy_js = "window.AVATAR_DATA_URI = null;"
 
 def json_script(obj):
     """Inline <script> uchun xavfsiz JSON: '<' -> '\\u003c' (OSM nomlari 'script' tegi yopmasin)."""
@@ -130,9 +123,6 @@ if os.path.isdir(deploy):
         stale_avatar = os.path.join(assets_dir, 'avatar-russian.glb')
         if os.path.exists(stale_avatar):
             os.remove(stale_avatar)  # eski nusxa: endi /assets/avatar.glb?v=2 ishlatiladi
-        anims_src = os.path.join(ROOT, 'assets', 'avatar-anims.glb')
-        if os.path.exists(anims_src):
-            shutil.copy2(anims_src, os.path.join(assets_dir, 'avatar-anims.glb'))
         tree_src = os.path.join(ROOT, 'assets', 'tree-vf.glb')
         if os.path.exists(tree_src):
             shutil.copy2(tree_src, os.path.join(assets_dir, 'tree-vf.glb'))

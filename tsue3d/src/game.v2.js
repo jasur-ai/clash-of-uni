@@ -134,12 +134,12 @@ const ic = (n, s) => `<svg class="ic" viewBox="0 0 24 24" width="${s || 18}" hei
 
 /* ---------------------------------------------------------------- rollar */
 const ROLE_DEF = {
-  hq:         { icon: 'landmark', res: null,        base: 0,    name: 'Rektorat' },
-  edu:        { icon: 'book', res: 'bilim',     base: 1.4,  name: "Oʻquv korpusi",       desc: "Maʻruza zallari — Bilim ishlab chiqaradi." },
-  money:      { icon: 'banknote', res: 'mablag',    base: 2.6,  name: "Tijorat korpusi",     desc: "Kontrakt va tijorat — Mablag' ishlab chiqaradi." },
-  flow:       { icon: 'cap', res: 'bilim',     base: 0.9,  name: "Akademik litsey",     desc: "Abituriyentlar oqimi — Bilim + Nufuz." },
-  energy:     { icon: 'zap', res: 'energiya',  base: 0.05, name: "Gimnaziya",           desc: "Energiya (sinov urinishlari) tiklaydi." },
-  innovation: { icon: 'bulb', res: 'mablag',    base: 1.6,  name: "Innovatsiya markazi", desc: "Startap laboratoriyalar — Mablag' + Bilim." },
+  hq:         { icon: 'landmark', name: 'Rektorat',           desc: 'TDIU bosh binosi — kampus yadrosi.' },
+  edu:        { icon: 'book',     name: "Oʻquv korpusi",       desc: "Maʻruza zallari va oʻquv auditoriyalari." },
+  money:      { icon: 'banknote', name: "Tijorat korpusi",     desc: "Kontrakt va tijorat boʻlimlari." },
+  flow:       { icon: 'cap',      name: "Akademik litsey",     desc: "Abituriyentlar uchun akademik litsey." },
+  energy:     { icon: 'zap',      name: "Gimnaziya",           desc: "Iqtisodiyot yoʻnalishidagi gimnaziya." },
+  innovation: { icon: 'bulb',     name: "Innovatsiya markazi", desc: "Startap laboratoriyalari va ilmiy markaz." },
 };
 /* kampus boʻyicha chiroyli nomlar */
 const ROLE_NAME = {
@@ -158,89 +158,17 @@ for (const b of ALL_B) {
 }
 
 /* ---------------------------------------------------------------- holat */
-const G = {
-  v: 2,
-  res: { mablag: 400, bilim: 260, nufuz: 0, energiya: 5 },
-  lvl: {},                     // bino id -> daraja
-  build: null,                 // { id, startedAt, endsAt, toLvl }
-  visited: {},                 // check-in qilingan binolar
-  owner: {},                   // bino id -> fakultet indeksi (egallangan)
-  faculty: 0,                  // oʻyinchi fakulteti
-  season: { pts: [0, 0, 0, 0, 0], week: 0, last: 0 },
-  campus: 'main',
-  quizBest: 0, duelWin: 0, duelLose: 0,
-  quality: 'auto',
-};
-const CAP = 10;
-
+const G = { v: 3, campus: 'main' };
 function load() {
   try {
-    const s = JSON.parse(localStorage.getItem('tsue_campus_v2') || 'null');
+    const s = JSON.parse(localStorage.getItem('tsue_campus_v3') || 'null');
     if (s && typeof s === 'object' && s.v === G.v) {
-      const num = (v, d, lo, hi) => { v = Number(v); if (!Number.isFinite(v)) return d; return Math.min(hi, Math.max(lo, v)); };
-      const res = s.res && typeof s.res === 'object' ? s.res : {};
-      G.res = {
-        mablag: num(res.mablag, 400, 0, 1e12),
-        bilim: num(res.bilim, 260, 0, 1e12),
-        nufuz: num(res.nufuz, 0, 0, 1e12),
-        energiya: num(res.energiya, 5, 0, 5),
-      };
-      if (s.lvl && typeof s.lvl === 'object') {
-        for (const k of Object.keys(s.lvl)) {
-          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-          G.lvl[k] = Math.round(num(s.lvl[k], 1, 1, CAP));
-        }
-      }
-      if (s.build && typeof s.build === 'object') {
-        const id = Number(s.build.id), st = Number(s.build.startedAt), en = Number(s.build.endsAt), tl = Number(s.build.toLvl);
-        if (Number.isFinite(id) && Number.isFinite(st) && Number.isFinite(en) && Number.isFinite(tl) && en >= st && tl >= 1 && tl <= CAP) {
-          G.build = { id, startedAt: st, endsAt: en, toLvl: tl };
-        }
-      }
-      if (s.visited && typeof s.visited === 'object') {
-        for (const k of Object.keys(s.visited)) if (k !== '__proto__' && s.visited[k]) G.visited[k] = true;
-      }
-      if (s.owner && typeof s.owner === 'object') {
-        for (const k of Object.keys(s.owner)) {
-          const v = Number(s.owner[k]);
-          if (k !== '__proto__' && Number.isInteger(v) && v >= 0 && v < 5) G.owner[k] = v;
-        }
-      }
-      G.faculty = Math.round(num(s.faculty, 0, 0, 4));
-      if (s.season && typeof s.season === 'object') {
-        const pts = Array.isArray(s.season.pts) ? s.season.pts.slice(0, 5).map(v => num(v, 0, 0, 1e12)) : [];
-        while (pts.length < 5) pts.push(0);
-        G.season = { pts, week: num(s.season.week, 0, 0, 1e6), last: num(s.season.last, 0, 0, 1e15) };
-      }
       if (typeof s.campus === 'string' && /^[a-z0-9_-]{1,24}$/.test(s.campus)) G.campus = s.campus;
-      G.quizBest = Math.round(num(s.quizBest, 0, 0, 1000));
-      G.duelWin = Math.round(num(s.duelWin, 0, 0, 1e6));
-      G.duelLose = Math.round(num(s.duelLose, 0, 0, 1e6));
     }
   } catch (e) {}
-  for (const b of ALL_B) if (b.role && !G.lvl[b.id]) G.lvl[b.id] = 1;
-  G.res.energiya = Math.min(5, G.res.energiya);
 }
-function save() { try { localStorage.setItem('tsue_campus_v2', JSON.stringify(G)); } catch (e) {} }
+function save() { try { localStorage.setItem('tsue_campus_v3', JSON.stringify(G)); } catch (e) {} }
 load();
-
-const FACULTIES = [
-  { n: 'Iqtisodiyot', c: '#4cc9f0' },
-  { n: 'Moliya', c: '#f7b731' },
-  { n: 'Biznes', c: '#a78bfa' },
-  { n: 'Turizm', c: '#34d399' },
-  { n: 'Raqamli iqtisodiyot', c: '#fb7185' },
-];
-
-/* iqtisod */
-const MABLAG_MULT = 6;
-const costMablag = n => Math.round(240 * Math.pow(1.55, n - 1));
-const costBilim  = n => Math.round(40 * Math.pow(1.45, n - 1));
-const buildTime  = n => Math.round(8 * Math.pow(1.9, n - 1));
-const prodRate   = b => b.roleData.base * G.lvl[b.id];
-const sumLevels  = () => ALL_B.filter(b => b.role).reduce((a, b) => a + G.lvl[b.id], 0);
-const hqLvl      = () => G.lvl[CPS.find(c => c.id === 'main').buildings.find(b => b.role === 'hq').id] || 1;
-const gateLvl    = () => Math.min(hqLvl() + 1, CAP);
 
 /* ---------------------------------------------------------------- three */
 const canvas = document.getElementById('scene');
@@ -2088,7 +2016,7 @@ for (const cp of CPS) {
     }
 
     // yorliq
-    const mat = new THREE.SpriteMaterial({ map: labelTexture(b, G.lvl[b.id]), transparent: true, depthTest: false, depthWrite: false });
+    const mat = new THREE.SpriteMaterial({ map: labelTexture(b), transparent: true, depthTest: false, depthWrite: false });
     const sp = new THREE.Sprite(mat);
     sp.userData.aspect = 320 / 112;
     sp.scale.set(26, 26 / (320 / 112), 1);
@@ -2097,15 +2025,6 @@ for (const cp of CPS) {
     g.add(sp);
     labels.push({ b, sp });
 
-    // egalik halqasi
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(Math.max(8, b.area / 26), Math.max(9, b.area / 26) + 2.2, 40),
-      new THREE.MeshBasicMaterial({ color: 0x4cc9f0, transparent: true, opacity: 0.0, side: THREE.DoubleSide })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(b.px, 0.3, b.pz);
-    g.add(ring);
-    b.ring = ring;
   }
 
   /* kampus yuzasi — universitet hududi rang bilan ajralib turadi */
@@ -5729,7 +5648,7 @@ selRing.visible = false;
 scene.add(selRing);
 
 /* yorliq teksturasi */
-function labelTexture(b, lvl) {
+function labelTexture(b) {
   const Wd = 320, Hd = 112;
   const cv = document.createElement('canvas'); cv.width = Wd; cv.height = Hd;
   const c = cv.getContext('2d');
@@ -5738,17 +5657,10 @@ function labelTexture(b, lvl) {
   c.beginPath();
   if (c.roundRect) c.roundRect(4, 4, Wd - 8, Hd - 8, 26); else c.rect(4, 4, Wd - 8, Hd - 8);
   c.fill(); c.stroke();
-  const own = G.owner[b.id];
-  c.beginPath(); c.arc(52, 56, 24, 0, Math.PI * 2);
-  c.fillStyle = own !== undefined ? FACULTIES[own].c : 'rgba(110,231,255,0.95)';
-  c.fill();
-  c.fillStyle = '#06131f'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = '800 30px system-ui, sans-serif';
-  c.fillText(String(lvl), 52, 58);
-  c.fillStyle = '#eaf4ff'; c.textAlign = 'left';
-  c.font = '700 25px system-ui, sans-serif';
+  c.fillStyle = '#eaf4ff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = '800 28px system-ui, sans-serif';
   const nm = b.roleData.name;
-  c.fillText(nm.length > 18 ? nm.slice(0, 17) + '…' : nm, 88, 58);
+  c.fillText(nm.length > 20 ? nm.slice(0, 19) + '…' : nm, Wd / 2, 58);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -5757,7 +5669,7 @@ function refreshLabel(b) {
   const L = labels.find(x => x.b && x.b.id === b.id);
   if (!L) return;
   const old = L.sp.material.map;
-  L.sp.material.map = labelTexture(b, G.lvl[b.id]);
+  L.sp.material.map = labelTexture(b);
   L.sp.material.needsUpdate = true;
   if (old) old.dispose();
 }
@@ -6057,9 +5969,9 @@ function closePanel() {
   if (interior.active) exitInterior();
 }
 window.__close = closePanel;
-/* v0.16 — panel (Mavsum/Darvoza/Sinov/bino kartochkasi) ochiq bo'lsa d-pad yo'qoladi */
+/* v0.16 — panel yoki overlay ochiq bo'lsa d-pad yo'qoladi */
 window.syncMapCtl = function () {
-  const ovl = !!document.querySelector('.overlay.open');   // Mavsum/Sinov/Darvoza/Kampus oynasi
+  const ovl = !!document.querySelector('.overlay.open');   // Kampus oynasi
   document.body.classList.toggle('ovl-open', ovl);
   const jy = document.getElementById('sayrJoy');
   if (jy) { jy.style.visibility = ovl ? 'hidden' : 'visible'; jy.style.pointerEvents = ovl ? 'none' : 'auto'; }
@@ -6111,7 +6023,7 @@ function selectPoi(poi) {
     </div>
     <p class="p-desc">${escHtml(poi.info || '')}</p>
     <div class="kv"><span>Koordinata</span><b>${ll.lat.toFixed(4)}° N, ${ll.lon.toFixed(4)}° E</b></div>
-    <div class="kv"><span>Joylashuv</span><b>taxminiy (oʻyin uchun)</b></div>
+    <div class="kv"><span>Joylashuv</span><b>taxminiy</b></div>
     <div class="p-row">
       <button class="btn btn-ic" onclick="window.__poiFly('${poi.id}')">${ic('map', 15)} Yanada yaqinlashtirish</button>
     </div>`;
@@ -6382,8 +6294,7 @@ function interiorRoomHit(mesh) {
 
 function renderPanel() {
   if (!selected) return;
-  const b = selected, r = b.roleData, lvl = G.lvl[b.id];
-  const owner = G.owner[b.id];
+  const b = selected, r = b.roleData;
   /* ichki ko'rinish: TDIU (main) + Moliya kampusi — foydalanuvchi qarori (v0.7.2 porta) */
   const hasInterior = b.campus === 'main' || b.campus === 'finance';
   const tabs = hasInterior
@@ -6395,53 +6306,27 @@ function renderPanel() {
       <div class="p-icon">${ic(r.icon, 22)}</div>
       <div>
         <div class="p-title">${escHtml(r.name)}</div>
-        <div class="p-sub">${b.levels} qavat · ${b.area} m² · <b>${lvl}-daraja</b>${owner !== undefined ? ` · <span style="color:${FACULTIES[owner].c}">${FACULTIES[owner].n}</span>` : ''}</div>
+        <div class="p-sub">${b.levels} qavat · ${b.area} m²</div>
       </div>
       <button class="p-x" onclick="window.__close()">✕</button>
     </div>
     <div class="p-tabs">${tabHtml}</div>`;
 
+  const FCTS = {
+    main: 'Islom Karimov koʻchasi 49, Toshkent · 1931 · ~15 000 talaba',
+    finance: 'Moliya instituti binosida · ~1969 · ~9 000 talaba',
+  };
   let body = '';
   if (panelTab === 'info') {
-    const isBuilding = G.build && G.build.id === b.id;
-    const needM = costMablag(lvl), needB = costBilim(lvl);
-    const gated = r.key !== 'hq' && lvl >= gateLvl();
-    const hqReq = r.key === 'hq' ? Math.round(14 * Math.pow(1.32, lvl - 1)) : 0;
-    const hqGated = r.key === 'hq' && sumLevels() < hqReq;
-    const afford = G.res.mablag >= needM && G.res.bilim >= needB;
-    const prod = r.res === 'bilim' ? `+${prodRate(b).toFixed(1)} Bilim/s`
-      : r.res === 'mablag' ? `+${(prodRate(b) * MABLAG_MULT).toFixed(1)} Mablag'/s`
-        : r.res === 'energiya' ? `+${(prodRate(b) * 60).toFixed(1)} Energiya/daq` : 'Kampus yadrosi';
-    const visited = !!G.visited[b.id];
-    const FCTS = {
-      main: 'Islom Karimov koʻchasi 49, Toshkent · 1931 · ~15 000 talaba',
-      finance: 'Moliya instituti binosida · ~1969 · ~9 000 talaba',
-    };
     body = `
-    <p class="p-desc">${escHtml(r.desc || 'Kampus yadrosi — darajasi boshqa binolar chegarasini belgilaydi.')}</p>
+    <p class="p-desc">${escHtml(r.desc || 'Kampus binosi.')}</p>
     <div class="kv"><span>Manzil</span><b>${FCTS[b.campus] || 'Toshkent'}</b></div>
-    <div class="p-prod">${prod}</div>
-    ${isBuilding ? `
-      <div class="p-build">
-        <div class="p-build-row"><span>Qurilish ketmoqda…</span><b id="p-timer">${fmtT((G.build.endsAt - Date.now()) / 1000)}</b></div>
-        <div class="bar"><i id="p-bar" style="width:0%"></i></div>
-        <button class="btn ghost btn-ic" onclick="window.__speed()">${ic('zap', 15)} Tezlashtirish — 5 Bilim / 5s</button>
-      </div>` : `
-      <div class="p-costs">
-        <div class="${G.res.mablag >= needM ? '' : 'lack'}"><span class="cost-ic">${ic('banknote', 15)}</span>${fmt(needM)}</div>
-        <div class="${G.res.bilim >= needB ? '' : 'lack'}"><span class="cost-ic">${ic('book', 15)}</span>${fmt(needB)}</div>
-        <div><span class="cost-ic">${ic('clock', 15)}</span>${fmtT(buildTime(lvl))}</div>
-      </div>
-      <button class="btn ${!gated && !hqGated && afford ? '' : 'disabled'}" onclick="window.__upgrade(${b.id})">
-        ${lvl >= CAP ? 'Maksimal daraja' : gated ? "Rektorat darajasini koʻtaring" : hqGated ? `Kamida ${hqReq} umumiy daraja kerak` : 'Yangilash'}
-      </button>`}
+    <div class="kv"><span>Qavatlar</span><b>${b.levels}</b></div>
+    <div class="kv"><span>Maydon</span><b>${b.area} m²</b></div>
     <div class="p-row">
-      <button class="btn ghost" onclick="window.__checkin(${b.id})" ${visited ? 'disabled' : ''}>
-        <span class="btn-ic-in">${ic('pin', 15)}</span> QR check-in ${visited ? '✓' : ''}
-      </button>
-      <button class="btn ghost" onclick="window.__claim(${b.id})"><span class="btn-ic-in">${ic('flag', 15)}</span> Egallash</button>
-    </div>
-    <div class="p-foot">Har daraja binoni <b>vertikal oʻsadi</b> · Egallangan bino +15% produksiya beradi.</div>`;
+      <button class="btn ghost" onclick="window.__tab('rooms')">Xonalar roʻyxati</button>
+      ${hasInterior ? `<button class="btn ghost" onclick="window.__tab('inside')">Ichki koʻrinish</button>` : ''}
+    </div>`;
   } else if (panelTab === 'rooms') {
     const data = ensureInterior(b);
     let rows = '';
@@ -6451,7 +6336,7 @@ function renderPanel() {
       rows += `<div class="room-row"><b>${f}-qavat</b><span>${rooms.length} xona — ${names}${rooms.length > 4 ? ' …' : ''}</span></div>`;
     }
     body = `<div class="rooms-list">${rows}</div>
-      ${(b.campus === 'main' || b.campus === 'finance') ? `<button class="btn btn-ic" style="margin-top:10px" onclick="window.__tab('inside')">${ic('map', 15)} Ichki koʻrinishda ochish</button>` : ''}`;
+      ${hasInterior ? `<button class="btn btn-ic" style="margin-top:10px" onclick="window.__tab('inside')">${ic('map', 15)} Ichki koʻrinishda ochish</button>` : ''}`;
   } else if (panelTab === 'inside') {
     const data = ensureInterior(b);
     let fb = '';
@@ -6486,323 +6371,18 @@ window.__exitInterior = function () {
   renderPanel();
 };
 
-window.__upgrade = function (id) {
-  const b = byId(id), lvl = G.lvl[id], r = b.roleData;
-  if (G.build) return toast('Prorab band — avval joriy qurilishni tugating');
-  if (lvl >= CAP) return;
-  if (r.key !== 'hq' && lvl >= gateLvl()) return toast('Avval Rektoratni ko\'taring');
-  if (r.key === 'hq' && sumLevels() < Math.round(14 * Math.pow(1.32, lvl - 1))) return toast('Kampusda umumiy daraja yetarli emas');
-  const nm = costMablag(lvl), nb = costBilim(lvl);
-  if (G.res.mablag < nm || G.res.bilim < nb) return toast('Resurs yetarli emas — Bilim sinovidan o\'ting');
-  G.res.mablag -= nm; G.res.bilim -= nb;
-  G.build = { id, startedAt: Date.now(), endsAt: Date.now() + buildTime(lvl) * 1000, toLvl: lvl + 1 };
-  if (TG && TG.HapticFeedback) TG.HapticFeedback.impactOccurred('medium');
-  save(); renderPanel(); drawHud();
-};
-
-window.__speed = function () {
-  if (!G.build) return;
-  if (G.res.bilim < 5) return toast('5 Bilim kerak');
-  G.res.bilim -= 5; G.build.endsAt -= 5000;
-  save(); drawHud();
-};
-
-function finishBuild() {
-  const b = byId(G.build.id);
-  G.lvl[b.id] = G.build.toLvl;
-  G.build = null;
-  G.res.nufuz += 25;
-  if (TG && TG.HapticFeedback) TG.HapticFeedback.notificationOccurred('success');
-  toast(`${b.roleData.name} — ${G.lvl[b.id]}-daraja boʻldi`);
-  save(); drawHud(); refreshLabel(b); if (selected) renderPanel();
-}
-
-/* ---------------------------------------------------------------- egallash usullari */
-/* B) Fakultet urushi */
-function seasonTick() {
-  const now = Date.now();
-  const week = Math.floor(now / (7 * 864e5));
-  if (G.season.week !== week) { G.season.week = week; G.season.pts = [0, 0, 0, 0, 0]; }
-  // raqib fakultetlar sekin oʻsadi (simulyatsiya)
-  if (!seasonTick.t || now - seasonTick.t > 4000) {
-    seasonTick.t = now;
-    for (let i = 0; i < 5; i++) {
-      if (i === G.faculty) continue;
-      G.season.pts[i] += Math.random() * 2.2;
-    }
-  }
-}
-function addSeasonPts(n) { G.season.pts[G.faculty] += n; }
-
-/* C) QR check-in */
-const CHECKIN_CODES = {};
-function initCheckinCodes() {
-  for (const cp of CPS) {
-    for (const b of cp.buildings) {
-      if (!b.role) continue;
-      CHECKIN_CODES[(cp.id === 'main' ? 'TDIU' : 'MOLIYA') + '-' + b.role.toUpperCase()] = b.id;
-    }
-  }
-}
-initCheckinCodes();
-
-window.__checkin = function (id) {
-  $('#checkin-id').value = id;
-  $('#checkin').classList.add('open');
-};
-$('#checkin-close').onclick = () => $('#checkin').classList.remove('open');
-$('#checkin-go').onclick = () => {
-  const code = ($('#checkin-code').value || '').trim().toUpperCase();
-  const id = CHECKIN_CODES[code];
-  if (!id) return toast('Kod topilmadi. Masalan: TDIU-HQ, TDIU-EDU, MOLIYA-HQ');
-  if (G.visited[id]) return toast('Bu bino allaqachon belgilangan');
-  G.visited[id] = true;
-  G.res.bilim += 80; G.res.nufuz += 15; addSeasonPts(12);
-  if (TG && TG.HapticFeedback) TG.HapticFeedback.notificationOccurred('success');
-  toast(`Check-in: ${byId(id).roleData.name} — +80 Bilim`);
-  $('#checkin').classList.remove('open');
-  save(); drawHud(); if (selected) renderPanel(); refreshLabel(byId(id));
-};
-
-/* A/D) Egallash */
-window.__claim = function (id) {
-  const b = byId(id);
-  if (G.owner[id] !== undefined) return toast('Bu bino allaqachon egallangan');
-  const my = G.season.pts[G.faculty];
-  const best = Math.max(...G.season.pts.filter((_, i) => i !== G.faculty));
-  if (my < best) return toast('Egallash uchun fakultetingiz mavsumda yetakchi bo\'lishi kerak');
-  if (G.res.nufuz < 50) return toast('50 Nufuz kerak');
-  G.res.nufuz -= 50;
-  G.owner[id] = G.faculty;
-  b.ring.material.opacity = 0.55;
-  b.ring.material.color = new THREE.Color(FACULTIES[G.faculty].c);
-  toast(`${b.roleData.name} — ${FACULTIES[G.faculty].n} fakulteti nazoratida`);
-  save(); renderPanel(); refreshLabel(b); drawHud();
-};
-
 /* ---------------------------------------------------------------- HUD */
 function drawHud() {
-  $('#r-mablag').textContent = fmt(G.res.mablag);
-  $('#r-bilim').textContent = fmt(G.res.bilim);
-  $('#r-nufuz').textContent = fmt(G.res.nufuz);
-  $('#r-energy').textContent = Math.floor(G.res.energiya) + '/5';
-  $('#hq-lvl').textContent = hqLvl();
-  $('#fac-name').textContent = FACULTIES[G.faculty].n;
-  $('#fac-dot').style.background = FACULTIES[G.faculty].c;
-  const b = G.build;
-  $('#queue').style.display = b ? 'flex' : 'none';
-  if (b) {
-    $('#q-name').textContent = byId(b.id).roleData.name + ' → ' + b.toLvl + '-daraja';
-    $('#q-time').textContent = fmtT((b.endsAt - Date.now()) / 1000);
-    $('#q-bar').style.width = Math.min(100, ((Date.now() - b.startedAt) / (b.endsAt - b.startedAt)) * 100) + '%';
-  }
   $('#campus-name').textContent = (CPS.find(c => c.id === G.campus) || {}).name || 'Butun shahar';
 }
 
-/* ---------------------------------------------------------------- resurs oqimi */
+/* ---------------------------------------------------------------- kadr yangilanishi */
 let last = performance.now();
 function tick(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   updateSnow(dt);
   updateTracks(dt);
-  const rate = { bilim: 0, mablag: 0, energiya: 0 };
-  for (const b of ALL_B) {
-    if (!b.role || !b.roleData.res) continue;
-    if (G.build && G.build.id === b.id) continue;
-    const bonus = G.owner[b.id] !== undefined ? 1.15 : 1;
-    rate[b.roleData.res] += prodRate(b) * bonus;
-  }
-  G.res.bilim += rate.bilim * dt;
-  G.res.mablag += rate.mablag * dt * MABLAG_MULT;
-  G.res.energiya = Math.min(5, G.res.energiya + rate.energiya * dt + dt / 25);
-  seasonTick();
-  if (G.build && Date.now() >= G.build.endsAt) { finishBuild(); if (window.AudioFX) AudioFX.build(); }
 }
-
-/* ---------------------------------------------------------------- Bilim sinovi */
-const QBANK = [
-  { q: "Kampusda 1200 talaba bor. 45% i 1-kursda. Nechta 1-kurs talabasi?", a: ['480', '540', '600', '420'], c: 1 },
-  { q: "Bino 12 qavatli, har qavat 4 m. Umumiy balandlik?", a: ['36 m', '44 m', '48 m', '52 m'], c: 2 },
-  { q: "Talaba 240 000 soʻmdan 15% chegirma oldi. Qancha toʻlaydi?", a: ['204 000', '210 000', '196 000', '225 000'], c: 0 },
-  { q: "Narx 20% oshdi, keyin 20% tushdi. Yakuniy narx dastlabkisidan:", a: ['teng', '4% arzon', '4% qimmat', '2% arzon'], c: 1 },
-  { q: "3 prorab 9 kunda 1 binoni qursa, 9 prorab necha kunda?", a: ['1 kun', '3 kun', '6 kun', '9 kun'], c: 1 },
-  { q: "600 talabadan 5/6 qismi sinovga kirdi. Nechtasi kirmadi?", a: ['80', '100', '120', '60'], c: 1 },
-  { q: "Bino maydoni 300 m², 40% i maʻruza zali. Zal maydoni?", a: ['90 m²', '110 m²', '120 m²', '150 m²'], c: 2 },
-  { q: "Yillik 12% omonat: 5 mln soʻm 1 yilda qancha daromad beradi?", a: ['500 000', '600 000', '720 000', '1 200 000'], c: 1 },
-  { q: "Ketma-ketlik: 2, 6, 18, 54, ?", a: ['108', '162', '216', '126'], c: 1 },
-  { q: "1 km² da 400 talaba. 0,25 km² da?", a: ['80', '100', '160', '200'], c: 1 },
-  { q: "Talaba 4 fandan 3.0, 3.6, 4.2, 4.2 ball oldi. Oʻrtacha?", a: ['3.5', '3.75', '3.8', '4.0'], c: 1 },
-  { q: "Universitet 1931-yilda tashkil etilgan. 2026-yilda necha yoshda?", a: ['90', '93', '95', '96'], c: 2 },
-  { q: "Budjet 1,2 mlrd soʻm, 35% i taʻmirga. Taʻmirlash budjeti?", a: ['360 mln', '420 mln', '480 mln', '300 mln'], c: 1 },
-  { q: "Bir talaba 1 daqiqada 3 savol yechadi. 15 talaba 20 daqiqada?", a: ['600', '900', '1200', '450'], c: 1 },
-  { q: "Kapital 800 mln, xarajat 680 mln. Foyda marjasi?", a: ['10%', '12%', '15%', '18%'], c: 2 },
-  { q: "2 ta bino 6 oyda qurildi. 6 ta bino necha oyda? (bir xil surʻat)", a: ['12', '18', '24', '36'], c: 1 },
-];
-
-let QZ = null;
-function startQuiz() {
-  if (G.res.energiya < 1) return toast('Energiya yo\'q — gimnaziya darajasini oshiring');
-  G.res.energiya -= 1;
-  QZ = { i: 0, pool: [...QBANK].sort(() => Math.random() - 0.5).slice(0, 8), combo: 0, correct: 0, gainB: 0, gainM: 0 };
-  $('#quiz').classList.add('open');
-  nextQ(); save(); drawHud();
-}
-function nextQ() {
-  clearInterval(QZ.timer);
-  if (QZ.i >= QZ.pool.length) return endQuiz();
-  const q = QZ.pool[QZ.i];
-  QZ.left = 15.0;
-  $('#q-count').textContent = `${QZ.i + 1}/${QZ.pool.length}`;
-  $('#q-combo').textContent = QZ.combo > 1 ? `x${QZ.combo} combo` : '';
-  $('#q-text').textContent = q.q;
-  $('#q-opts').innerHTML = q.a.map((t, i) => `<button class="opt" data-i="${i}">${t}</button>`).join('');
-  document.querySelectorAll('#q-opts .opt').forEach(el => el.onclick = () => answer(parseInt(el.dataset.i, 10)));
-  QZ.timer = setInterval(() => {
-    QZ.left -= 0.1;
-    $('#q-timer').style.width = Math.max(0, (QZ.left / 15) * 100) + '%';
-    if (QZ.left <= 0) { clearInterval(QZ.timer); answer(-1); }
-  }, 100);
-}
-function answer(chosen) {
-  clearInterval(QZ.timer);
-  const q = QZ.pool[QZ.i];
-  const ok = chosen === q.c;
-  const speed = Math.max(0, QZ.left / 15);
-  if (ok) {
-    QZ.combo++; QZ.correct++;
-    QZ.gainB += Math.round(12 * (1 + speed) * Math.min(4, QZ.combo));
-    QZ.gainM += Math.round(20 * (1 + speed) * Math.min(4, QZ.combo));
-    if (TG && TG.HapticFeedback) TG.HapticFeedback.impactOccurred('light');
-    AudioFX.good();
-  } else { QZ.combo = 0; AudioFX.bad(); }
-  document.querySelectorAll('#q-opts .opt').forEach(el => {
-    const i = parseInt(el.dataset.i, 10);
-    if (i === q.c) el.classList.add('good'); else if (i === chosen) el.classList.add('bad');
-    el.disabled = true;
-  });
-  setTimeout(() => { QZ.i++; nextQ(); }, 600);
-}
-function endQuiz() {
-  G.res.bilim += QZ.gainB; G.res.mablag += QZ.gainM; G.res.nufuz += QZ.correct * 4;
-  addSeasonPts(QZ.correct * 3);
-  G.quizBest = Math.max(G.quizBest, QZ.correct);
-  $('#quiz').classList.remove('open');
-  toast(`Bilim +${QZ.gainB} · Mablag' +${QZ.gainM} · ${QZ.correct}/${QZ.pool.length} toʻg'ri javob`);
-  save(); drawHud();
-}
-$('#quiz-close').onclick = () => { $('#quiz').classList.remove('open'); clearInterval(QZ && QZ.timer); };
-
-/* ---------------------------------------------------------------- Darvoza (1v1 duel) */
-let DUEL = null;
-function startDuel() {
-  if (G.res.energiya < 1) return toast('Energiya yetmaydi');
-  G.res.energiya -= 1;
-  const opp = (G.faculty + 1 + Math.floor(Math.random() * 4)) % 5;
-  DUEL = {
-    hpP: 100, hpO: 100, i: 0, opp, oppName: FACULTIES[opp].n + ' fakulteti',
-    pool: [...QBANK].sort(() => Math.random() - 0.5).slice(0, 6),
-    acc: 0.55 + Math.random() * 0.25, dmg: 0, correct: 0,
-  };
-  $('#duel').classList.add('open');
-  duelQ(); save(); drawHud();
-}
-function duelQ() {
-  clearInterval(DUEL.timer);
-  if (DUEL.i >= DUEL.pool.length || DUEL.hpP <= 0 || DUEL.hpO <= 0) return duelEnd();
-  const q = DUEL.pool[DUEL.i];
-  $('#d-hp-p').style.width = DUEL.hpP + '%';
-  $('#d-hp-o').style.width = DUEL.hpO + '%';
-  $('#d-hp-pv').textContent = Math.max(0, Math.round(DUEL.hpP));
-  $('#d-hp-ov').textContent = Math.max(0, Math.round(DUEL.hpO));
-  $('#d-n').textContent = `${DUEL.i + 1}/${DUEL.pool.length}`;
-  $('#d-opp').textContent = DUEL.oppName;
-  $('#d-text').textContent = q.q;
-  $('#d-opts').innerHTML = q.a.map((t, i) => `<button class="opt" data-i="${i}">${t}</button>`).join('');
-  DUEL.t0 = performance.now();
-  document.querySelectorAll('#d-opts .opt').forEach(el => el.onclick = () => duelAnswer(parseInt(el.dataset.i, 10)));
-  // raqib javobi
-  DUEL.botAt = 3000 + Math.random() * 8000;
-  DUEL.botTimer = setTimeout(() => {
-    if (!DUEL) return;
-    const ok = Math.random() < DUEL.acc;
-    if (ok) DUEL.hpP -= 14;
-    $('#d-hp-p').style.width = Math.max(0, DUEL.hpP) + '%';
-    $('#d-hp-pv').textContent = Math.max(0, Math.round(DUEL.hpP));
-    $('#d-log').textContent = ok ? 'Raqib to\'g\'ri javob berdi — 14 zarar!' : 'Raqib xato qildi';
-    if (DUEL.hpP <= 0) { clearInterval(DUEL.timer); setTimeout(duelEnd, 500); }
-  }, DUEL.botAt);
-}
-function duelAnswer(i) {
-  const q = DUEL.pool[DUEL.i];
-  const ok = i === q.c;
-  const speed = Math.max(0, 1 - (performance.now() - DUEL.t0) / 12000);
-  document.querySelectorAll('#d-opts .opt').forEach(el => {
-    const k = parseInt(el.dataset.i, 10);
-    if (k === q.c) el.classList.add('good'); else if (k === i) el.classList.add('bad');
-    el.disabled = true;
-  });
-  AudioFX[ok ? 'good' : 'bad']();
-  if (ok) {
-    DUEL.correct++;
-    const dmg = Math.round(10 + speed * 14);
-    DUEL.hpO -= dmg;
-    $('#d-hp-o').style.width = Math.max(0, DUEL.hpO) + '%';
-    $('#d-hp-ov').textContent = Math.max(0, Math.round(DUEL.hpO));
-    $('#d-log').textContent = `Toʻg'ri! Raqibga −${dmg} zarar`;
-    if (TG && TG.HapticFeedback) TG.HapticFeedback.impactOccurred('medium');
-  } else {
-    DUEL.hpP -= 8;
-    $('#d-hp-p').style.width = Math.max(0, DUEL.hpP) + '%';
-    $('#d-hp-pv').textContent = Math.max(0, Math.round(DUEL.hpP));
-    $('#d-log').textContent = 'Xato — 8 zarar sizga';
-  }
-  clearTimeout(DUEL.botTimer);
-  setTimeout(() => { DUEL.i++; duelQ(); }, 800);
-}
-function duelEnd() {
-  clearTimeout(DUEL && DUEL.botTimer); clearInterval(DUEL && DUEL.timer);
-  const win = DUEL.hpO <= 0 && DUEL.hpP > 0;
-  const draw = DUEL.hpO > 0 && DUEL.hpP > 0;
-  if (win) { G.duelWin++; G.res.nufuz += 60; G.res.bilim += 60; addSeasonPts(25); toast('G\'alaba! +60 Nufuz, +25 mavsum ball'); }
-  else if (draw) { G.res.bilim += 25; addSeasonPts(8); toast('Durang — +25 Bilim'); }
-  else { G.duelLose++; addSeasonPts(4); toast('Mag\'lubiyat — keyingi safar omad!'); }
-  $('#duel').classList.remove('open');
-  save(); drawHud();
-}
-$('#duel-close').onclick = () => { clearTimeout(DUEL && DUEL.botTimer); $('#duel').classList.remove('open'); };
-
-/* ---------------------------------------------------------------- Mavsum */
-function renderSeason() {
-  const max = Math.max(1, ...G.season.pts);
-  const rows = FACULTIES.map((f, i) => {
-    const mine = i === G.faculty;
-    return `<button class="season-row ${mine ? 'me' : ''}" onclick="window.__setFaculty(${i})">
-      <span class="dot" style="background:${f.c}"></span>
-      <b>${f.n}${mine ? ' (siz)' : ''}</b>
-      <span class="pts">${ic('star', 14)} ${fmt(G.season.pts[i])}</span>
-      <i class="bar-mini"><u style="width:${(G.season.pts[i] / max) * 100}%;background:${f.c}"></u></i>
-    </button>`;
-  }).join('');
-  const owned = ALL_B.filter(b => G.owner[b.id] !== undefined).length;
-  const ctrl = ALL_B.filter(b => b.role).map(b => {
-    const o = G.owner[b.id];
-    return `<div class="ctrl-row">
-      <span class="c-dot" style="background:${o !== undefined ? FACULTIES[o].c : 'rgba(255,255,255,.18)'}"></span>
-      <b>${escHtml(b.roleData.name)}</b>
-      <span class="c-lvl">L${G.lvl[b.id]}</span>
-      <button class="btn ghost c-btn" onclick="window.__claim(${b.id})">${o !== undefined ? '✓' : 'Egallash'}</button>
-    </div>`;
-  }).join('');
-  $('#season-list').innerHTML = rows + `
-    <div class="ctrl-h">Nazorat roʻyxati (${ALL_B.filter(b => b.role).length} bino)</div>
-    ${ctrl}
-  ` + `
-    <div class="season-note">
-      Haftalik mavsum · egallangan binolar: <b>${owned}</b> · gʻalabalar: ${G.duelWin} · magʻlubiyatlar: ${G.duelLose}
-      <br>Yetakchi fakultet bino egallay oladi (50 Nufuz). Boshqa fakultetni tanlash uchun bosing.
-    </div>`;
-}
-window.__setFaculty = function (i) { G.faculty = i; save(); renderSeason(); drawHud(); toast('Fakultet: ' + FACULTIES[i].n); };
 
 /* ---------------------------------------------------------------- nav */
 document.querySelectorAll('.nav button').forEach(btn => {
@@ -6811,14 +6391,10 @@ document.querySelectorAll('.nav button').forEach(btn => {
     btn.classList.add('on');
     const v = btn.dataset.v;
     if (v === 'map') { closePanel(); $('#campus').classList.add('open'); }
-    if (v === 'quiz') startQuiz();
-    if (v === 'duel') startDuel();
-    if (v === 'season') { renderSeason(); $('#season').classList.add('open'); }
     if (v === 'sayr') { closePanel(); sayrStart(); }
     if (v === 'tour') { closePanel(); startTour(); }
   };
 });
-$('#season-close').onclick = () => $('#season').classList.remove('open');
 $('#campus-close').onclick = () => $('#campus').classList.remove('open');
 /* landmark tugmalari — kamerani landmarkga uchirish */
 const LM_FLY = {
@@ -7911,8 +7487,7 @@ function sayrMesh(geo, mat, x, y, z) {
    Fayl: assets/avatar.glb — manba mesh, material, tekstura va animatsiyalar saqlangan.
    Animatsiyalar: idle / walk / sprint / sit / drive
    ================================================================ */
-const AVATAR_URL = window.AVATAR_DATA_URI || '/assets/avatar.glb?v=3';
-const AVATAR_ANIMS_URL = window.AVATAR_ANIMS_DATA_URI || '/assets/avatar-anims.glb?v=1'; // versioned URL busts stale avatar cache on installed service workers
+const AVATAR_URL = window.AVATAR_DATA_URI || '/assets/avatar.glb?v=4'; // versioned URL busts stale avatar cache on installed service workers
 const AV = { ready: false, mixer: null, actions: {}, cur: '', url: AVATAR_URL, root: null, ground: false, yOff: {} };
 
 /* har bir klip uchun oyoq yerga tegadigan siljishni oldindan o'lchash */
@@ -7969,21 +7544,23 @@ function avatarAnim(dt, state) {
   AV.mixer.update(dt);
   if (state === 'drive' && AV.rig) {
     // Apply a seated/riding pose after the source animation has updated the skeleton.
+    // Suyak nomlari eksportga qarab har xil bo'ladi: "mixamorig:LeftUpLeg",
+    // "mixamorigLeftUpLeg", "LeftUpLeg". Normallashtirilgan kalit orqali qidiramiz.
     const pose = (name, x, y, z) => {
-      const short = name.replace(/^mixamorig:/, '');
-      const b = AV.rig[name] || AV.rig[short] || AV.rig['mixamorig:' + short];
+      const b = AV.rig[name.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^mixamorig/, '')];
       if (!b) return;
       b.quaternion.copy(b.userData.avatarBaseQ);
       b.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)));
     };
-    pose('mixamorig:LeftUpLeg', -0.95, 0, -0.12);
-    pose('mixamorig:RightUpLeg', -0.95, 0, 0.12);
-    pose('mixamorig:LeftLeg', 1.45, 0, 0);
-    pose('mixamorig:RightLeg', 1.45, 0, 0);
-    pose('mixamorig:LeftArm', 0, 0, -0.58);
-    pose('mixamorig:RightArm', 0, 0, 0.58);
-    pose('mixamorig:LeftForeArm', -0.85, 0, 0);
-    pose('mixamorig:RightForeArm', -0.85, 0, 0);
+    pose('LeftUpLeg', -1.50, 0, -0.15);
+    pose('RightUpLeg', -1.50, 0, 0.15);
+    pose('LeftLeg', 2.55, 0, 0);
+    pose('RightLeg', 2.55, 0, 0);
+    pose('Spine', 0.18, 0, 0);
+    pose('LeftArm', -1.90, 0, 1.50);
+    pose('RightArm', -1.90, 0, -1.50);
+    pose('LeftForeArm', -0.80, 0, 0);
+    pose('RightForeArm', -0.80, 0, 0);
   }
   if (AV.ground) { AV.ground = false; avatarGround(); }
   return true;
@@ -8017,35 +7594,29 @@ function loadAvatarGLB(group) {
     root.traverse(o => {
       if (!o.isBone) return;
       o.userData.avatarBaseQ = o.quaternion.clone();
+      const key = o.name.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^mixamorig/, '');
+      AV.rig[key] = o;
       AV.rig[o.name] = o;
     });
-    const bindAvatarAnims = (clipsSrc) => {
-      const clips = clipsSrc || [];
-      const pick = (...names) => clips.find(c => names.includes(c.name));
-      const idleClip = pick('Idle_Relaxed', 'Idle_Breathing', 'Idle_Look_Around');
-      const walkClip = pick('Walk_Forward');
-      const runClip = pick('Run_Forward') || walkClip;
-      const mk = (clip) => clip ? AV.mixer.clipAction(clip) : null;
-      AV.actions = {};
-      AV.actions.idle = mk(idleClip);
-      AV.actions.walk = mk(walkClip);
-      AV.actions.sprint = mk(runClip);
-      AV.actions.sit = mk(pick('Idle_Relaxed')) || AV.actions.idle;
-      // A motorcycle rider uses a seated skeletal pose applied after the idle clip (see avatarAnim).
-      AV.actions.drive = idleClip ? AV.mixer.clipAction(idleClip.clone()) : null;
-      if (AV.actions.drive) AV.actions.drive.setEffectiveTimeScale(0.01);
-      for (const k2 of ['walk', 'sprint', 'sit', 'drive', 'idle']) if (AV.actions[k2]) AV.actions[k2].setLoop(THREE.LoopRepeat, Infinity);
-      avatarMeasureClips(['idle', 'walk', 'sprint', 'sit', 'drive']);
-      AV.ready = true;
-      window.AVATAR_READY = Object.keys(AV.actions).filter(k => AV.actions[k]);
-      window.AVATAR_YOFF = AV.yOff;
-      avatarSetClip('idle', 0);
-    };
-    // Asosiy GLB faqat qahramon mesh/skeletini beradi; animatsiyalar alohida Fab paketidan.
-    new THREE.GLTFLoader().load(AVATAR_ANIMS_URL, ag => bindAvatarAnims(ag.animations), undefined, err => {
-      window.AVATAR_ANIMS_FAIL = String(err && err.message || err);
-      bindAvatarAnims(g.animations);
-    });
+    for (const c of g.animations) AV.actions[c.name] = AV.mixer.clipAction(c);
+    // Eski (foydalanuvchi bergan) personaj GLB: walking + t_pose kliprlar.
+    // tinch turish — walking klipining deyarli to'xtatilgan nusxasi.
+    AV.actions.idle = AV.actions.walking
+      ? AV.mixer.clipAction(AV.actions.walking.getClip().clone()) : null;
+    if (AV.actions.idle) AV.actions.idle.setEffectiveTimeScale(0.01);
+    AV.actions.walk = AV.actions.walking;
+    AV.actions.sprint = AV.actions.walking;
+    AV.actions.sit = AV.actions.t_pose || AV.actions['t_pose.002'];
+    // Mototsikl haydovchisi: walking nusxasi + avatarAnim dagi o'tirish pozasi.
+    AV.actions.drive = AV.actions.walking
+      ? AV.mixer.clipAction(AV.actions.walking.getClip().clone()) : null;
+    if (AV.actions.drive) AV.actions.drive.setEffectiveTimeScale(0.01);
+    for (const k2 of ['walk', 'sprint', 'sit', 'drive', 'idle']) if (AV.actions[k2]) AV.actions[k2].setLoop(THREE.LoopRepeat, Infinity);
+    avatarMeasureClips(['idle', 'walk', 'sprint', 'sit', 'drive']);
+    AV.ready = true;
+    window.AVATAR_READY = Object.keys(AV.actions);
+    window.AVATAR_YOFF = AV.yOff;
+    avatarSetClip('idle', 0);
   }, undefined, err => { window.AVATAR_FAIL = String(err && err.message || err); });
 }
 
@@ -8272,7 +7843,7 @@ function buildCarMesh() {
 }
 
 /* Haydovchi mototsiklning o‘z egari ustida: yon arava/yuk qismidan chetroqda. */
-const MOTO_RIDER_SEAT = { x: -0.18, y: 0, z: -0.34 };
+const MOTO_RIDER_SEAT = { x: -0.42, y: -0.22, z: 0 };
 function placeMotoRider(moto, yaw) {
   const { x, y, z } = MOTO_RIDER_SEAT;
   SAYR.avatar.position.set(
@@ -8290,6 +7861,7 @@ function buildMotoMesh() {
   const fallback = buildMotoFallback();
   fallback.name = 'motoFallback';
   root.add(fallback);
+  root.userData.wheels = fallback.userData.wheels || [];
   if (!window.MOTO_MODEL_PROMISE) {
     window.MOTO_MODEL_PROMISE = new Promise((resolve, reject) => {
       if (!THREE.GLTFLoader) { reject(new Error('GLTFLoader mavjud emas')); return; }
@@ -8316,6 +7888,16 @@ function buildMotoMesh() {
     fit.position.set(-center.x, -bounds.min.y, -center.z);
     fallback.visible = false;
     root.add(fit);
+    // Skuter g'ildiraklari alohida tugunlar: ularning o'q i — lokal Y.
+    const modelWheels = [];
+    model.traverse(obj => {
+      if (!/^wheel/i.test(obj.name)) return;
+      obj.userData.spinBaseQ = obj.quaternion.clone();
+      obj.userData.spinAngle = 0;
+      obj.userData.spinAxis = new THREE.Vector3(0, 1, 0);   // lateral o'q (root Z ga mos)
+      modelWheels.push(obj);
+    });
+    if (modelWheels.length) root.userData.wheels = modelWheels;
     root.userData.modelState = 'loaded';
     window.MOTO_MODEL_STATE = 'loaded';
   }).catch(error => {
@@ -8767,6 +8349,24 @@ function sayrStart() {
     }
   }
   SAYR.pos.set(sx, 0, sz);
+  /* Boshlang'ich yo'nalish: oldinda daraxt/bino bo'lmagan eng ochiq tomonni tanlaymiz. */
+  {
+    let bestYaw = Math.PI, bestClear = -1;
+    for (let i = 0; i < 16; i++) {
+      const yaw = i / 16 * Math.PI * 2;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      let clear = 0;
+      for (let d = 2; d <= 44; d += 2) {
+        if (sayrBlocked(sx + fx * d, sz + fz * d, 1.0) || sayrTreeNear(sx + fx * d, sz + fz * d, 1.4)) break;
+        clear = d;
+      }
+      /* teng bo'lsa, eski yo'nalish (Math.PI) afzal */
+      if (clear > bestClear + 2 || (Math.abs(clear - bestClear) <= 2 && Math.abs(yaw - Math.PI) < Math.abs(bestYaw - Math.PI))) {
+        bestClear = clear; bestYaw = yaw;
+      }
+    }
+    SAYR.yaw = bestYaw;
+  }
   SAYR.car.position.set(a.x - 12, 0, a.z + 16); SAYR.car.rotation.y = 0; SAYR.car.visible = true;
   SAYR.moto.position.set(a.x + 16, 0, a.z + 16); SAYR.moto.rotation.y = 0; SAYR.moto.visible = true;
   SAYR.avatar.visible = true;
@@ -8924,8 +8524,8 @@ function sayrUpdate(dt) {
   } else {
     /* v0.16 — sekin tezlanish: mashina 0→100 km/soat ≈ 8 s, moto ≈ 5 s;
        ilgari tezlik bir kadrda 220 ga sakrardi */
-    const maxSpd = SAYR.mode === 'car' ? 61.1 : 66.7;   // 220 / 240 km/soat
-    const A_UP = SAYR.mode === 'car' ? 3.6 : 6.0;       // m/s²
+    const maxSpd = SAYR.mode === 'car' ? 61.1 : 30.5;   // 220 / 110 km/soat
+    const A_UP = SAYR.mode === 'car' ? 3.6 : 5.5;       // m/s²
     const A_DN = SAYR.mode === 'car' ? 8.0 : 9.5;       // m/s² (tormoz)
     const wantV = fwd * maxSpd;
     if (Math.abs(fwd) < 0.02) {
@@ -8942,7 +8542,7 @@ function sayrUpdate(dt) {
     const WB = SAYR.mode === 'car' ? 2.75 : 1.5;
     const STEER_GEO = SAYR.mode === 'car' ? 0.78 : 0.84;      // rul tezroq javob beradi, ayniqsa past tezlikda
     const A_LAT = SAYR.mode === 'car' ? 13.0 : 12.0;          // yengilroq burilish, lekin tezlikda barqaror
-    const YAW_CAP = SAYR.mode === 'car' ? 2.6 : 2.8;          // rad/s
+    const YAW_CAP = SAYR.mode === 'car' ? 2.6 : 3.2;          // rad/s
     const vAbs = Math.abs(SAYR.vel);
     // Arcade-friendly steering: direct, predictable response. Bicycle model's v²
     // comfort clamp made high-speed input feel like the car refused to turn.
@@ -8951,24 +8551,48 @@ function sayrUpdate(dt) {
     const steerRate = 7.0 - 1.0 * Math.min(1, vAbs / 45);
     SAYR.steer += Math.sign(dSteer) * Math.min(Math.abs(dSteer), steerRate * dt);
     if (Math.abs(turn) > 0.015 && vAbs > 0.08) {
-      const speedFactor = 0.72 + 0.28 * Math.min(1, vAbs / 9);
-      const yawRate = turn * (SAYR.mode === 'car' ? 2.25 : 2.55) * speedFactor;
+      const speedFactor = SAYR.mode === 'car' ? 0.72 + 0.28 * Math.min(1, vAbs / 9)
+                                              : 0.88 + 0.12 * Math.min(1, vAbs / 5);
+      const yawRate = turn * (SAYR.mode === 'car' ? 2.25 : 3.0) * speedFactor;
       SAYR.yaw += Math.sign(yawRate) * Math.min(Math.abs(yawRate), YAW_CAP) * dt;
     }
     const vx = Math.sin(SAYR.yaw) * SAYR.vel * dt;
     const vz = Math.cos(SAYR.yaw) * SAYR.vel * dt;
     const before = SAYR.pos.clone();
-    sayrMove(vx, vz, 1.5);
-    if (SAYR.pos.distanceTo(before) < Math.hypot(vx, vz) * 0.5) SAYR.vel *= 0.25;  // to'qnashuv
+    const moveR = SAYR.mode === 'car' ? 1.5 : 0.85;           // moto — ixcham, tiqilmaydi
+    sayrMove(vx, vz, moveR);
+    const wantStep = Math.hypot(vx, vz);
+    const gotStep = Math.hypot(SAYR.pos.x - before.x, SAYR.pos.z - before.z);
+    if (wantStep > 1e-4 && gotStep < wantStep * 0.5) {
+      // To'g'ridan-to'g'ri to'siq (daraxt, burchak): oldinga urilib qolmasin —
+      // transportni to'siq yoniga ohista sirg'antiramiz.
+      const dir = Math.sign(SAYR.vel) || 1;
+      const spdAbs = Math.abs(SAYR.vel);
+      let slid = false;
+      for (const off of [0.65, -0.65, 1.15, -1.15]) {
+        const a2 = SAYR.yaw + off * dir;
+        const sx = Math.sin(a2) * spdAbs * dt * 0.75, sz = Math.cos(a2) * spdAbs * dt * 0.75;
+        const bx2 = SAYR.pos.x, bz2 = SAYR.pos.z;
+        sayrMove(sx, sz, moveR);
+        if (Math.hypot(SAYR.pos.x - bx2, SAYR.pos.z - bz2) > Math.hypot(sx, sz) * 0.5) { slid = true; break; }
+      }
+      SAYR.vel *= slid ? 0.82 : 0.55;
+    }
     const v = SAYR.mounted;
     if (v) {
       v.position.set(SAYR.pos.x, 0, SAYR.pos.z);
       v.rotation.y = SAYR.yaw - Math.PI / 2;
       if (v.userData.wheels) {
-        const spin = SAYR.vel * dt / 0.35;
+        const spin = SAYR.vel * dt / 0.32;
         for (let i = 0; i < v.userData.wheels.length; i++) {
           const w = v.userData.wheels[i];
-          w.rotation.z -= spin;
+          if (w.userData && w.userData.spinAxis) {
+            w.userData.spinAngle += spin;
+            w.quaternion.copy(w.userData.spinBaseQ)
+              .multiply(new THREE.Quaternion().setFromAxisAngle(w.userData.spinAxis, w.userData.spinAngle));
+          } else {
+            w.rotation.z -= spin;
+          }
           if (SAYR.mode === 'car') w.rotation.y = -SAYR.steer;    // oldingi g'ildiraklar — haqiqiy rul
         }
       }
@@ -9194,14 +8818,14 @@ function sayrMove(vx, vz, r) {
   if (SAYR.inRoom) {
     const b = REALM.roomBounds;
     nx = Math.max(b.x0, Math.min(b.x1, nx));
-  } else if (!sayrBlocked(nx, SAYR.pos.z, r) && !sayrTreeNear(nx, SAYR.pos.z, r + 1.0)) SAYR.pos.x = nx;
+  } else if (!sayrBlocked(nx, SAYR.pos.z, r) && !sayrTreeNear(nx, SAYR.pos.z, r + 0.45)) SAYR.pos.x = nx;
   if (SAYR.inRoom) SAYR.pos.x = nx;
   /* Z o'qi */
   let nz = SAYR.pos.z + vz;
   if (SAYR.inRoom) {
     const b = REALM.roomBounds;
     nz = Math.max(b.z0, Math.min(b.z1, nz));
-  } else if (!sayrBlocked(SAYR.pos.x, nz, r) && !sayrTreeNear(SAYR.pos.x, nz, r + 1.0)) SAYR.pos.z = nz;
+  } else if (!sayrBlocked(SAYR.pos.x, nz, r) && !sayrTreeNear(SAYR.pos.x, nz, r + 0.45)) SAYR.pos.z = nz;
   if (SAYR.inRoom) SAYR.pos.z = nz;
 }
 
@@ -9232,13 +8856,7 @@ requestAnimationFrame(loop);
     if (!b.role) continue;
     const grp = roleMeshes.get(b.id);
     if (!grp) continue;
-    let lvl = G.lvl[b.id];
-    if (G.build && G.build.id === b.id) {
-      const p = Math.min(1, (Date.now() - G.build.startedAt) / (G.build.endsAt - G.build.startedAt));
-      lvl = G.lvl[b.id] + p * 0.999;
-    }
-    const target = 0.45 + 0.55 * Math.pow(Math.min(1.2, lvl / Math.max(1, b.levels)), 0.7);
-    grp.scale.y += (target - grp.scale.y) * 0.08;
+    if (grp.scale.y !== 1) grp.scale.y += (1 - grp.scale.y) * 0.08;   // binolar to'liq balandlikda
   }
   /* kampus nomi — faqat uzoqdan */
   for (const cp of CPS) {
@@ -9295,12 +8913,6 @@ requestAnimationFrame(loop);
     P.scale.set(w, w * 0.258, 1);
   }
   declutterLabels();                    // v0.16 — yorliqlar ustma-ust tushmasin
-  /* egalik halqalari pulsatsiyasi */
-  for (const b of ALL_B) {
-    if (b.role && b.ring && G.owner[b.id] !== undefined) {
-      b.ring.material.opacity = 0.35 + 0.2 * Math.sin(t * 2 + b.px);
-    }
-  }
   /* POI modellari (64 ta, har biri 10-25 mesh) faqat yaqin masofada chiziladi */
   if ((loop._poiTick = (loop._poiTick || 0) + 1) % 6 === 0) {
     const cut = cam.r > 4200 ? 0 : Math.max(900, cam.r * 0.75);
@@ -9333,18 +8945,10 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 });
 
-setInterval(() => {
-  if (selected && G.build && G.build.id === selected.id) {
-    const el = document.getElementById('p-timer'), bar = document.getElementById('p-bar');
-    if (el) el.textContent = fmtT((G.build.endsAt - Date.now()) / 1000);
-    if (bar) bar.style.width = Math.min(100, ((Date.now() - G.build.startedAt) / (G.build.endsAt - G.build.startedAt)) * 100) + '%';
-  }
-}, 200);
-
 drawHud();
 setTimeout(() => {
   const nm = TG_USER && TG_USER.first_name ? `${TG_USER.first_name}, x` : 'X';
-  toast(`${nm}ush kelibsiz! Binoni bosing → Yangilash · QR check-in · Egallash`);
+  toast(`${nm}ush kelibsiz! Binoni bosing — maʼlumot, xonalar va ichki koʻrinish`);
 }, 900);
 
 /* ================================================================
@@ -9530,8 +9134,7 @@ document.getElementById('tour-next').addEventListener('click', () => {
   if (TOUR.i === TOUR_STOPS.length - 1) {
     tourStop();
     AudioFX.fanfare();
-    toast('Sayyohat yakunlandi! +50 Bilim, +10 Nufuz');
-    G.res.bilim += 50; G.res.nufuz = (G.res.nufuz || 0) + 10; save(); drawHud();
+    toast('Sayyohat yakunlandi!');
     return;
   }
   TOUR.i += 1; renderTour();
